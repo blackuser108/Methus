@@ -1,0 +1,6 @@
+fastapi
+uvicorn[standard]
+pydantic
+sympy
+google-genai
+httpx

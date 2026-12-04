@@ -1,0 +1,219 @@
+{
+  "shared_ids": {
+    "submission_id": "11111111-1111-4111-8111-111111111111",
+    "session_id": "22222222-2222-4222-8222-222222222222",
+    "question_id": "33333333-3333-4333-8333-333333333333",
+    "subject": "calculus_1",
+    "skill_ids": ["calc1.limit.lhopital_condition"]
+  },
+  "step_1_ocr_parse": {
+    "endpoint": "POST /v1/ocr/parse",
+    "headers": {
+      "Content-Type": "application/json",
+      "X-AI-Service-Key": "<shared_secret>"
+    },
+    "request": {
+      "submission_id": "11111111-1111-4111-8111-111111111111",
+      "question_id": "33333333-3333-4333-8333-333333333333",
+      "subject": "calculus_1",
+      "problem_latex": "\\lim_{x \\to 0} \\frac{\\sin x - x}{x^3}",
+      "image_url": "https://<project>.supabase.co/storage/v1/object/sign/submissions/demo.jpg?token=xxx"
+    },
+    "response_200": {
+      "ok": true,
+      "data": {
+        "submission_id": "11111111-1111-4111-8111-111111111111",
+        "ocr_status": "ok",
+        "quality_warning": null,
+        "steps": [
+          {
+            "step_id": "s1",
+            "order": 1,
+            "latex": "\\lim_{x \\to 0} \\frac{\\sin x - x}{x^3} \\text{ có dạng } \\frac{0}{0}",
+            "sympy_candidate": null,
+            "text_note": "Kiểm tra dạng vô định 0/0",
+            "confidence": 0.95,
+            "needs_user_check": false,
+            "was_edited_by_user": false
+          },
+          {
+            "step_id": "s2",
+            "order": 2,
+            "latex": "= \\lim_{x \\to 0} \\frac{\\cos x - 1}{3x^2} = -\\frac{1}{6}",
+            "sympy_candidate": "-1/6",
+            "text_note": "Áp dụng quy tắc L'Hôpital",
+            "confidence": 0.84,
+            "needs_user_check": true,
+            "was_edited_by_user": false
+          }
+        ],
+        "final_answer_latex": "-\\frac{1}{6}",
+        "final_answer_sympy": "-1/6"
+      },
+      "error": null
+    }
+  },
+  "step_2_verify_sympy": {
+    "endpoint": "POST /v1/verify/sympy",
+    "request": {
+      "submission_id": "11111111-1111-4111-8111-111111111111",
+      "subject": "calculus_1",
+      "verify_type": "limit",
+      "problem_spec": {
+        "expr": "(sin(x) - x) / x**3",
+        "variable": "x",
+        "point": "0",
+        "direction": "+-"
+      },
+      "expected_answer": "-1/6",
+      "student_final_answer": "-1/6",
+      "confirmed_steps": [
+        {
+          "step_id": "s1",
+          "order": 1,
+          "latex": "\\lim_{x \\to 0} \\frac{\\sin x - x}{x^3} \\text{ có dạng } \\frac{0}{0}",
+          "sympy_candidate": null,
+          "text_note": "Kiểm tra dạng vô định 0/0",
+          "confidence": 0.95,
+          "needs_user_check": false,
+          "was_edited_by_user": false
+        },
+        {
+          "step_id": "s2",
+          "order": 2,
+          "latex": "= \\lim_{x \\to 0} \\frac{\\cos x - 1}{3x^2} = -\\frac{1}{6}",
+          "sympy_candidate": "-1/6",
+          "text_note": "Áp dụng quy tắc L'Hôpital",
+          "confidence": 0.84,
+          "needs_user_check": false,
+          "was_edited_by_user": true
+        }
+      ]
+    },
+    "response_200": {
+      "ok": true,
+      "data": {
+        "submission_id": "11111111-1111-4111-8111-111111111111",
+        "overall_status": "verified_correct",
+        "is_final_equivalent": true,
+        "canonical_expected": "-1/6",
+        "canonical_student": "-1/6",
+        "parse_error": null,
+        "step_checks": [
+          {
+            "step_id": "s1",
+            "status": "unverifiable",
+            "note": "Bước giải thích bằng lời, bỏ qua kiểm SymPy"
+          },
+          {
+            "step_id": "s2",
+            "status": "verified_correct",
+            "note": "Khớp đáp số chuẩn"
+          }
+        ],
+        "unverifiable_step_ids": ["s1"],
+        "execution_ms": 28
+      },
+      "error": null
+    }
+  },
+  "step_3_viva_generate": {
+    "endpoint": "POST /v1/viva/generate",
+    "request": {
+      "session_id": "22222222-2222-4222-8222-222222222222",
+      "submission_id": "11111111-1111-4111-8111-111111111111",
+      "question_id": "33333333-3333-4333-8333-333333333333",
+      "subject": "calculus_1",
+      "skill_ids": ["calc1.limit.lhopital_condition"],
+      "problem_latex": "\\lim_{x \\to 0} \\frac{\\sin x - x}{x^3}",
+      "confirmed_steps": [
+        {
+          "step_id": "s2",
+          "order": 2,
+          "latex": "= \\lim_{x \\to 0} \\frac{\\cos x - 1}{3x^2} = -\\frac{1}{6}",
+          "sympy_candidate": "-1/6",
+          "text_note": "Áp dụng quy tắc L'Hôpital",
+          "confidence": 0.84,
+          "needs_user_check": false,
+          "was_edited_by_user": true
+        }
+      ],
+      "verify_status": "verified_correct"
+    },
+    "response_200": {
+      "ok": true,
+      "data": {
+        "session_id": "22222222-2222-4222-8222-222222222222",
+        "submission_id": "11111111-1111-4111-8111-111111111111",
+        "skill_ids": ["calc1.limit.lhopital_condition"],
+        "tier1": {
+          "question_id": "44444444-4444-4444-8444-444444444441",
+          "target_step_id": "s2",
+          "question_type": "condition_check",
+          "prompt_text": "Trước khi áp dụng quy tắc L'Hôpital ở bước 2, cần kiểm tra điều kiện gì?",
+          "rubric": [
+            {
+              "criterion_id": "r1",
+              "description": "Nêu đúng dạng vô định 0/0 khi x -> 0",
+              "max_score": 0.5
+            },
+            {
+              "criterion_id": "r2",
+              "description": "Nêu tử và mẫu khả vi lân cận 0 và đạo hàm mẫu khác 0",
+              "max_score": 0.5
+            }
+          ]
+        },
+        "tier2": {
+          "question_id": "44444444-4444-4444-8444-444444444442",
+          "source": "ai_generated",
+          "mutation_type": "break_condition",
+          "prompt_latex": "\\text{Nếu đổi tử số thành } \\cos x - x \\text{ tức } \\lim_{x \\to 0} \\frac{\\cos x - x}{x^3}, \\text{ có dùng L'Hôpital được không?}",
+          "expected_answer_sympy": "oo",
+          "verify_type": "limit",
+          "sympy_precheck_status": "passed",
+          "fallback_reason": null
+        }
+      },
+      "error": null
+    }
+  },
+  "step_4_viva_evaluate": {
+    "endpoint": "POST /v1/viva/evaluate",
+    "request": {
+      "session_id": "22222222-2222-4222-8222-222222222222",
+      "tier": 2,
+      "question_id": "44444444-4444-4444-8444-444444444442",
+      "subject": "calculus_1",
+      "skill_ids": ["calc1.limit.lhopital_condition"],
+      "prompt_text": "Nếu đổi tử số thành cos(x) - x thì có dùng L'Hôpital được không?",
+      "student_answer_text": "Dùng được, đạo hàm tử ra -sin(x) - 1 rồi tính tiếp.",
+      "student_answer_sympy": null,
+      "expected_answer_sympy": "oo",
+      "verify_type": "limit",
+      "rubric": [],
+      "prior_tier1_verdict": "pass",
+      "session_elapsed_sec": 240
+    },
+    "response_200": {
+      "ok": true,
+      "data": {
+        "session_id": "22222222-2222-4222-8222-222222222222",
+        "tier": 2,
+        "question_id": "44444444-4444-4444-8444-444444444442",
+        "skill_ids": ["calc1.limit.lhopital_condition"],
+        "evidence_type": "variant_tier2",
+        "recommended_weight": 1.5,
+        "sympy_status": "verified_incorrect",
+        "rubric_score": 0.1,
+        "normalized_score": 0.0,
+        "verdict": "fail",
+        "feedback_for_student": "Khi x -> 0, tử số tiến về 1 chứ không phải 0 nên không có dạng vô định 0/0 để dùng L'Hôpital.",
+        "detected_gap_tag": "applies_lhopital_without_checking_indeterminate_form",
+        "should_trigger_tier3": true,
+        "tier3_reason_code": "contradiction_t1_pass_t2_fail"
+      },
+      "error": null
+    }
+  }
+}
