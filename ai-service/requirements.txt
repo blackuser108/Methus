@@ -4,3 +4,4 @@ pydantic
 sympy
 google-genai
 httpx
+python-dotenv
