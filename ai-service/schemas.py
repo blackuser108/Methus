@@ -1,5 +1,12 @@
+"""Pydantic v2 schemas for the Methus AI Service (contract A01, extended in A02).
+
+All A01 fields are preserved. A02 only ADDS optional fields so Next.js code written
+against A01 keeps working.
+"""
+
 from typing import Any, Generic, Literal, Optional, TypeVar
-from pydantic import BaseModel, Field
+
+from pydantic import BaseModel, ConfigDict, Field
 
 T = TypeVar("T")
 
@@ -27,25 +34,47 @@ EvidenceType = Literal[
 ]
 ErrorCode = Literal[
     "UNAUTHORIZED",
+    "INVALID_REQUEST",
+    "NOT_FOUND",
     "OCR_IMAGE_BLURRY",
     "OCR_NO_MATH_FOUND",
     "IMAGE_FETCH_FAILED",
     "AI_UPSTREAM_TIMEOUT",
     "AI_RATE_LIMITED",
+    "AI_UPSTREAM_ERROR",
+    "AI_NOT_CONFIGURED",
     "INTERNAL_ERROR",
 ]
+FallbackAction = Literal[
+    "retry",
+    "ask_retake_or_manual_edit",
+    "use_verified_bank",
+    "mark_unverifiable",
+    "fix_request",
+    "contact_admin",
+]
+
+# Recommended evidence weights (Long's mastery model consumes these).
+RECOMMENDED_WEIGHTS: dict[str, float] = {
+    "viva_tier1": 1.0,
+    "variant_tier2": 1.5,
+    "variant_tier3": 1.5,
+    "rubric_explanation": 0.3,
+}
+TIER3_SESSION_LIMIT_SEC = 480
+
+
+class _Req(BaseModel):
+    # Unknown fields (e.g. accidental PII like student_name/email) are dropped,
+    # never stored and never forwarded to Gemini.
+    model_config = ConfigDict(extra="ignore", str_max_length=20000)
 
 
 class ApiError(BaseModel):
     code: ErrorCode
     message: str
     retryable: bool = True
-    fallback_action: Literal[
-        "retry",
-        "ask_retake_or_manual_edit",
-        "use_verified_bank",
-        "mark_unverifiable",
-    ]
+    fallback_action: FallbackAction
 
 
 class ApiResponse(BaseModel, Generic[T]):
@@ -54,23 +83,24 @@ class ApiResponse(BaseModel, Generic[T]):
     error: Optional[ApiError] = None
 
 
-class MathStep(BaseModel):
-    step_id: str
+class MathStep(_Req):
+    step_id: str = Field(max_length=64)
     order: int
-    latex: str
-    sympy_candidate: Optional[str] = None
-    text_note: Optional[str] = None
+    latex: str = Field(max_length=4000)
+    sympy_candidate: Optional[str] = Field(default=None, max_length=1000)
+    text_note: Optional[str] = Field(default=None, max_length=1000)
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     needs_user_check: bool = False
     was_edited_by_user: bool = False
 
 
-class OcrParseRequest(BaseModel):
-    submission_id: str
-    question_id: str
+# ---------------------------------------------------------------- OCR
+class OcrParseRequest(_Req):
+    submission_id: str = Field(max_length=64)
+    question_id: str = Field(max_length=64)
     subject: SubjectCode
-    problem_latex: str
-    image_url: str
+    problem_latex: str = Field(max_length=4000)
+    image_url: str = Field(max_length=4096)
 
 
 class OcrParseData(BaseModel):
@@ -80,16 +110,23 @@ class OcrParseData(BaseModel):
     steps: list[MathStep] = Field(default_factory=list)
     final_answer_latex: Optional[str] = None
     final_answer_sympy: Optional[str] = None
+    # A02 additions
+    overall_confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    model: Optional[str] = None
 
 
-class SympyVerifyRequest(BaseModel):
-    submission_id: str
+# ---------------------------------------------------------------- SymPy verify
+class SympyVerifyRequest(_Req):
+    submission_id: str = Field(max_length=64)
     subject: SubjectCode
     verify_type: VerifyType
+    # limit:      {"expr", "variable", "point", "direction": "+-"|"+"|"-"}
+    # derivative: {"expr", "variable", "order"?: 1, "at"?: point}
+    # integral:   {"expr", "variable", "lower"?, "upper"?}  (no bounds => indefinite, +C allowed)
     problem_spec: dict[str, Any] = Field(default_factory=dict)
-    expected_answer: str
-    student_final_answer: Optional[str] = None
-    confirmed_steps: list[MathStep] = Field(default_factory=list)
+    expected_answer: str = Field(default="", max_length=1000)
+    student_final_answer: Optional[str] = Field(default=None, max_length=2000)
+    confirmed_steps: list[MathStep] = Field(default_factory=list, max_length=60)
 
 
 class StepCheckResult(BaseModel):
@@ -108,12 +145,16 @@ class SympyVerifyData(BaseModel):
     step_checks: list[StepCheckResult] = Field(default_factory=list)
     unverifiable_step_ids: list[str] = Field(default_factory=list)
     execution_ms: int = 0
+    # A02 additions
+    reference_source: Optional[Literal["expected_answer", "problem_spec"]] = None
+    reference_note: Optional[str] = None
 
 
+# ---------------------------------------------------------------- Viva generate
 class RubricCriterion(BaseModel):
-    criterion_id: str
-    description: str
-    max_score: float
+    criterion_id: str = Field(max_length=32)
+    description: str = Field(max_length=500)
+    max_score: float = Field(ge=0.0, le=1.0)
 
 
 class Tier1Question(BaseModel):
@@ -122,6 +163,8 @@ class Tier1Question(BaseModel):
     question_type: Literal["condition_check", "step_justification", "error_spot"]
     prompt_text: str
     rubric: list[RubricCriterion]
+    # A02 addition
+    source: Literal["ai_generated", "template_fallback"] = "ai_generated"
 
 
 class Tier2Question(BaseModel):
@@ -133,17 +176,24 @@ class Tier2Question(BaseModel):
     verify_type: VerifyType
     sympy_precheck_status: Literal["passed", "failed", "skipped"]
     fallback_reason: Optional[str] = None
+    # A02 additions
+    problem_spec: Optional[dict[str, Any]] = None
+    bank_item_id: Optional[str] = None
+    answer_format_hint: Optional[str] = None
 
 
-class VivaGenerateRequest(BaseModel):
-    session_id: str
-    submission_id: str
-    question_id: str
+class VivaGenerateRequest(_Req):
+    session_id: str = Field(max_length=64)
+    submission_id: str = Field(max_length=64)
+    question_id: str = Field(max_length=64)
     subject: SubjectCode
-    skill_ids: list[str]
-    problem_latex: str
-    confirmed_steps: list[MathStep]
+    skill_ids: list[str] = Field(max_length=20)
+    problem_latex: str = Field(max_length=4000)
+    confirmed_steps: list[MathStep] = Field(max_length=60)
     verify_status: VerifyStatus
+    # A02 optional hints (inferred from skill_ids / problem_latex when absent)
+    verify_type: Optional[VerifyType] = None
+    problem_spec: Optional[dict[str, Any]] = None
 
 
 class VivaGenerateData(BaseModel):
@@ -154,20 +204,28 @@ class VivaGenerateData(BaseModel):
     tier2: Tier2Question
 
 
-class VivaEvaluateRequest(BaseModel):
-    session_id: str
+# ---------------------------------------------------------------- Viva evaluate
+class VivaEvaluateRequest(_Req):
+    session_id: str = Field(max_length=64)
     tier: Literal[1, 2, 3]
-    question_id: str
+    question_id: str = Field(max_length=64)
     subject: SubjectCode
-    skill_ids: list[str]
-    prompt_text: str
-    student_answer_text: str
-    student_answer_sympy: Optional[str] = None
-    expected_answer_sympy: Optional[str] = None
+    skill_ids: list[str] = Field(max_length=20)
+    prompt_text: str = Field(max_length=4000)
+    student_answer_text: str = Field(max_length=4000)
+    student_answer_sympy: Optional[str] = Field(default=None, max_length=1000)
+    expected_answer_sympy: Optional[str] = Field(default=None, max_length=1000)
     verify_type: Optional[VerifyType] = None
     rubric: list[RubricCriterion] = Field(default_factory=list)
     prior_tier1_verdict: Optional[Verdict] = None
-    session_elapsed_sec: int = 0
+    session_elapsed_sec: int = Field(default=0, ge=0)
+
+
+class EvidenceItem(BaseModel):
+    evidence_type: EvidenceType
+    weight: float
+    score: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    status: Literal["scored", "unverifiable", "not_applicable"]
 
 
 class VivaEvaluateData(BaseModel):
@@ -185,3 +243,7 @@ class VivaEvaluateData(BaseModel):
     detected_gap_tag: Optional[str] = None
     should_trigger_tier3: bool = False
     tier3_reason_code: Optional[str] = None
+    # A02 additions
+    evidence_breakdown: list[EvidenceItem] = Field(default_factory=list)
+    tier3_question: Optional[Tier2Question] = None
+    grader: Literal["sympy+gemini", "sympy_only", "gemini_only", "none"] = "none"

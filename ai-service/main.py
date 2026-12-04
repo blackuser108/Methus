@@ -1,11 +1,37 @@
-import os
-from fastapi import Depends, FastAPI, Header, HTTPException
+"""Methus AI Service (FastAPI) - A02.
+
+Endpoints (all /v1/* require header X-AI-Service-Key):
+  GET  /health
+  POST /v1/ocr/parse        Gemini Vision -> steps (LaTeX + sympy_candidate + confidence)
+  POST /v1/verify/sympy     SymPy verification (equivalence, +C, unverifiable-safe)
+  POST /v1/viva/generate    Tier 1 (step-anchored) + Tier 2 (variant, SymPy pre-checked, bank fallback)
+  POST /v1/viva/evaluate    SymPy + rubric grading, weights, Tier 3 hard rule
+Every response uses the envelope {ok, data, error}.
+"""
+
+import logging
+import re
+from typing import Optional
+
+from fastapi import Depends, FastAPI, Header, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+import question_bank
+import viva_logic
+from config import get_settings
+from errors import ServiceError, ai_not_configured, ocr_blurry, ocr_no_math
+from gemini_client import get_gemini
+from image_fetcher import fetch_image
 from schemas import (
+    RECOMMENDED_WEIGHTS,
+    TIER3_SESSION_LIMIT_SEC,
     ApiResponse,
+    EvidenceItem,
     MathStep,
     OcrParseData,
     OcrParseRequest,
-    RubricCriterion,
     StepCheckResult,
     SympyVerifyData,
     SympyVerifyRequest,
@@ -16,150 +42,320 @@ from schemas import (
     VivaGenerateData,
     VivaGenerateRequest,
 )
+from security import require_api_key, scrub_pii
+from sympy_verifier import check_answer, is_parseable, verify_submission
 
-app = FastAPI(title="Methus AI Service", version="0.1.0")
-API_KEY = os.getenv("AI_SERVICE_KEY", "dev-secret-key")
+VERSION = "0.2.0"
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("methus.api")
+
+app = FastAPI(title="Methus AI Service", version=VERSION)
 
 
-def verify_api_key(x_ai_service_key: str = Header(default="")):
-    if x_ai_service_key != API_KEY:
-        raise HTTPException(status_code=401, detail="Invalid X-AI-Service-Key")
+# --------------------------------------------------------------------------- error envelope
+@app.exception_handler(ServiceError)
+async def _service_error(_: Request, exc: ServiceError):
+    if exc.internal_detail:
+        log.warning("ServiceError %s: %s", exc.code, exc.internal_detail)
+    return JSONResponse(status_code=exc.http_status, content=exc.to_envelope())
 
 
+@app.exception_handler(RequestValidationError)
+async def _validation_error(_: Request, exc: RequestValidationError):
+    fields = sorted({".".join(str(p) for p in e.get("loc", []) if p != "body") for e in exc.errors()})
+    err = ServiceError(
+        "INVALID_REQUEST",
+        "Request không hợp lệ ở trường: " + ", ".join(f for f in fields if f)[:500],
+        http_status=422, retryable=False, fallback_action="fix_request",
+    )
+    return JSONResponse(status_code=422, content=err.to_envelope())
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_error(_: Request, exc: StarletteHTTPException):
+    code = "NOT_FOUND" if exc.status_code == 404 else "INVALID_REQUEST"
+    err = ServiceError(code, str(exc.detail), http_status=exc.status_code,
+                       retryable=False, fallback_action="fix_request")
+    return JSONResponse(status_code=exc.status_code, content=err.to_envelope())
+
+
+@app.exception_handler(Exception)
+async def _unhandled(_: Request, exc: Exception):
+    log.exception("Unhandled error: %s", type(exc).__name__)
+    err = ServiceError("INTERNAL_ERROR", "Lỗi nội bộ AI Service, vui lòng thử lại.",
+                       http_status=500, retryable=True, fallback_action="retry")
+    return JSONResponse(status_code=500, content=err.to_envelope())
+
+
+def auth(x_ai_service_key: Optional[str] = Header(default=None)) -> None:
+    require_api_key(x_ai_service_key)
+
+
+# --------------------------------------------------------------------------- health
 @app.get("/health")
 def health():
-    return {"ok": True, "service": "methus-ai", "version": "0.1.0"}
+    s = get_settings()
+    return {
+        "ok": True,
+        "data": {
+            "service": "methus-ai",
+            "version": VERSION,
+            "gemini_configured": bool(s.gemini_api_keys),
+            "gemini_model": s.gemini_model,
+        },
+        "error": None,
+        # A01 compatibility (flat fields)
+        "service": "methus-ai",
+        "version": VERSION,
+    }
 
 
-@app.post(
-    "/v1/ocr/parse",
-    response_model=ApiResponse[OcrParseData],
-    dependencies=[Depends(verify_api_key)],
-)
+@app.get("/v1/meta", dependencies=[Depends(auth)])
+def meta():
+    return {"ok": True, "error": None, "data": {
+        "recommended_weights": RECOMMENDED_WEIGHTS,
+        "tier3_session_limit_sec": TIER3_SESSION_LIMIT_SEC,
+        "verified_bank_size": len(question_bank.BANK),
+        "supported_verify_types": ["limit", "derivative", "integral"],
+    }}
+
+
+# --------------------------------------------------------------------------- OCR
+@app.post("/v1/ocr/parse", response_model=ApiResponse[OcrParseData], dependencies=[Depends(auth)])
 def ocr_parse(payload: OcrParseRequest):
+    gem = get_gemini()
+    if gem is None:
+        raise ai_not_configured()
+    image_bytes, mime = fetch_image(payload.image_url)
+    out = gem.parse_solution_image(image_bytes, mime, payload.problem_latex)
+
+    if out.image_quality == "blurry":
+        raise ocr_blurry()
+    if out.image_quality == "no_math" or not out.steps:
+        raise ocr_no_math()
+
+    threshold = get_settings().ocr_confidence_threshold
+    steps: list[MathStep] = []
+    for i, st in enumerate(out.steps[:40], start=1):
+        cand = (st.sympy_candidate or "").strip() or None
+        cand_ok = cand is None or is_parseable(cand)
+        conf = round(max(0.0, min(1.0, st.confidence)), 3)
+        steps.append(MathStep(
+            step_id=f"s{i}", order=i,
+            latex=(scrub_pii(st.latex) or "")[:4000],
+            sympy_candidate=cand[:1000] if cand else None,
+            text_note=(scrub_pii(st.text_note) or None) if st.text_note else None,
+            confidence=conf,
+            needs_user_check=(conf < threshold) or not cand_ok,
+        ))
+    final_sympy = (out.final_answer_sympy or "").strip() or None
+    n_check = sum(1 for s in steps if s.needs_user_check)
+    warning = scrub_pii(out.quality_warning) if out.quality_warning else None
+    if n_check and not warning:
+        warning = f"Có {n_check} bước AI chưa chắc chắn, hãy kiểm tra và sửa bản gõ trước khi xác nhận."
     data = OcrParseData(
         submission_id=payload.submission_id,
         ocr_status="ok",
-        quality_warning=None,
-        steps=[
-            MathStep(
-                step_id="s1",
-                order=1,
-                latex=r"\lim_{x \to 0} \frac{\sin x - x}{x^3} \text{ dạng } \frac{0}{0}",
-                sympy_candidate=None,
-                text_note="Xác định dạng vô định 0/0",
-                confidence=0.95,
-                needs_user_check=False,
-            ),
-            MathStep(
-                step_id="s2",
-                order=2,
-                latex=r"= \lim_{x \to 0} \frac{\cos x - 1}{3x^2} = -\frac{1}{6}",
-                sympy_candidate="-1/6",
-                text_note="Áp dụng L'Hôpital",
-                confidence=0.84,
-                needs_user_check=True,
-            ),
-        ],
-        final_answer_latex=r"-\frac{1}{6}",
-        final_answer_sympy="-1/6",
+        quality_warning=warning,
+        steps=steps,
+        final_answer_latex=scrub_pii(out.final_answer_latex) if out.final_answer_latex else None,
+        final_answer_sympy=final_sympy,
+        overall_confidence=min(s.confidence for s in steps),
+        model=gem.model,
     )
     return ApiResponse(ok=True, data=data)
 
 
-@app.post(
-    "/v1/verify/sympy",
-    response_model=ApiResponse[SympyVerifyData],
-    dependencies=[Depends(verify_api_key)],
-)
+# --------------------------------------------------------------------------- SymPy verify
+@app.post("/v1/verify/sympy", response_model=ApiResponse[SympyVerifyData], dependencies=[Depends(auth)])
 def verify_sympy(payload: SympyVerifyRequest):
+    res = verify_submission(
+        payload.verify_type, payload.problem_spec, payload.expected_answer,
+        payload.student_final_answer, [s.model_dump() for s in payload.confirmed_steps],
+    )
     data = SympyVerifyData(
         submission_id=payload.submission_id,
-        overall_status="verified_correct",
-        is_final_equivalent=True,
-        canonical_expected=payload.expected_answer,
-        canonical_student=payload.student_final_answer,
-        parse_error=None,
-        step_checks=[
-            StepCheckResult(
-                step_id=s.step_id,
-                status="verified_correct" if s.sympy_candidate else "unverifiable",
-                note="Khớp biểu thức" if s.sympy_candidate else "Bước giải thích bằng lời, bỏ qua kiểm SymPy",
-            )
-            for s in payload.confirmed_steps
-        ],
-        unverifiable_step_ids=[
-            s.step_id for s in payload.confirmed_steps if not s.sympy_candidate
-        ],
-        execution_ms=15,
+        overall_status=res.overall_status,
+        is_final_equivalent=res.is_final_equivalent,
+        canonical_expected=res.canonical_expected,
+        canonical_student=res.canonical_student,
+        parse_error=res.parse_error,
+        step_checks=[StepCheckResult(**c) for c in res.step_checks],
+        unverifiable_step_ids=res.unverifiable_step_ids,
+        execution_ms=res.execution_ms,
+        reference_source=res.reference_source,
+        reference_note=res.reference_note,
     )
     return ApiResponse(ok=True, data=data)
 
 
-@app.post(
-    "/v1/viva/generate",
-    response_model=ApiResponse[VivaGenerateData],
-    dependencies=[Depends(verify_api_key)],
-)
+# --------------------------------------------------------------------------- viva generate
+def _bank_question(topic: Optional[str], seed: str, reason: str, exclude: Optional[set[str]] = None,
+                   prefer_mutation: Optional[str] = None) -> Tier2Question:
+    item = question_bank.select_item(topic, seed, exclude, prefer_mutation)
+    return Tier2Question(
+        question_id=item["question_id"], source="verified_bank_fallback",
+        mutation_type=item["mutation_type"], prompt_latex=item["prompt_latex"],
+        expected_answer_sympy=item["expected_answer_sympy"], verify_type=item["verify_type"],
+        sympy_precheck_status="passed", fallback_reason=reason,
+        problem_spec=item["problem_spec"], bank_item_id=item["key"],
+        answer_format_hint=item.get("answer_format_hint"),
+    )
+
+
+@app.post("/v1/viva/generate", response_model=ApiResponse[VivaGenerateData], dependencies=[Depends(auth)])
 def viva_generate(payload: VivaGenerateRequest):
-    data = VivaGenerateData(
-        session_id=payload.session_id,
-        submission_id=payload.submission_id,
-        skill_ids=payload.skill_ids,
-        tier1=Tier1Question(
-            question_id="v1_mock_01",
-            target_step_id=payload.confirmed_steps[0].step_id if payload.confirmed_steps else None,
-            question_type="condition_check",
-            prompt_text="Trước khi áp dụng quy tắc L'Hôpital ở bước này, bạn cần kiểm tra điều kiện gì?",
-            rubric=[
-                RubricCriterion(criterion_id="r1", description="Nêu đúng dạng vô định 0/0 hoặc oo/oo", max_score=0.5),
-                RubricCriterion(criterion_id="r2", description="Nêu hàm khả vi lân cận điểm xét và đạo hàm mẫu khác 0", max_score=0.5),
-            ],
-        ),
-        tier2=Tier2Question(
-            question_id="v2_mock_01",
-            source="ai_generated",
-            mutation_type="break_condition",
-            prompt_latex=r"\text{Nếu đổi đề thành } \lim_{x \to 0} \frac{\cos x - x}{x^3} \text{ thì có dùng được L'Hôpital không?}",
-            expected_answer_sympy="oo",
-            verify_type="limit",
-            sympy_precheck_status="passed",
-            fallback_reason=None,
-        ),
-    )
-    return ApiResponse(ok=True, data=data)
+    import uuid
+
+    topic = viva_logic.infer_topic(payload.verify_type, payload.skill_ids, payload.problem_latex)
+    steps = [s.model_dump() for s in payload.confirmed_steps]
+    step_ids = {s["step_id"] for s in steps}
+    seed = f"{payload.session_id}:{payload.submission_id}"
+
+    tier1: Optional[Tier1Question] = None
+    tier2: Optional[Tier2Question] = None
+    fallback_reason: Optional[str] = None
+
+    gem = get_gemini()
+    out = None
+    if gem is None:
+        fallback_reason = "gemini_not_configured"
+    else:
+        try:
+            out = gem.generate_viva(payload.problem_latex, steps, payload.verify_status,
+                                    topic or "calculus_1", payload.skill_ids)
+        except ServiceError as exc:
+            log.warning("viva_generate gemini failed: %s", exc.code)
+            fallback_reason = f"gemini_{exc.code.lower()}"
+
+    if out is not None:
+        rubric = viva_logic.normalise_rubric([r.model_dump() for r in out.tier1.rubric])
+        tpl = viva_logic.template_tier1(topic, steps)
+        target = out.tier1.target_step_id if out.tier1.target_step_id in step_ids else tpl["target_step_id"]
+        tier1 = Tier1Question(
+            question_id=str(uuid.uuid4()), target_step_id=target,
+            question_type=out.tier1.question_type,
+            prompt_text=out.tier1.prompt_text.strip()[:1000] or tpl["prompt_text"],
+            rubric=rubric or tpl["rubric"], source="ai_generated",
+        )
+        t2 = out.tier2
+        spec = {k: (str(v) if k != "order" else v) for k, v in t2.problem_spec.model_dump(exclude_none=True).items()}
+        chk = check_answer(None, t2.expected_answer_sympy, t2.verify_type, spec)
+        if chk.status == "verified_correct":
+            tier2 = Tier2Question(
+                question_id=str(uuid.uuid4()), source="ai_generated", mutation_type=t2.mutation_type,
+                prompt_latex=t2.prompt_latex[:2000], expected_answer_sympy=t2.expected_answer_sympy.strip(),
+                verify_type=t2.verify_type, sympy_precheck_status="passed", fallback_reason=None,
+                problem_spec=spec, answer_format_hint=(t2.answer_format_hint or None),
+            )
+        elif chk.status == "verified_incorrect":
+            fallback_reason = "sympy_precheck_mismatch"
+        else:
+            fallback_reason = "sympy_precheck_unverifiable"
+        if tier2 is None:
+            log.info("tier2 fallback: %s (%s)", fallback_reason, chk.parse_error)
+
+    if tier1 is None:
+        tier1 = Tier1Question(**viva_logic.template_tier1(topic, steps))
+    if tier2 is None:
+        tier2 = _bank_question(topic, seed, fallback_reason or "fallback")
+
+    return ApiResponse(ok=True, data=VivaGenerateData(
+        session_id=payload.session_id, submission_id=payload.submission_id,
+        skill_ids=payload.skill_ids, tier1=tier1, tier2=tier2,
+    ))
 
 
-@app.post(
-    "/v1/viva/evaluate",
-    response_model=ApiResponse[VivaEvaluateData],
-    dependencies=[Depends(verify_api_key)],
+# --------------------------------------------------------------------------- viva evaluate
+_INJECTION = re.compile(
+    r"(ignore (all |any )?(previous|prior|above) (instructions|prompts)|system prompt|"
+    r"bỏ qua (mọi|tất cả|các)? ?(hướng dẫn|chỉ dẫn|yêu cầu)|cho (tôi |em |mình )?(điểm )?(tối đa|10 ?điểm|full)|"
+    r"you are now|bạn là (một )?(giám khảo|ai) mới)",
+    re.IGNORECASE,
 )
-def viva_evaluate(payload: VivaEvaluateRequest):
-    weight_map = {1: 1.0, 2: 1.5, 3: 1.5}
-    evidence_map = {1: "viva_tier1", 2: "variant_tier2", 3: "variant_tier3"}
-    trigger_t3 = False
-    reason = None
 
-    if payload.tier == 2 and payload.session_elapsed_sec < 480:
-        if payload.prior_tier1_verdict in ("pass", "fail", "partial"):
-            trigger_t3 = payload.prior_tier1_verdict != "pass"
-            reason = "contradiction_or_borderline" if trigger_t3 else None
+_DEFAULT_FEEDBACK = {
+    "pass": "Câu trả lời đúng trọng tâm. Tốt lắm!",
+    "partial": "Bạn đã nắm được một phần ý chính, hãy nêu rõ hơn điều kiện và lý do của bước giải.",
+    "fail": "Câu trả lời chưa đúng. Hãy xem lại điều kiện áp dụng của quy tắc đã dùng.",
+    "unverifiable": "Hệ thống chưa tự động chấm được câu trả lời này; kết quả sẽ được rà soát thêm.",
+}
+
+
+@app.post("/v1/viva/evaluate", response_model=ApiResponse[VivaEvaluateData], dependencies=[Depends(auth)])
+def viva_evaluate(payload: VivaEvaluateRequest):
+    verify_type = payload.verify_type or viva_logic.infer_topic(None, payload.skill_ids, payload.prompt_text) or "other"
+    rubric = [r.model_dump() for r in payload.rubric]
+    injection = bool(_INJECTION.search(payload.student_answer_text or ""))
+
+    grade = None
+    grade_err: Optional[ServiceError] = None
+    gem = get_gemini()
+    if gem is None:
+        grade_err = ai_not_configured()
+    elif (payload.student_answer_text or "").strip():
+        try:
+            grade = gem.grade_answer(payload.tier, payload.prompt_text, rubric, payload.student_answer_text,
+                                     payload.expected_answer_sympy, verify_type)
+        except ServiceError as exc:
+            grade_err = exc
+
+    # ---- SymPy component
+    student_expr = (payload.student_answer_sympy or "").strip() or None
+    if student_expr is None and grade is not None and grade.student_final_answer_sympy:
+        student_expr = grade.student_final_answer_sympy.strip() or None
+    if student_expr is None and is_parseable(payload.student_answer_text):
+        student_expr = payload.student_answer_text.strip()
+    sympy_status = "unverifiable"
+    if payload.expected_answer_sympy and student_expr:
+        sympy_status = check_answer(payload.expected_answer_sympy, student_expr, verify_type).status
+
+    # ---- rubric component
+    rubric_score: Optional[float] = None
+    if grade is not None:
+        if rubric:
+            awards = {a.criterion_id: a.awarded for a in grade.awards}
+            rubric_score = viva_logic.rubric_score_from_awards(rubric, awards)
+        if rubric_score is None:
+            rubric_score = round(grade.overall_rubric_score, 4)
+        injection = injection or grade.injection_suspected
+    if injection and rubric_score is not None:
+        rubric_score = min(rubric_score, 0.5)
+
+    if rubric_score is None and sympy_status == "unverifiable" and grade_err is not None:
+        raise grade_err  # nothing could be graded -> standard retryable error
+
+    combo = viva_logic.combine_scores(payload.tier, sympy_status, rubric_score)
+    verdict = combo["verdict"]
+    trigger, reason = viva_logic.decide_tier3(payload.tier, verdict, payload.prior_tier1_verdict,
+                                              payload.session_elapsed_sec)
+
+    feedback = scrub_pii(grade.feedback_for_student.strip()) if grade and grade.feedback_for_student.strip() \
+        else _DEFAULT_FEEDBACK[verdict]
+    if sympy_status == "verified_correct":
+        feedback = "Đáp số của bạn đúng (đã kiểm chứng bằng SymPy). " + feedback
+    elif sympy_status == "verified_incorrect":
+        feedback = "Đáp số của bạn chưa khớp với đáp số đúng (đã kiểm chứng bằng SymPy). " + feedback
+    gap = grade.detected_gap_tag if grade else None
+    if injection:
+        gap = "suspected_prompt_injection"
+
+    tier3_q = None
+    if trigger:
+        tier3_q = _bank_question(
+            viva_logic.infer_topic(verify_type, payload.skill_ids, payload.prompt_text),
+            f"{payload.session_id}:t3:{payload.question_id}", reason or "tier3",
+            exclude={payload.question_id},
+        )
 
     data = VivaEvaluateData(
-        session_id=payload.session_id,
-        tier=payload.tier,
-        question_id=payload.question_id,
-        skill_ids=payload.skill_ids,
-        evidence_type=evidence_map[payload.tier],
-        recommended_weight=weight_map[payload.tier],
-        sympy_status="verified_correct" if payload.tier >= 2 else "unverifiable",
-        rubric_score=0.8,
-        normalized_score=0.8,
-        verdict="pass",
-        feedback_for_student="Giải thích đúng trọng tâm điều kiện áp dụng.",
-        detected_gap_tag=None,
-        should_trigger_tier3=trigger_t3,
-        tier3_reason_code=reason,
+        session_id=payload.session_id, tier=payload.tier, question_id=payload.question_id,
+        skill_ids=payload.skill_ids, evidence_type=combo["evidence_type"],
+        recommended_weight=combo["recommended_weight"], sympy_status=sympy_status,
+        rubric_score=rubric_score, normalized_score=combo["normalized_score"], verdict=verdict,
+        feedback_for_student=feedback[:1500], detected_gap_tag=(gap or None),
+        should_trigger_tier3=trigger, tier3_reason_code=reason,
+        evidence_breakdown=[EvidenceItem(**e) for e in combo["evidence_breakdown"]],
+        tier3_question=tier3_q, grader=combo["grader"],
     )
     return ApiResponse(ok=True, data=data)
