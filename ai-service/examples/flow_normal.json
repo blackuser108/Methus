@@ -168,11 +168,17 @@
           "question_id": "44444444-4444-4444-8444-444444444442",
           "source": "ai_generated",
           "mutation_type": "break_condition",
-          "prompt_latex": "\\text{Nếu đổi tử số thành } \\cos x - x \\text{ tức } \\lim_{x \\to 0} \\frac{\\cos x - x}{x^3}, \\text{ có dùng L'Hôpital được không?}",
+          "prompt_latex": "\\text{Xét } \\lim_{x \\to 0^+} \\frac{\\cos x - x}{x^3}. \\text{ Có áp dụng được quy tắc L'Hôpital không? Tính giới hạn.}",
           "expected_answer_sympy": "oo",
           "verify_type": "limit",
           "sympy_precheck_status": "passed",
-          "fallback_reason": null
+          "fallback_reason": null,
+          "problem_spec": {
+            "expr": "(cos(x) - x)/x**3",
+            "variable": "x",
+            "point": "0",
+            "direction": "+"
+          }
         }
       },
       "error": null
@@ -186,9 +192,9 @@
       "question_id": "44444444-4444-4444-8444-444444444442",
       "subject": "calculus_1",
       "skill_ids": ["calc1.limit.lhopital_condition"],
-      "prompt_text": "Nếu đổi tử số thành cos(x) - x thì có dùng L'Hôpital được không?",
-      "student_answer_text": "Dùng được, đạo hàm tử ra -sin(x) - 1 rồi tính tiếp.",
-      "student_answer_sympy": null,
+      "prompt_text": "Tính lim_{x -> 0+} (cos(x) - x)/x^3. Có áp dụng được quy tắc L'Hôpital không?",
+      "student_answer_text": "Dùng được vì tử và mẫu đều tiến về 0. Em tính ra giới hạn bằng 0.",
+      "student_answer_sympy": "0",
       "expected_answer_sympy": "oo",
       "verify_type": "limit",
       "rubric": [],
@@ -206,12 +212,29 @@
         "recommended_weight": 1.5,
         "sympy_status": "verified_incorrect",
         "rubric_score": 0.1,
-        "normalized_score": 0.0,
+        "normalized_score": 0.0167,
         "verdict": "fail",
-        "feedback_for_student": "Khi x -> 0, tử số tiến về 1 chứ không phải 0 nên không có dạng vô định 0/0 để dùng L'Hôpital.",
+        "feedback_for_student": "Đáp số của bạn chưa khớp với đáp số đúng (đã kiểm chứng bằng SymPy). Khi x -> 0+, tử số tiến về 1 và mẫu tiến về 0 từ phía dương, nên giới hạn bằng +∞. Đây không phải dạng vô định 0/0 để dùng L'Hôpital.",
         "detected_gap_tag": "applies_lhopital_without_checking_indeterminate_form",
         "should_trigger_tier3": true,
-        "tier3_reason_code": "contradiction_t1_pass_t2_fail"
+        "tier3_reason_code": "contradiction_t1_pass_t2_fail",
+        "tier3_question": {
+          "question_id": "68bc7f10-41de-5be7-b248-e0f7e44b3375",
+          "source": "verified_bank_fallback",
+          "mutation_type": "reverse_problem",
+          "prompt_latex": "\\text{Tính } \\lim_{x \\to +\\infty} \\left(1 + \\frac{2}{x}\\right)^x.",
+          "expected_answer_sympy": "exp(2)",
+          "verify_type": "limit",
+          "sympy_precheck_status": "passed",
+          "fallback_reason": "contradiction_t1_pass_t2_fail",
+          "problem_spec": {
+            "expr": "(1 + 2/x)**x",
+            "variable": "x",
+            "point": "oo"
+          },
+          "bank_item_id": "calc1.bank.limit.005",
+          "answer_format_hint": "Nhập biểu thức, ví dụ exp(2)"
+        }
       },
       "error": null
     }
