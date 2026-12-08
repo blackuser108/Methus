@@ -1,0 +1,450 @@
+import { authenticatedFetch } from "@/lib/services/ai-fetch";
+import type {
+  AssignmentExamConfig,
+  EssayGradeItem,
+  EssaySubmissionItem,
+  ExamQuestion,
+  StudentQuizSubmissionData,
+  SubmissionGradingDetails,
+  VivaContextInfo,
+  VivaExamItem,
+} from "../models/exam";
+import {
+  SUBMIT_REASON_MANUAL,
+  applyEqualPointsToEssays,
+  encodeQuizAnswersPayload,
+  encodeQuizSubmissionContent,
+  evaluateQuizSubmissionDetailed,
+  getEffectiveTotalMaxScore,
+  getEssayItemImages,
+  getExamScoreAllocation,
+  resolveEssaysForSubmission,
+} from "../models/exam";
+import type { InterviewQuestionRecord } from "../models/interview";
+import { submissionsService } from "./submissions";
+import { interviewAnswersService } from "./interview-answers";
+import { essaySubmissionsService } from "./essay-submissions";
+
+export type ExamDraftStep = "objective" | "viva" | "essay";
+
+export interface ExamAttemptDraft {
+  assignmentId: string;
+  studentId: string;
+  step: ExamDraftStep;
+  startedAtIso: string;
+  deadlineIso: string;
+  selectedQuestionNumbers: number[];
+  selectedEssayNumbers?: number[];
+  answers: Record<string, string>;
+  trueFalseAnswers: Record<string, Record<string, boolean>>;
+  focusViolations: number;
+  objectiveSavedAtIso?: string | null;
+  vivaContext?: VivaContextInfo | null;
+  vivaExamItems?: VivaExamItem[];
+  vivaMcAnswers?: Record<string, string>;
+  vivaTfAnswers?: Record<string, Record<string, boolean>>;
+  vivaEssayAnswers?: Record<string, string>;
+  /** Bài làm tự luận viết tay (nhiều ảnh + OCR) cho các câu làm sai trong Vấn đáp AI */
+  vivaEssaySubmissions?: Record<string, EssaySubmissionItem>;
+  vivaRecords: InterviewQuestionRecord[];
+  vivaCompleted: boolean;
+  vivaCompletedAtIso?: string | null;
+  vivaUnderstandingPct?: number | null;
+  vivaAiSummary?: string | null;
+  essayAnswers: EssaySubmissionItem[];
+  updatedAtIso: string;
+}
+
+function draftKey(assignmentId: string, studentId: string): string {
+  return `methus_exam_draft_v2:${assignmentId}:${studentId}`;
+}
+
+function compactEssayItemForStorage(
+  item: EssaySubmissionItem,
+  stripInlineBase64 = false
+): EssaySubmissionItem {
+  const images = getEssayItemImages(item).map((img) => ({
+    ...img,
+    imageUrl:
+      img.storageProvider === "inline_fallback" ||
+      img.imageUrl.startsWith("data:")
+        ? stripInlineBase64
+          ? ""
+          : img.imageUrl.length > 60_000
+            ? img.imageUrl.slice(0, 60_000)
+            : img.imageUrl
+        : img.imageUrl,
+  }));
+  const first = images.find((i) => i.imageUrl);
+  return {
+    ...item,
+    images,
+    imageUrl: first?.imageUrl ?? null,
+  };
+}
+
+function compactVivaRecordsForStorage(
+  records: InterviewQuestionRecord[],
+  stripInlineBase64 = false
+): InterviewQuestionRecord[] {
+  return records.map((r) => {
+    if (!r.images || r.images.length === 0) return r;
+    return {
+      ...r,
+      images: r.images.map((img) => ({
+        ...img,
+        imageUrl:
+          img.storageProvider === "inline_fallback" ||
+          img.imageUrl.startsWith("data:")
+            ? stripInlineBase64
+              ? ""
+              : img.imageUrl.length > 60_000
+                ? img.imageUrl.slice(0, 60_000)
+                : img.imageUrl
+            : img.imageUrl,
+      })),
+    };
+  });
+}
+
+export function loadExamDraft(
+  assignmentId: string,
+  studentId: string
+): ExamAttemptDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(draftKey(assignmentId, studentId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ExamAttemptDraft;
+    if (!parsed || parsed.assignmentId !== assignmentId) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveExamDraft(draft: ExamAttemptDraft): void {
+  if (typeof window === "undefined") return;
+  const key = draftKey(draft.assignmentId, draft.studentId);
+  const nowIso = new Date().toISOString();
+
+  // Tầng 1: Lưu đầy đủ
+  try {
+    window.localStorage.setItem(
+      key,
+      JSON.stringify({ ...draft, updatedAtIso: nowIso })
+    );
+    return;
+  } catch {
+    // Fallback xuống tầng 2
+  }
+
+  // Tầng 2: Rút gọn ảnh inline base64 quá lớn
+  try {
+    const compactVivaSubs = draft.vivaEssaySubmissions
+      ? Object.fromEntries(
+          Object.entries(draft.vivaEssaySubmissions).map(([k, v]) => [
+            k,
+            compactEssayItemForStorage(v, false),
+          ])
+        )
+      : undefined;
+    const compact: ExamAttemptDraft = {
+      ...draft,
+      vivaEssaySubmissions: compactVivaSubs,
+      vivaRecords: compactVivaRecordsForStorage(draft.vivaRecords ?? [], false),
+      essayAnswers: (draft.essayAnswers ?? []).map((it) =>
+        compactEssayItemForStorage(it, false)
+      ),
+      updatedAtIso: nowIso,
+    };
+    window.localStorage.setItem(key, JSON.stringify(compact));
+    return;
+  } catch {
+    // Fallback xuống tầng 3
+  }
+
+  // Tầng 3: Bỏ hẳn chuỗi base64 inline nặng để ĐẢM BẢO luôn lưu được trạng thái bước thi (step, vivaCompleted, OCR)
+  try {
+    const strippedVivaSubs = draft.vivaEssaySubmissions
+      ? Object.fromEntries(
+          Object.entries(draft.vivaEssaySubmissions).map(([k, v]) => [
+            k,
+            compactEssayItemForStorage(v, true),
+          ])
+        )
+      : undefined;
+    const stripped: ExamAttemptDraft = {
+      ...draft,
+      vivaEssaySubmissions: strippedVivaSubs,
+      vivaRecords: compactVivaRecordsForStorage(draft.vivaRecords ?? [], true),
+      essayAnswers: (draft.essayAnswers ?? []).map((it) =>
+        compactEssayItemForStorage(it, true)
+      ),
+      updatedAtIso: nowIso,
+    };
+    window.localStorage.setItem(key, JSON.stringify(stripped));
+  } catch {
+    // Ignore
+  }
+}
+
+export function clearExamDraft(assignmentId: string, studentId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(draftKey(assignmentId, studentId));
+  } catch {
+    // Ignore
+  }
+}
+
+/**
+ * Nộp toàn bộ bài thi (Phần I & II + Vấn đáp AI 2 phần + Phần III Tự luận viết tay nhiều ảnh)
+ * lên Supabase trong một lần hoàn tất duy nhất để tương thích tuyệt đối với
+ * trigger `guard_submission_fields()` hiện có trên database.
+ */
+export async function finalizeAndSubmitExam(params: {
+  assignmentId: string;
+  assignmentTitle?: string;
+  studentId: string;
+  studentName?: string;
+  maxScore: number;
+  examConfig: AssignmentExamConfig;
+  attemptQuestions: ExamQuestion[];
+  draft: ExamAttemptDraft;
+  autoSubmitted?: boolean;
+  submitReason?: string;
+}): Promise<{ submissionId: string }> {
+  const {
+    assignmentId,
+    assignmentTitle = "Bài kiểm tra",
+    studentId,
+    studentName = "Sinh viên",
+    maxScore,
+    examConfig,
+    attemptQuestions,
+    draft,
+    autoSubmitted = false,
+    submitReason = SUBMIT_REASON_MANUAL,
+  } = params;
+
+  const now = new Date();
+  const selectedEssayNums =
+    draft.selectedEssayNumbers && draft.selectedEssayNumbers.length > 0
+      ? draft.selectedEssayNumbers
+      : draft.essayAnswers.map((e) => e.questionNumber);
+
+  const subData: StudentQuizSubmissionData = {
+    answers: draft.answers,
+    trueFalseAnswers: draft.trueFalseAnswers,
+    selectedQuestionNumbers: draft.selectedQuestionNumbers,
+    selectedEssayNumbers: selectedEssayNums,
+    note: "",
+    autoSubmitted,
+    submitReason,
+    startedAt: new Date(draft.startedAtIso),
+    submittedAt: now,
+    focusViolations: draft.focusViolations,
+    interviewCompleted: draft.vivaCompleted || !examConfig.vivaEnabled,
+    interviewCompletedAt: draft.vivaCompletedAtIso
+      ? new Date(draft.vivaCompletedAtIso)
+      : draft.vivaCompleted
+        ? now
+        : null,
+    interviewAiSummary: draft.vivaAiSummary ?? null,
+    vivaUnderstandingPct: draft.vivaUnderstandingPct ?? null,
+    vivaContext: draft.vivaContext ?? null,
+    interviewRecords: draft.vivaRecords,
+    essayAnswers: draft.essayAnswers,
+  };
+
+  const resolvedEssays = resolveEssaysForSubmission(examConfig, subData);
+  const alloc = getExamScoreAllocation(examConfig, maxScore, resolvedEssays);
+  const effectiveMaxScore = getEffectiveTotalMaxScore(
+    examConfig,
+    maxScore,
+    resolvedEssays
+  );
+  const scaledEssays =
+    alloc.essayMaxScore > 0
+      ? applyEqualPointsToEssays(resolvedEssays, alloc.essayMaxScore)
+      : resolvedEssays;
+
+  const detailedEval = evaluateQuizSubmissionDetailed(
+    subData,
+    attemptQuestions,
+    alloc.objectiveMaxScore
+  );
+  subData.autoScore = detailedEval.autoScore;
+
+  // Chạy AI chấm tạm thời ngay khi sinh viên nộp bài (để học sinh xem được điểm AI chấm, chờ Giảng viên chốt)
+  if (alloc.vivaMaxScore > 0 || (alloc.essayMaxScore > 0 && scaledEssays.length > 0)) {
+    try {
+      const gradeRes = await authenticatedFetch("/api/ai/grade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentName,
+          assignmentTitle,
+          objectiveScore: detailedEval.autoScore,
+          objectiveMaxScore: alloc.objectiveMaxScore,
+          vivaMaxScore: alloc.vivaMaxScore,
+          essayMaxScore: alloc.essayMaxScore,
+          objectiveQuestionCount: attemptQuestions.length,
+          essayQuestions: scaledEssays,
+          essayAnswers: draft.essayAnswers.map((it) =>
+            compactEssayItemForStorage(it, true)
+          ),
+          vivaRecords: compactVivaRecordsForStorage(
+            draft.vivaRecords ?? [],
+            true
+          ),
+          vivaUnderstandingPct: draft.vivaUnderstandingPct ?? null,
+        }),
+      });
+      if (gradeRes.ok) {
+        const gradeData = (await gradeRes.json()) as {
+          aiSuggestedVivaScore?: number;
+          vivaAiRationale?: string;
+          items?: EssayGradeItem[];
+          overallFeedback?: string;
+        };
+        const aiViva = Number(
+          Math.max(
+            0,
+            Math.min(alloc.vivaMaxScore, gradeData.aiSuggestedVivaScore ?? 0)
+          ).toFixed(2)
+        );
+        const essayItems = Array.isArray(gradeData.items) ? gradeData.items : [];
+        const aiEssayTotal = Number(
+          Math.min(
+            alloc.essayMaxScore,
+            essayItems.reduce(
+              (acc, it) =>
+                acc +
+                (Number.isFinite(it.aiSuggestedScore)
+                  ? it.aiSuggestedScore
+                  : 0),
+              0
+            )
+          ).toFixed(2)
+        );
+        const aiTotalScore = Number(
+          Math.min(
+            effectiveMaxScore,
+            detailedEval.autoScore + aiViva + aiEssayTotal
+          ).toFixed(2)
+        );
+        const provisionalDetails: SubmissionGradingDetails = {
+          objectiveScore: detailedEval.autoScore,
+          objectiveMaxScore: alloc.objectiveMaxScore,
+          vivaMaxScore: alloc.vivaMaxScore,
+          aiSuggestedVivaScore: aiViva,
+          vivaLecturerScore: aiViva,
+          vivaAiRationale: gradeData.vivaAiRationale?.trim() || null,
+          essayItems,
+          aiEssayTotal,
+          essayTotal: aiEssayTotal,
+          essayMaxScore: alloc.essayMaxScore,
+          essayAndVivaTotal: Number((aiViva + aiEssayTotal).toFixed(2)),
+          essayAndVivaMaxScore: Number(
+            (alloc.vivaMaxScore + alloc.essayMaxScore).toFixed(2)
+          ),
+          aiTotalScore,
+          finalTotalScore: aiTotalScore,
+          aiOverallFeedback: gradeData.overallFeedback?.trim() || null,
+          finalizedAt: null,
+          finalizedBy: null,
+        };
+        subData.gradingDetails = provisionalDetails;
+        if (gradeData.overallFeedback?.trim()) {
+          subData.interviewAiSummary = gradeData.overallFeedback.trim();
+        }
+      }
+    } catch {
+      // Nếu AI tạm gián đoạn, trang kết quả sẽ tự gọi chấm dự phòng
+    }
+  }
+
+  // Thu thập toàn bộ URL ảnh Cloud Storage từ cả Vấn đáp AI (câu sai tự luận) lẫn Phần III Tự luận
+  const cloudUrlSet = new Set<string>();
+  for (const r of draft.vivaRecords) {
+    for (const img of r.images ?? []) {
+      if (img.imageUrl && /^https?:\/\//i.test(img.imageUrl)) {
+        cloudUrlSet.add(img.imageUrl);
+      }
+    }
+  }
+  for (const e of draft.essayAnswers) {
+    for (const img of getEssayItemImages(e)) {
+      if (img.imageUrl && /^https?:\/\//i.test(img.imageUrl)) {
+        cloudUrlSet.add(img.imageUrl);
+      }
+    }
+  }
+  const cloudUrls = Array.from(cloudUrlSet);
+  const primaryFileUrl = cloudUrls.length > 0 ? cloudUrls.join("\n") : null;
+
+  const existing = await submissionsService.getByAssignmentAndStudent({
+    assignmentId,
+    studentId,
+  });
+
+  let submissionId: string;
+
+  if (!existing) {
+    const created = await submissionsService.create({
+      assignmentId,
+      studentId,
+      fileUrl: primaryFileUrl,
+      content: encodeQuizSubmissionContent(subData),
+      quizAnswers: encodeQuizAnswersPayload(subData),
+      autoScore: detailedEval.autoScore,
+      submitReason,
+      interviewCompleted: subData.interviewCompleted,
+      interviewCompletedAt: subData.interviewCompletedAt,
+      focusViolations: draft.focusViolations,
+      vivaUnderstandingPct: draft.vivaUnderstandingPct ?? null,
+    });
+    submissionId = created.id;
+  } else {
+    submissionId = existing.id;
+    await submissionsService.update(existing.id, {
+      fileUrl: primaryFileUrl ?? existing.fileUrl,
+      content: encodeQuizSubmissionContent(subData),
+      interviewCompleted: subData.interviewCompleted,
+      interviewCompletedAt: subData.interviewCompletedAt ?? now,
+    });
+  }
+
+  // Ghi chi tiết Vấn đáp AI vào bảng `public.interview_answers`
+  if (draft.vivaRecords.length > 0) {
+    try {
+      await interviewAnswersService.upsertAnswers({
+        submissionId,
+        records: draft.vivaRecords.map((r) => ({
+          ...r,
+          submissionId,
+        })),
+      });
+    } catch {
+      // Metadata vấn đáp đã được lưu dự phòng trong submissions.content JSONB
+    }
+  }
+
+  // Ghi chi tiết Phần III Tự luận viết tay (nhiều ảnh + OCR) vào bảng `public.essay_submissions`
+  if (draft.essayAnswers.length > 0) {
+    try {
+      await essaySubmissionsService.upsertStudentEssays({
+        submissionId,
+        essayQuestions: resolvedEssays,
+        essayAnswers: draft.essayAnswers,
+      });
+    } catch {
+      // Bài làm tự luận đã được lưu dự phòng trong submissions.content JSONB
+    }
+  }
+
+  clearExamDraft(assignmentId, studentId);
+  return { submissionId };
+}
