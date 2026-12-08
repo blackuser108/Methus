@@ -165,9 +165,7 @@ export default function PreviewFigmaPage() {
         <div className="mx-auto max-w-[1320px] px-4 py-3 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <Link href="/">
-                <MethusLogo size="sm" subtitle="Figma Preview · 10 Screens" />
-              </Link>
+              <MethusLogo href="/" size="sm" subtitle="Figma Preview · 10 Screens" />
               <span className="hidden rounded-full bg-[#FFF6E0] px-3 py-1 text-[11px] font-bold text-[#92400E] md:inline-flex">
                 Dữ liệu mẫu trực quan — Các route thật vẫn giữ nguyên xác thực Supabase
               </span>
@@ -544,7 +542,7 @@ export default function PreviewFigmaPage() {
             {/* Mini Sidebar Preview */}
             <aside className="hidden flex-col justify-between rounded-[24px] border border-[#E9EAE5] bg-white p-4 lg:flex">
               <div>
-                <MethusLogo size="sm" subtitle="Sinh viên" />
+                <MethusLogo href="" size="sm" subtitle="Sinh viên" />
                 <nav className="mt-6 space-y-1.5 text-sm font-bold">
                   {[
                     { icon: Home, label: "Tổng quan", active: true },
