@@ -442,7 +442,7 @@ export default function LecturerAssignmentDetailPage() {
 
     if (parsedQuestions.length === 0 && parsedEssays.length === 0) {
       toast.showError(
-        `Không tìm thấy câu hỏi hợp lệ trong "${file.name}". Vui lòng kiểm tra định dạng theo cauhoi_mau.docx.`
+        `Không tìm thấy câu hỏi hợp lệ trong "${file.name}". Vui lòng kiểm tra định dạng theo file mẫu.`
       );
       return;
     }
@@ -534,11 +534,11 @@ export default function LecturerAssignmentDetailPage() {
         parts.push(`${parsedQuestions.length} câu TN/Đúng-Sai`);
       }
       if (parsedEssays.length > 0) {
-        parts.push(`${parsedEssays.length} câu Tự luận (_TL_)`);
+        parts.push(`${parsedEssays.length} câu Tự luận`);
       }
       toast.showSuccess(
         append
-          ? `Đã thêm ${parts.join(" và ")} từ "${file.name}" (Tổng: ${merged.length} TN/ĐS + ${mergedEssays.length} Tự luận).`
+          ? `Đã thêm ${parts.join(" và ")} từ "${file.name}".`
           : `Đã nhập ${parts.join(" và ")} từ "${file.name}".`
       );
     } catch (error) {

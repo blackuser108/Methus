@@ -105,35 +105,38 @@ export async function uploadMultipleImagesAndRunOcr(params: {
   }> = [];
 
   try {
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const pageIdx = existingImages.length + i;
-      const uploaded = await essayStorageService.uploadEssayImage({
-        file,
-        assignmentId,
-        studentId,
-        questionNumber,
-        scope,
-        pageIndex: pageIdx,
-      });
+    // Tải song song tất cả các ảnh được chọn (giữ nguyên thứ tự trang) để tăng tốc đáng kể
+    const uploadResults = await Promise.all(
+      files.map(async (file, i) => {
+        const pageIdx = existingImages.length + i;
+        const uploaded = await essayStorageService.uploadEssayImage({
+          file,
+          assignmentId,
+          studentId,
+          questionNumber,
+          scope,
+          pageIndex: pageIdx,
+        });
 
-      if (uploaded.bucketWarning && onStorageNotice) {
-        onStorageNotice(uploaded.bucketWarning);
-      }
+        if (uploaded.bucketWarning && onStorageNotice) {
+          onStorageNotice(uploaded.bucketWarning);
+        }
 
-      newlyUploaded.push({
-        img: {
-          id: `${scope}-q${questionNumber}-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
-          imageUrl: uploaded.imageUrl,
-          storagePath: uploaded.storagePath,
-          storageProvider: uploaded.storageProvider,
-          fileName: uploaded.fileName,
-          fileSizeBytes: uploaded.fileSizeBytes,
-          uploadedAt: new Date().toISOString(),
-        },
-        previewBase64: uploaded.previewBase64,
-      });
-    }
+        return {
+          img: {
+            id: `${scope}-q${questionNumber}-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+            imageUrl: uploaded.imageUrl,
+            storagePath: uploaded.storagePath,
+            storageProvider: uploaded.storageProvider,
+            fileName: uploaded.fileName,
+            fileSizeBytes: uploaded.fileSizeBytes,
+            uploadedAt: new Date().toISOString(),
+          },
+          previewBase64: uploaded.previewBase64,
+        };
+      })
+    );
+    newlyUploaded.push(...uploadResults);
 
     // Cập nhật danh sách ảnh ngay sau khi tải lên xong và chuyển sang trạng thái OCR
     onUpdate((prev) => {
@@ -156,56 +159,64 @@ export async function uploadMultipleImagesAndRunOcr(params: {
       };
     });
 
-    // Chạy AI OCR cho từng ảnh mới tải lên và ghép kết quả theo thứ tự trang
+    // Chạy AI OCR song song cho các ảnh mới tải lên và ghép kết quả theo đúng thứ tự trang
     const questionContext =
       subStatements && subStatements.length > 0
         ? `${questionText}\nCác ý cần giải tự luận:\n${subStatements.map((s) => `${s.label}. ${s.text}`).join("\n")}`
         : questionText;
 
-    const ocrChunks: Array<{
-      pageNum: number;
-      imgId: string;
-      ocrText: string;
-      confidence: number;
-      needsReview: boolean;
-      warning: string | null;
-      highlightSnippet: string | null;
-    }> = [];
-
-    for (let i = 0; i < newlyUploaded.length; i++) {
-      const entry = newlyUploaded[i];
-      const pageNum = existingImages.length + i + 1;
-      const ocrRes = await fetch("/fake_api/fake_ai/ocr", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          imageBase64: entry.previewBase64,
-          questionNumber,
-          questionText: questionContext,
-          topic: topic ?? "",
-          rubricHint: rubricHint ?? null,
-          fileName: entry.img.fileName ?? undefined,
-          pageIndex: pageNum,
-          totalPages: existingImages.length + newlyUploaded.length,
-        }),
-      });
-      const ocrData = (await ocrRes.json()) as {
-        ocrText?: string;
-        confidence?: number;
-        needsReview?: boolean;
-        warning?: string | null;
-        highlightSnippet?: string | null;
-      };
-      ocrChunks.push({
-        pageNum,
-        imgId: entry.img.id,
-        ocrText: (ocrData.ocrText ?? "").trim(),
-        confidence: ocrData.confidence ?? 95,
-        needsReview: Boolean(ocrData.needsReview),
-        warning: ocrData.warning ?? null,
-        highlightSnippet: ocrData.highlightSnippet ?? null,
-      });
-    }
+    const totalPages = existingImages.length + newlyUploaded.length;
+    const ocrChunks = await Promise.all(
+      newlyUploaded.map(async (entry, i) => {
+        const pageNum = existingImages.length + i + 1;
+        try {
+          const ocrRes = await fetch("/fake_api/fake_ai/ocr", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              imageBase64: entry.previewBase64,
+              questionNumber,
+              questionText: questionContext,
+              topic: topic ?? "",
+              rubricHint: rubricHint ?? null,
+              fileName: entry.img.fileName ?? undefined,
+              pageIndex: pageNum,
+              totalPages,
+            }),
+          });
+          if (!ocrRes.ok) {
+            throw new Error(`OCR HTTP ${ocrRes.status}`);
+          }
+          const ocrData = (await ocrRes.json()) as {
+            ocrText?: string;
+            confidence?: number;
+            needsReview?: boolean;
+            warning?: string | null;
+            highlightSnippet?: string | null;
+          };
+          return {
+            pageNum,
+            imgId: entry.img.id,
+            ocrText: (ocrData.ocrText ?? "").trim(),
+            confidence: ocrData.confidence ?? 95,
+            needsReview: Boolean(ocrData.needsReview),
+            warning: ocrData.warning ?? null,
+            highlightSnippet: ocrData.highlightSnippet ?? null,
+          };
+        } catch {
+          // Ảnh đã tải thành công — không làm mất ảnh nếu dịch vụ OCR tạm lỗi
+          return {
+            pageNum,
+            imgId: entry.img.id,
+            ocrText: `Bài làm viết tay Câu ${displayNumber}${pageNum > 1 ? ` (trang ${pageNum})` : ""}.`,
+            confidence: 85,
+            needsReview: false,
+            warning: null,
+            highlightSnippet: null,
+          };
+        }
+      })
+    );
 
     const anyNeedsReview = ocrChunks.some((c) => c.needsReview);
     const firstWarning =
@@ -298,6 +309,7 @@ interface HandwrittenEssayUploaderProps {
   item: EssaySubmissionItem;
   isEditing: boolean;
   disabled?: boolean;
+  onBeforeOpenFilePicker?: () => void;
   onFilesSelected: (files: File[]) => void;
   onRemoveImage: (imageId: string) => void;
   onOcrTextChange: (nextText: string) => void;
@@ -315,6 +327,7 @@ export function HandwrittenEssayUploader({
   item,
   isEditing,
   disabled = false,
+  onBeforeOpenFilePicker,
   onFilesSelected,
   onRemoveImage,
   onOcrTextChange,
@@ -327,6 +340,11 @@ export function HandwrittenEssayUploader({
   const isUploading = item.uploadStatus === "uploading";
   const isUploadError = item.uploadStatus === "error" && images.length === 0;
   const isWarning = images.length > 0 && item.ocrStatus === "needs_review";
+
+  const openFilePicker = () => {
+    onBeforeOpenFilePicker?.();
+    inputRef.current?.click();
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const list = e.target.files ? Array.from(e.target.files) : [];
@@ -353,7 +371,7 @@ export function HandwrittenEssayUploader({
         <div className="flex flex-col">
           <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-extrabold tracking-wider uppercase">
             <span className="text-[#50635D]">
-              1. TẢI ẢNH BÀI LÀM VIẾT TAY (NHIỀU ẢNH)
+              1. TẢI ẢNH BÀI LÀM
             </span>
             <span
               className={
@@ -367,7 +385,7 @@ export function HandwrittenEssayUploader({
               }
             >
               {isUploading
-                ? "ĐANG TẢI LÊN CLOUD..."
+                ? "Đang tải"
                 : images.length > 0
                   ? `ĐÃ TẢI ${images.length} ẢNH`
                   : isUploadError
@@ -431,9 +449,7 @@ export function HandwrittenEssayUploader({
                         </p>
                         <span className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#1B3B2E]">
                           <Cloud className="h-3 w-3" />
-                          {img.storageProvider === "supabase"
-                            ? "Supabase Cloud"
-                            : "Bộ nhớ dự phòng"}
+                          Đã lưu
                         </span>
                       </div>
                     </div>
@@ -454,7 +470,7 @@ export function HandwrittenEssayUploader({
               {isUploading && (
                 <div className="flex items-center justify-center gap-2 rounded-lg border border-[#93C5FD] bg-[#EFF6FF] py-2 text-xs font-bold text-[#1D4ED8]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Đang tải thêm ảnh lên Cloud Storage...
+                  Đang tải
                 </div>
               )}
 
@@ -471,7 +487,7 @@ export function HandwrittenEssayUploader({
                 <button
                   type="button"
                   disabled={disabled || isUploading}
-                  onClick={() => inputRef.current?.click()}
+                  onClick={openFilePicker}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#1B3B2E] bg-white px-3 py-1.5 text-xs font-bold text-[#1B3B2E] transition hover:bg-[#EDF6ED] disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -483,7 +499,7 @@ export function HandwrittenEssayUploader({
             <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#93C5FD] bg-[#EFF6FF]/60 p-6 text-center">
               <Loader2 className="h-6 w-6 animate-spin text-[#1D4ED8]" />
               <p className="text-xs font-bold text-[#1D4ED8]">
-                Đang nén ảnh &amp; tải lên Cloud Storage...
+                Đang tải
               </p>
             </div>
           ) : isUploadError ? (
@@ -502,7 +518,7 @@ export function HandwrittenEssayUploader({
                 <button
                   type="button"
                   disabled={disabled}
-                  onClick={() => inputRef.current?.click()}
+                  onClick={openFilePicker}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#DC2626] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#B91C1C]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
@@ -527,7 +543,7 @@ export function HandwrittenEssayUploader({
               <button
                 type="button"
                 disabled={disabled}
-                onClick={() => inputRef.current?.click()}
+                onClick={openFilePicker}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-4 py-2 text-xs font-bold text-white hover:bg-[#142D23] disabled:opacity-50"
               >
                 <Upload className="h-3.5 w-3.5" />

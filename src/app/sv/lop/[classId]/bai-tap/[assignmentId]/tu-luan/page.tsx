@@ -7,9 +7,10 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Cloud,
   Loader2,
   Send,
+  ShieldAlert,
+  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -65,7 +66,7 @@ export default function StudentExamEssayPage() {
   const [draft, setDraft] = useState<ExamAttemptDraft | null>(null);
   const [essayItems, setEssayItems] = useState<EssaySubmissionItem[]>([]);
   const [editingMap, setEditingMap] = useState<Record<number, boolean>>({});
-  const [storageNotice, setStorageNotice] = useState<string | null>(null);
+  const [activeDisplayNumber, setActiveDisplayNumber] = useState<number>(1);
 
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [focusViolations, setFocusViolations] = useState(0);
@@ -86,6 +87,7 @@ export default function StudentExamEssayPage() {
   const isSubmittingRef = useRef(false);
   const violationsRef = useRef(0);
   const lastViolationTsRef = useRef(0);
+  const filePickerGraceUntilRef = useRef(0);
 
   useEffect(() => {
     draftRef.current = draft;
@@ -109,7 +111,6 @@ export default function StudentExamEssayPage() {
         updatedAtIso: new Date().toISOString(),
       };
       saveExamDraft(updated);
-      setDraft(updated);
       draftRef.current = updated;
       return updated;
     },
@@ -122,9 +123,12 @@ export default function StudentExamEssayPage() {
       updater: (prev: EssaySubmissionItem) => EssaySubmissionItem
     ) => {
       setEssayItems((prev) => {
-        const next = prev.map((it) =>
-          it.questionNumber === questionNumber ? updater(it) : it
-        );
+        const exists = prev.some((it) => it.questionNumber === questionNumber);
+        const next = exists
+          ? prev.map((it) =>
+              it.questionNumber === questionNumber ? updater(it) : it
+            )
+          : [...prev, updater(createInitialEssayItem(questionNumber))];
         itemsRef.current = next;
         persistEssaysToDraft(next);
         return next;
@@ -240,12 +244,13 @@ export default function StudentExamEssayPage() {
           )
         );
 
+        const finalObjectiveQs =
+          resolvedQs.length > 0 ? resolvedQs : cfg.questions;
         setAssignment(a);
         setExamConfig(cfg);
-        setAttemptQuestions(
-          resolvedQs.length > 0 ? resolvedQs : cfg.questions
-        );
+        setAttemptQuestions(finalObjectiveQs);
         setAttemptEssays(activeEssays);
+        setActiveDisplayNumber(finalObjectiveQs.length + 1);
         const syncedDraft: ExamAttemptDraft = {
           ...existingDraft,
           selectedEssayNumbers: activeEssays.map((eq) => eq.number),
@@ -379,6 +384,8 @@ export default function StudentExamEssayPage() {
         return;
       }
       const now = Date.now();
+      // Không tính vi phạm khi sinh viên đang mở hộp thoại chọn ảnh / camera để tải bài tự luận
+      if (now < filePickerGraceUntilRef.current) return;
       if (now - lastViolationTsRef.current < 1500) return;
       lastViolationTsRef.current = now;
 
@@ -401,11 +408,23 @@ export default function StudentExamEssayPage() {
       document.removeEventListener("visibilitychange", handleVisibility);
   }, [draft, examConfig, isLoading, persistEssaysToDraft, submitWholeExam]);
 
+  const handleBeforeOpenFilePicker = () => {
+    filePickerGraceUntilRef.current = Date.now() + 60_000;
+    const clearGraceOnFocus = () => {
+      window.setTimeout(() => {
+        filePickerGraceUntilRef.current = 0;
+      }, 1000);
+      window.removeEventListener("focus", clearGraceOnFocus);
+    };
+    window.addEventListener("focus", clearGraceOnFocus);
+  };
+
   const handleFilesSelected = (
     eq: EssayQuestion,
     displayNum: number,
     files: File[]
   ) => {
+    filePickerGraceUntilRef.current = 0;
     if (!profile || !assignment || isSubmitting) return;
     const currentItem =
       itemsRef.current.find((i) => i.questionNumber === eq.number) ??
@@ -425,7 +444,6 @@ export default function StudentExamEssayPage() {
       onUpdate: (updater) => updateItem(eq.number, updater),
       onSetEditing: (editing) =>
         setEditingMap((prev) => ({ ...prev, [eq.number]: editing })),
-      onStorageNotice: (msg) => setStorageNotice(msg),
       onSuccessToast: (msg) => toast.showSuccess(msg),
       onErrorToast: (msg) => toast.showError(msg),
     });
@@ -487,6 +505,14 @@ export default function StudentExamEssayPage() {
     toast.showSuccess(`Đã xác nhận bản đọc công thức Câu ${displayNum}.`);
   };
 
+  const scrollToEssay = (displayNum: number) => {
+    setActiveDisplayNumber(displayNum);
+    const el = document.getElementById(`essay-q-${displayNum}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
+
   if (isLoading || !assignment || !examConfig) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F5F7F5] text-[#50635D]">
@@ -500,6 +526,8 @@ export default function StudentExamEssayPage() {
   const objectiveOffset = attemptQuestions.length;
   const firstDisplayNum = objectiveOffset + 1;
   const lastDisplayNum = objectiveOffset + essayQuestions.length;
+  const totalExamQuestions = objectiveOffset + essayQuestions.length;
+  const maxViolations = examConfig.maxFocusViolations ?? 3;
   const vivaTotal = Math.max(
     attemptQuestions.length,
     draft?.vivaRecords.length ?? 0
@@ -513,12 +541,15 @@ export default function StudentExamEssayPage() {
   const missingUploadCount = essayItems.filter(
     (it) => getEssayItemImages(it).length === 0
   ).length;
+  const hasPendingUpload = essayItems.some(
+    (it) => it.uploadStatus === "uploading" || it.ocrStatus === "processing"
+  );
 
   return (
     <div className="min-h-screen bg-[#F5F7F5] pb-16">
-      {/* Sticky Header */}
+      {/* Sticky Header (Identical Layout to Step 1 & Step 2) */}
       <header className="sticky top-0 z-40 border-b border-[#E2E8E4] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1160px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1220px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <span className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#1B3B2E] font-serif text-lg font-extrabold text-white">
               m
@@ -532,180 +563,289 @@ export default function StudentExamEssayPage() {
                 )
               </h1>
               <p className="truncate text-xs text-[#6B7280]">
-                {assignment.title} · Vấn đáp AI đã hoàn tất ({vivaTotal}/
-                {vivaTotal})
+                Bước 3/3 · {assignment.title}
+                {examConfig.vivaEnabled
+                  ? ` · Vấn đáp AI đã hoàn tất (${vivaTotal}/${vivaTotal})`
+                  : ""}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-xl border border-[#C8DEC1] bg-[#EDF6ED] px-2.5 py-1.5 text-xs font-bold text-[#15803D]">
-              TN &amp; Đ/S <Check className="h-3.5 w-3.5" />
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-xl border border-[#C8DEC1] bg-[#EDF6ED] px-2.5 py-1.5 text-xs font-bold text-[#15803D]">
-              Vấn đáp AI <Check className="h-3.5 w-3.5" />
+            {objectiveOffset > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-xl border border-[#C8DEC1] bg-[#EDF6ED] px-2.5 py-1.5 text-xs font-bold text-[#15803D]">
+                TN &amp; Đ/S <Check className="h-3.5 w-3.5" />
+              </span>
+            )}
+            {examConfig.vivaEnabled && (
+              <span className="inline-flex items-center gap-1 rounded-xl border border-[#C8DEC1] bg-[#EDF6ED] px-2.5 py-1.5 text-xs font-bold text-[#15803D]">
+                Vấn đáp AI <Check className="h-3.5 w-3.5" />
+              </span>
+            )}
+
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                focusViolations === 0
+                  ? "border-[#FDE68A] bg-[#FEFCE8] text-[#92400E]"
+                  : "border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C]"
+              }`}
+            >
+              {focusViolations === 0 ? (
+                <ShieldCheck className="h-3.5 w-3.5" />
+              ) : (
+                <ShieldAlert className="h-3.5 w-3.5" />
+              )}
+              Thi Tập trung ({Math.min(focusViolations, maxViolations)}/
+              {maxViolations})
             </span>
 
             <div
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-mono text-sm font-extrabold tabular-nums ${remainingSeconds <= 60
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-mono text-sm font-extrabold tabular-nums ${
+                remainingSeconds <= 60
                   ? "bg-[#B91C1C] text-white"
                   : "bg-[#1B3B2E] text-white"
-                }`}
+              }`}
             >
               <Clock className="h-4 w-4 text-[#D4F077]" />
               <span>{formatCountdown(remainingSeconds)}</span>
             </div>
-
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => setConfirmSubmitOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#142D23] disabled:opacity-60 sm:text-sm"
-            >
-              {isSubmitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-              Nộp toàn bộ bài thi
-            </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto mt-6 max-w-[1160px] space-y-5 px-4 sm:px-6">
-        {storageNotice && (
-          <div className="flex items-start gap-2.5 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E40AF]">
-            <Cloud className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <p className="font-bold">Chế độ lưu ảnh dự phòng đang hoạt động</p>
-              <p className="mt-0.5 opacity-90">
-                {storageNotice}. Ảnh vẫn được lưu kèm bài nộp để chấm điểm bình
-                thường; để lưu trực tiếp trên Cloud Bucket, hãy tạo bucket{" "}
-                <code className="font-mono font-bold">essay-submissions</code>{" "}
-                trên Supabase Storage.
-              </p>
-            </div>
-          </div>
-        )}
+      {/* Main 2-Column Exam Workspace (Identical Layout to Step 1 & Step 2) */}
+      <div className="mx-auto mt-6 grid max-w-[1220px] gap-6 px-4 sm:px-6 lg:grid-cols-[1fr_320px]">
+        {/* Left: Essay Question Cards */}
+        <div className="space-y-5">
+          {essayQuestions.map((eq, idx) => {
+            const displayNum = objectiveOffset + idx + 1;
+            const item =
+              essayItems.find((i) => i.questionNumber === eq.number) ??
+              createInitialEssayItem(eq.number);
+            const imgs = getEssayItemImages(item);
+            const isEditing = Boolean(editingMap[eq.number]);
+            const isActive = activeDisplayNumber === displayNum;
 
-        {/* Essay Question Cards (Multi-Image Upload + OCR Confirmation) */}
-        {essayQuestions.map((eq, idx) => {
-          const displayNum = objectiveOffset + idx + 1;
-          const item =
-            essayItems.find((i) => i.questionNumber === eq.number) ??
-            createInitialEssayItem(eq.number);
-          const imgs = getEssayItemImages(item);
-          const isEditing = Boolean(editingMap[eq.number]);
+            const isConfirmed =
+              imgs.length > 0 && item.ocrStatus === "confirmed";
+            const isWarning =
+              imgs.length > 0 && item.ocrStatus === "needs_review";
+            const isUploadError =
+              item.uploadStatus === "error" && imgs.length === 0;
 
-          const isConfirmed =
-            imgs.length > 0 && item.ocrStatus === "confirmed";
-          const isWarning =
-            imgs.length > 0 && item.ocrStatus === "needs_review";
-          const isUploadError =
-            item.uploadStatus === "error" && imgs.length === 0;
+            const cardBorderCls = isWarning
+              ? "border-[1.8px] border-[#FCD34D] bg-[#FFFDF7]"
+              : isUploadError
+                ? "border-[#FCA5A5] bg-white"
+                : isActive
+                  ? "border-[#9FBFA5] bg-white shadow-[0_2px_10px_rgba(27,59,46,0.06)]"
+                  : "border-[#E2E8E4] bg-white";
 
-          const cardBorderCls = isWarning
-            ? "border-[1.8px] border-[#FCD34D] bg-[#FFFDF7]"
-            : isUploadError
-              ? "border-[#FCA5A5] bg-white"
-              : "border-[#E2E8E4] bg-white";
+            return (
+              <section
+                key={eq.number}
+                id={`essay-q-${displayNum}`}
+                onClick={() => setActiveDisplayNumber(displayNum)}
+                className={`scroll-mt-24 rounded-2xl border p-5 shadow-[0_1px_3px_rgba(16,24,40,0.03)] transition sm:p-6 ${cardBorderCls}`}
+              >
+                {/* Top Row: Question label + Overall Status Pill */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11.5px] font-extrabold tracking-wider text-[#1B3B2E] uppercase">
+                    CÂU {displayNum} ({eq.maxPoints} ĐIỂM)
+                  </p>
 
-          return (
-            <section
-              key={eq.number}
-              className={`rounded-2xl border p-5 shadow-[0_1px_3px_rgba(16,24,40,0.03)] transition sm:p-6 ${cardBorderCls}`}
+                  {isConfirmed ? (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#B7D8BA] bg-[#EDF6ED] px-2.5 py-1 text-xs font-bold text-[#15803D]">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Đã tải {imgs.length} ảnh &amp; Xác nhận bản đọc
+                    </span>
+                  ) : isWarning ? (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#FCD34D] bg-[#FEF3C7] px-2.5 py-1 text-xs font-bold text-[#92400E]">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      Cảnh báo: Cần kiểm tra &amp; sửa bản đọc công thức
+                    </span>
+                  ) : isUploadError ? (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-xs font-bold text-[#B91C1C]">
+                      <XCircle className="h-3.5 w-3.5" />
+                      Lỗi tải ảnh — Cần tải lại
+                    </span>
+                  ) : (
+                    <span className="rounded-lg border border-[#E2E8E4] bg-[#F3F4F6] px-2.5 py-1 text-xs font-bold text-[#6B7280]">
+                      Chưa tải ảnh bài làm
+                    </span>
+                  )}
+                </div>
+
+                {/* Essay Question Prompt (không in đậm) */}
+                <div className="mt-3 text-[15px] font-normal leading-relaxed text-[#111827]">
+                  <LatexText text={eq.question} />
+                </div>
+
+                <HandwrittenEssayUploader
+                  displayNumber={displayNum}
+                  item={item}
+                  isEditing={isEditing}
+                  disabled={isSubmitting}
+                  onBeforeOpenFilePicker={handleBeforeOpenFilePicker}
+                  onFilesSelected={(files) =>
+                    handleFilesSelected(eq, displayNum, files)
+                  }
+                  onRemoveImage={(imgId) => handleRemoveImage(eq.number, imgId)}
+                  onOcrTextChange={(nextText) =>
+                    updateItem(eq.number, (prev) => ({
+                      ...prev,
+                      ocrText: nextText,
+                      studentEditedOcr: true,
+                    }))
+                  }
+                  onConfirmOcr={() => handleConfirmOcr(eq.number, displayNum)}
+                  onStartEditOcr={() =>
+                    setEditingMap((prev) => ({ ...prev, [eq.number]: true }))
+                  }
+                  onPreviewImage={(preview) => setPreviewImage(preview)}
+                />
+              </section>
+            );
+          })}
+
+          {/* Mobile CTA */}
+          <div className="lg:hidden">
+            <button
+              type="button"
+              disabled={isSubmitting || hasPendingUpload}
+              onClick={() => setConfirmSubmitOpen(true)}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1B3B2E] text-sm font-extrabold text-white transition hover:bg-[#142D23] disabled:opacity-60"
             >
-              {/* Top Row: Question label + Overall Status Pill */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11.5px] font-extrabold tracking-wider text-[#1B3B2E] uppercase">
-                  CÂU {displayNum} ({eq.maxPoints} ĐIỂM)
-                </p>
-
-                {isConfirmed ? (
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#B7D8BA] bg-[#EDF6ED] px-2.5 py-1 text-xs font-bold text-[#15803D]">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Đã tải {imgs.length} ảnh &amp; Xác nhận bản đọc
-                  </span>
-                ) : isWarning ? (
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#FCD34D] bg-[#FEF3C7] px-2.5 py-1 text-xs font-bold text-[#92400E]">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    Cảnh báo: Cần kiểm tra &amp; sửa bản đọc công thức
-                  </span>
-                ) : isUploadError ? (
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-xs font-bold text-[#B91C1C]">
-                    <XCircle className="h-3.5 w-3.5" />
-                    Lỗi tải ảnh — Cần tải lại
-                  </span>
-                ) : (
-                  <span className="rounded-lg border border-[#E2E8E4] bg-[#F3F4F6] px-2.5 py-1 text-xs font-bold text-[#6B7280]">
-                    Chưa tải ảnh bài làm
-                  </span>
-                )}
-              </div>
-
-              {/* Essay Question Prompt (không in đậm) */}
-              <div className="mt-3 text-[15px] font-normal leading-relaxed text-[#111827]">
-                <LatexText text={eq.question} />
-              </div>
-
-              <HandwrittenEssayUploader
-                displayNumber={displayNum}
-                item={item}
-                isEditing={isEditing}
-                disabled={isSubmitting}
-                onFilesSelected={(files) =>
-                  handleFilesSelected(eq, displayNum, files)
-                }
-                onRemoveImage={(imgId) => handleRemoveImage(eq.number, imgId)}
-                onOcrTextChange={(nextText) =>
-                  updateItem(eq.number, (prev) => ({
-                    ...prev,
-                    ocrText: nextText,
-                    studentEditedOcr: true,
-                  }))
-                }
-                onConfirmOcr={() => handleConfirmOcr(eq.number, displayNum)}
-                onStartEditOcr={() =>
-                  setEditingMap((prev) => ({ ...prev, [eq.number]: true }))
-                }
-                onPreviewImage={(preview) => setPreviewImage(preview)}
-              />
-            </section>
-          );
-        })}
-
-        {/* Bottom Summary & Submit Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#C8DEC1] bg-[#EDF6ED] p-5">
-          <div>
-            <p className="text-sm font-extrabold text-[#1B3B2E]">
-              Tiến độ Phần III · Tự luận: Đã xác nhận {confirmedCount}/
-              {essayQuestions.length} câu
-            </p>
-            <p className="mt-0.5 text-xs text-[#50635D]">
-              {needsReviewCount > 0
-                ? `Còn ${needsReviewCount} câu cần bạn rà soát và bấm "Xác nhận bản đọc".`
-                : missingUploadCount > 0
-                  ? `Còn ${missingUploadCount} câu chưa tải ảnh bài làm viết tay.`
-                  : "Tất cả ảnh bài làm và bản đọc công thức đã sẵn sàng để nộp cho Giảng viên chấm điểm."}
-            </p>
+              {isSubmitting || hasPendingUpload ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>{hasPendingUpload ? "Đang tải ảnh..." : "Đang nộp bài..."}</span>
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  <span>Nộp toàn bộ bài thi</span>
+                </>
+              )}
+            </button>
           </div>
-
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => setConfirmSubmitOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1B3B2E] px-6 py-3 text-sm font-extrabold text-white transition hover:bg-[#142D23] disabled:opacity-60"
-          >
-            {isSubmitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-            Nộp toàn bộ bài thi
-          </button>
         </div>
-      </main>
+
+        {/* Right: Sticky Question Navigator (Matches Step 1 & Step 2) */}
+        <aside className="hidden lg:block">
+          <div className="sticky top-24 rounded-2xl border border-[#E2E8E4] bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[15px] font-extrabold text-[#111827]">
+                Tổng quan ({totalExamQuestions} câu)
+              </h2>
+              <span className="shrink-0 rounded-lg border border-[#C8DEC1] bg-[#EDF6ED] px-2.5 py-1 text-xs font-bold text-[#15803D]">
+                {confirmedCount} / {essayQuestions.length} đã xong
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-3.5">
+              {objectiveOffset > 0 && (
+                <div className="space-y-2 rounded-xl border border-[#E5EAE7] bg-[#F7F9F8] p-3.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#374151]">
+                      Phần I &amp; II · TN &amp; Đ/S (1–{objectiveOffset})
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#C8DEC1] bg-[#EDF6ED] px-2 py-0.5 text-[11px] font-bold text-[#15803D]">
+                      Đã lưu <Check className="h-3 w-3" />
+                    </span>
+                  </div>
+                  {examConfig.vivaEnabled && (
+                    <div className="flex items-center justify-between gap-2 border-t border-[#E5EAE7] pt-2">
+                      <span className="font-bold text-[#374151]">
+                        Vấn đáp AI ({vivaTotal} câu)
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#C8DEC1] bg-[#EDF6ED] px-2 py-0.5 text-[11px] font-bold text-[#15803D]">
+                        Đã xong <Check className="h-3 w-3" />
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="rounded-xl border border-[#E5EAE7] bg-[#FAFBF9] p-3.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-[#111827]">
+                    Phần III · Tự luận (
+                    {firstDisplayNum === lastDisplayNum
+                      ? firstDisplayNum
+                      : `${firstDisplayNum}–${lastDisplayNum}`}
+                    )
+                  </span>
+                  <span
+                    className={`font-extrabold ${
+                      confirmedCount === essayQuestions.length
+                        ? "text-[#15803D]"
+                        : "text-[#B45309]"
+                    }`}
+                  >
+                    {confirmedCount}/{essayQuestions.length}
+                  </span>
+                </div>
+
+                <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+                  {essayQuestions.map((eq, idx) => {
+                    const displayNum = objectiveOffset + idx + 1;
+                    const item = essayItems.find(
+                      (i) => i.questionNumber === eq.number
+                    );
+                    const imgs = getEssayItemImages(item);
+                    const done =
+                      imgs.length > 0 && item?.ocrStatus === "confirmed";
+                    const partial =
+                      imgs.length > 0 && item?.ocrStatus !== "confirmed";
+                    const isActive = activeDisplayNumber === displayNum;
+
+                    return (
+                      <button
+                        key={eq.number}
+                        type="button"
+                        onClick={() => scrollToEssay(displayNum)}
+                        className={`flex h-9 items-center justify-center rounded-lg border text-xs font-extrabold transition ${
+                          isActive
+                            ? "border-[#1B3B2E] bg-[#1B3B2E] text-white"
+                            : done
+                              ? "border-[#B7D8BA] bg-[#EDF6ED] text-[#1B3B2E]"
+                              : partial
+                                ? "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]"
+                                : "border-[#E2E8E4] bg-white text-[#4B5563] hover:border-[#1B3B2E]"
+                        }`}
+                      >
+                        {displayNum}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={isSubmitting || hasPendingUpload}
+              onClick={() => setConfirmSubmitOpen(true)}
+              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1B3B2E] px-4 text-xs font-extrabold text-white transition hover:bg-[#142D23] disabled:opacity-60 sm:text-sm"
+            >
+              {isSubmitting || hasPendingUpload ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                  <span className="truncate">
+                    {hasPendingUpload ? "Đang tải ảnh..." : "Đang nộp bài..."}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Nộp toàn bộ bài thi</span>
+                </>
+              )}
+            </button>
+          </div>
+        </aside>
+      </div>
 
       {/* Final Submit Confirmation Modal */}
       <Modal

@@ -51,24 +51,55 @@ export interface ExamAttemptDraft {
   updatedAtIso: string;
 }
 
+const inMemoryDraftCache = new Map<string, ExamAttemptDraft>();
+
 function draftKey(assignmentId: string, studentId: string): string {
   return `methus_exam_draft_v2:${assignmentId}:${studentId}`;
 }
 
-function compactEssayItemForStorage(
-  item: EssaySubmissionItem,
-  stripInlineBase64 = false
+function stripInlineImageUrl(url: string, placeholder: string): string {
+  return url.startsWith("data:") ? placeholder : url;
+}
+
+export function compactEssayItemForAiPayload(
+  item: EssaySubmissionItem
+): EssaySubmissionItem {
+  const images = getEssayItemImages(item).map((img) => ({
+    ...img,
+    imageUrl: stripInlineImageUrl(img.imageUrl, "inline://attached"),
+  }));
+  const first = images[0];
+  return {
+    ...item,
+    images,
+    imageUrl: first?.imageUrl ?? null,
+  };
+}
+
+export function compactVivaRecordsForAiPayload(
+  records: InterviewQuestionRecord[]
+): InterviewQuestionRecord[] {
+  return records.map((r) => {
+    if (!r.images || r.images.length === 0) return r;
+    return {
+      ...r,
+      images: r.images.map((img) => ({
+        ...img,
+        imageUrl: stripInlineImageUrl(img.imageUrl, "inline://attached"),
+      })),
+    };
+  });
+}
+
+function stripInlineFromEssayItemForLocalStorage(
+  item: EssaySubmissionItem
 ): EssaySubmissionItem {
   const images = getEssayItemImages(item).map((img) => ({
     ...img,
     imageUrl:
       img.storageProvider === "inline_fallback" ||
       img.imageUrl.startsWith("data:")
-        ? stripInlineBase64
-          ? ""
-          : img.imageUrl.length > 60_000
-            ? img.imageUrl.slice(0, 60_000)
-            : img.imageUrl
+        ? ""
         : img.imageUrl,
   }));
   const first = images.find((i) => i.imageUrl);
@@ -79,9 +110,8 @@ function compactEssayItemForStorage(
   };
 }
 
-function compactVivaRecordsForStorage(
-  records: InterviewQuestionRecord[],
-  stripInlineBase64 = false
+function stripInlineFromVivaRecordsForLocalStorage(
+  records: InterviewQuestionRecord[]
 ): InterviewQuestionRecord[] {
   return records.map((r) => {
     if (!r.images || r.images.length === 0) return r;
@@ -92,11 +122,7 @@ function compactVivaRecordsForStorage(
         imageUrl:
           img.storageProvider === "inline_fallback" ||
           img.imageUrl.startsWith("data:")
-            ? stripInlineBase64
-              ? ""
-              : img.imageUrl.length > 60_000
-                ? img.imageUrl.slice(0, 60_000)
-                : img.imageUrl
+            ? ""
             : img.imageUrl,
       })),
     };
@@ -108,8 +134,13 @@ export function loadExamDraft(
   studentId: string
 ): ExamAttemptDraft | null {
   if (typeof window === "undefined") return null;
+  const key = draftKey(assignmentId, studentId);
+  const mem = inMemoryDraftCache.get(key);
+  if (mem && mem.assignmentId === assignmentId) {
+    return mem;
+  }
   try {
-    const raw = window.localStorage.getItem(draftKey(assignmentId, studentId));
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ExamAttemptDraft;
     if (!parsed || parsed.assignmentId !== assignmentId) return null;
@@ -123,63 +154,59 @@ export function saveExamDraft(draft: ExamAttemptDraft): void {
   if (typeof window === "undefined") return;
   const key = draftKey(draft.assignmentId, draft.studentId);
   const nowIso = new Date().toISOString();
+  const fullDraft: ExamAttemptDraft = { ...draft, updatedAtIso: nowIso };
 
-  // Tầng 1: Lưu đầy đủ
+  // Luôn giữ bản đầy đủ trong RAM phiên hiện tại (không bao giờ mất ảnh khi chuyển trang / nộp bài)
+  inMemoryDraftCache.set(key, fullDraft);
+
+  // Tầng 1: Lưu đầy đủ vào localStorage
   try {
-    window.localStorage.setItem(
-      key,
-      JSON.stringify({ ...draft, updatedAtIso: nowIso })
-    );
+    window.localStorage.setItem(key, JSON.stringify(fullDraft));
     return;
   } catch {
     // Fallback xuống tầng 2
   }
 
-  // Tầng 2: Rút gọn ảnh inline base64 quá lớn
+  // Tầng 2: Nếu vượt hạn mức localStorage (~5MB), bỏ bản nháp tạm vivaEssaySubmissions (vivaRecords đã lưu đủ) nhưng GIỮ NGUYÊN essayAnswers
   try {
-    const compactVivaSubs = draft.vivaEssaySubmissions
-      ? Object.fromEntries(
-          Object.entries(draft.vivaEssaySubmissions).map(([k, v]) => [
-            k,
-            compactEssayItemForStorage(v, false),
-          ])
-        )
-      : undefined;
-    const compact: ExamAttemptDraft = {
-      ...draft,
-      vivaEssaySubmissions: compactVivaSubs,
-      vivaRecords: compactVivaRecordsForStorage(draft.vivaRecords ?? [], false),
-      essayAnswers: (draft.essayAnswers ?? []).map((it) =>
-        compactEssayItemForStorage(it, false)
-      ),
-      updatedAtIso: nowIso,
+    const tier2: ExamAttemptDraft = {
+      ...fullDraft,
+      vivaEssaySubmissions: undefined,
     };
-    window.localStorage.setItem(key, JSON.stringify(compact));
+    window.localStorage.setItem(key, JSON.stringify(tier2));
     return;
   } catch {
     // Fallback xuống tầng 3
   }
 
-  // Tầng 3: Bỏ hẳn chuỗi base64 inline nặng để ĐẢM BẢO luôn lưu được trạng thái bước thi (step, vivaCompleted, OCR)
+  // Tầng 3: Bỏ base64 inline ở vivaRecords, vẫn GIỮ NGUYÊN ảnh Tự luận (essayAnswers)
   try {
-    const strippedVivaSubs = draft.vivaEssaySubmissions
-      ? Object.fromEntries(
-          Object.entries(draft.vivaEssaySubmissions).map(([k, v]) => [
-            k,
-            compactEssayItemForStorage(v, true),
-          ])
-        )
-      : undefined;
-    const stripped: ExamAttemptDraft = {
-      ...draft,
-      vivaEssaySubmissions: strippedVivaSubs,
-      vivaRecords: compactVivaRecordsForStorage(draft.vivaRecords ?? [], true),
-      essayAnswers: (draft.essayAnswers ?? []).map((it) =>
-        compactEssayItemForStorage(it, true)
+    const tier3: ExamAttemptDraft = {
+      ...fullDraft,
+      vivaEssaySubmissions: undefined,
+      vivaRecords: stripInlineFromVivaRecordsForLocalStorage(
+        fullDraft.vivaRecords ?? []
       ),
-      updatedAtIso: nowIso,
     };
-    window.localStorage.setItem(key, JSON.stringify(stripped));
+    window.localStorage.setItem(key, JSON.stringify(tier3));
+    return;
+  } catch {
+    // Fallback xuống tầng 4
+  }
+
+  // Tầng 4: Bỏ hẳn chuỗi base64 inline khỏi localStorage để đảm bảo vẫn lưu được tiến độ, OCR & đáp án
+  try {
+    const tier4: ExamAttemptDraft = {
+      ...fullDraft,
+      vivaEssaySubmissions: undefined,
+      vivaRecords: stripInlineFromVivaRecordsForLocalStorage(
+        fullDraft.vivaRecords ?? []
+      ),
+      essayAnswers: (fullDraft.essayAnswers ?? []).map(
+        stripInlineFromEssayItemForLocalStorage
+      ),
+    };
+    window.localStorage.setItem(key, JSON.stringify(tier4));
   } catch {
     // Ignore
   }
@@ -187,8 +214,10 @@ export function saveExamDraft(draft: ExamAttemptDraft): void {
 
 export function clearExamDraft(assignmentId: string, studentId: string): void {
   if (typeof window === "undefined") return;
+  const key = draftKey(assignmentId, studentId);
+  inMemoryDraftCache.delete(key);
   try {
-    window.localStorage.removeItem(draftKey(assignmentId, studentId));
+    window.localStorage.removeItem(key);
   } catch {
     // Ignore
   }
@@ -282,13 +311,8 @@ export async function finalizeAndSubmitExam(params: {
           essayMaxScore: alloc.essayMaxScore,
           objectiveQuestionCount: attemptQuestions.length,
           essayQuestions: scaledEssays,
-          essayAnswers: draft.essayAnswers.map((it) =>
-            compactEssayItemForStorage(it, true)
-          ),
-          vivaRecords: compactVivaRecordsForStorage(
-            draft.vivaRecords ?? [],
-            true
-          ),
+          essayAnswers: draft.essayAnswers.map(compactEssayItemForAiPayload),
+          vivaRecords: compactVivaRecordsForAiPayload(draft.vivaRecords ?? []),
           vivaUnderstandingPct: draft.vivaUnderstandingPct ?? null,
         }),
       });
@@ -384,33 +408,25 @@ export async function finalizeAndSubmitExam(params: {
     });
   }
 
-  // Ghi chi tiết Vấn đáp AI vào bảng `public.interview_answers`
-  if (draft.vivaRecords.length > 0) {
-    try {
-      await interviewAnswersService.upsertAnswers({
-        submissionId,
-        records: draft.vivaRecords.map((r) => ({
-          ...r,
+  // Ghi song song chi tiết Vấn đáp AI (`public.interview_answers`) & Phần III Tự luận (`public.essay_submissions`)
+  await Promise.allSettled([
+    draft.vivaRecords.length > 0
+      ? interviewAnswersService.upsertAnswers({
           submissionId,
-        })),
-      });
-    } catch {
-      // Metadata vấn đáp đã được lưu dự phòng trong submissions.content JSONB
-    }
-  }
-
-  // Ghi chi tiết Phần III Tự luận viết tay (nhiều ảnh + OCR) vào bảng `public.essay_submissions`
-  if (draft.essayAnswers.length > 0) {
-    try {
-      await essaySubmissionsService.upsertStudentEssays({
-        submissionId,
-        essayQuestions: resolvedEssays,
-        essayAnswers: draft.essayAnswers,
-      });
-    } catch {
-      // Bài làm tự luận đã được lưu dự phòng trong submissions.content JSONB
-    }
-  }
+          records: draft.vivaRecords.map((r) => ({
+            ...r,
+            submissionId,
+          })),
+        })
+      : Promise.resolve(),
+    draft.essayAnswers.length > 0
+      ? essaySubmissionsService.upsertStudentEssays({
+          submissionId,
+          essayQuestions: resolvedEssays,
+          essayAnswers: draft.essayAnswers,
+        })
+      : Promise.resolve(),
+  ]);
 
   clearExamDraft(assignmentId, studentId);
   return { submissionId };

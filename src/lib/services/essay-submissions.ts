@@ -18,6 +18,68 @@ function isMissingSchemaError(error: unknown): boolean {
   );
 }
 
+export function mergeEssayAnswers(
+  sqlItems: EssaySubmissionItem[],
+  contentItems: EssaySubmissionItem[]
+): EssaySubmissionItem[] {
+  if (sqlItems.length === 0) return contentItems;
+  if (contentItems.length === 0) return sqlItems;
+
+  const byNum = new Map<number, EssaySubmissionItem>();
+  for (const c of contentItems) {
+    byNum.set(c.questionNumber, c);
+  }
+
+  for (const s of sqlItems) {
+    const c = byNum.get(s.questionNumber);
+    if (!c) {
+      byNum.set(s.questionNumber, s);
+      continue;
+    }
+    const sqlImgs = getEssayItemImages(s);
+    const contentImgs = getEssayItemImages(c);
+    const preferSqlImgs =
+      sqlImgs.length > 0 &&
+      (contentImgs.length === 0 ||
+        sqlImgs.some((i) => i.storageProvider === "supabase") ||
+        sqlImgs.length >= contentImgs.length);
+    const mergedImgs = preferSqlImgs ? sqlImgs : contentImgs;
+    const first = mergedImgs[0];
+
+    const mergedOcrText =
+      (s.ocrText && s.ocrText.trim()) || (c.ocrText && c.ocrText.trim()) || "";
+
+    const mergedOcrStatus =
+      s.ocrStatus === "confirmed" || c.ocrStatus === "confirmed"
+        ? "confirmed"
+        : s.ocrStatus === "needs_review" || c.ocrStatus === "needs_review"
+          ? "needs_review"
+          : s.ocrStatus !== "waiting"
+            ? s.ocrStatus
+            : c.ocrStatus;
+
+    byNum.set(s.questionNumber, {
+      ...c,
+      ...s,
+      images: mergedImgs,
+      imageUrl: first?.imageUrl ?? null,
+      storagePath: first?.storagePath ?? null,
+      storageProvider: first?.storageProvider ?? null,
+      fileName: first?.fileName ?? null,
+      fileSizeBytes: first?.fileSizeBytes ?? null,
+      uploadStatus: mergedImgs.length > 0 ? "uploaded" : c.uploadStatus,
+      ocrText: mergedOcrText,
+      ocrConfidence: s.ocrConfidence ?? c.ocrConfidence ?? null,
+      ocrStatus: mergedOcrStatus,
+      studentEditedOcr: Boolean(s.studentEditedOcr || c.studentEditedOcr),
+    });
+  }
+
+  return Array.from(byNum.values()).sort(
+    (a, b) => a.questionNumber - b.questionNumber
+  );
+}
+
 /**
  * Service thao tác bảng `public.essay_submissions` (Schema v8).
  * Tự động fallback mượt nếu DB chưa chạy `migration_v8_viva_essay_multi_image.sql`.

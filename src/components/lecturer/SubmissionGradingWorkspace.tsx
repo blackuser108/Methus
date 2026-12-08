@@ -42,6 +42,7 @@ import {
 import {
   type AssignmentExamConfig,
   type EssayGradeItem,
+  type EssaySubmissionItem,
   type SubmissionGradingDetails,
   applyEqualPointsToEssays,
   encodeQuizSubmissionContent,
@@ -58,13 +59,96 @@ import { classesService } from "@/lib/services/classes";
 import { assignmentsService } from "@/lib/services/assignments";
 import { submissionsService } from "@/lib/services/submissions";
 import { interviewAnswersService } from "@/lib/services/interview-answers";
-import { essaySubmissionsService } from "@/lib/services/essay-submissions";
+import {
+  essaySubmissionsService,
+  mergeEssayAnswers,
+} from "@/lib/services/essay-submissions";
+import {
+  compactEssayItemForAiPayload,
+  compactVivaRecordsForAiPayload,
+} from "@/lib/services/exam-draft";
 import { extractErrorMessage, formatDateTimeVi } from "@/lib/utils/format";
 
 type ReviewFilter = "all" | "objective" | "viva" | "essay";
 
 function fmtPts(val: number): string {
   return Number(val.toFixed(2)).toString();
+}
+
+/**
+ * Ô nhập điểm không hiện nút mũi tên tăng/giảm (spinner),
+ * tự co giãn chiều rộng theo giá trị giảng viên nhập.
+ */
+function ResponsiveScoreInput({
+  value,
+  max,
+  onChange,
+  ariaLabel,
+}: {
+  value: number;
+  max: number;
+  onChange: (raw: string) => void;
+  ariaLabel: string;
+}) {
+  const [draft, setDraft] = useState<string>(() => fmtPts(value));
+  const [isFocused, setIsFocused] = useState(false);
+
+  useEffect(() => {
+    if (!isFocused) {
+      setDraft(fmtPts(value));
+    }
+  }, [isFocused, value]);
+
+  const displayed = isFocused ? draft : fmtPts(value);
+  const sizerText = displayed.length > 0 ? displayed : "0";
+
+  return (
+    <div className="inline-grid items-center">
+      <span
+        aria-hidden="true"
+        className="invisible col-start-1 row-start-1 min-w-[3.25rem] whitespace-pre px-2.5 py-1.5 text-center text-sm font-extrabold"
+      >
+        {sizerText}
+      </span>
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label={ariaLabel}
+        value={displayed}
+        onFocus={(e) => {
+          setIsFocused(true);
+          setDraft(fmtPts(value));
+          e.currentTarget.select();
+        }}
+        onChange={(e) => {
+          const next = e.target.value;
+          // Chỉ cho phép nhập chữ số và dấu thập phân (. hoặc ,)
+          if (!/^[0-9]*[.,]?[0-9]*$/.test(next)) return;
+          setDraft(next);
+          if (next === "" || next === "." || next === ",") {
+            onChange("0");
+            return;
+          }
+          onChange(next);
+        }}
+        onBlur={() => {
+          setIsFocused(false);
+          const parsed = Number.parseFloat(draft.replace(",", "."));
+          if (Number.isNaN(parsed)) {
+            onChange("0");
+            setDraft("0");
+          } else {
+            const clamped = Number(
+              Math.max(0, Math.min(max, parsed)).toFixed(2)
+            );
+            onChange(String(clamped));
+            setDraft(fmtPts(clamped));
+          }
+        }}
+        className="col-start-1 row-start-1 w-full min-w-[3.25rem] rounded-lg border border-[#1B3B2E]/40 bg-white px-2.5 py-1.5 text-center text-sm font-extrabold text-[#111827] outline-none focus:border-[#1B3B2E]"
+      />
+    </div>
+  );
 }
 
 export function SubmissionGradingWorkspace({
@@ -88,12 +172,17 @@ export function SubmissionGradingWorkspace({
   );
   const [submission, setSubmission] = useState<SubmissionModel | null>(null);
   const [vivaRecords, setVivaRecords] = useState<InterviewQuestionRecord[]>([]);
+  const [sqlEssayAnswers, setSqlEssayAnswers] = useState<EssaySubmissionItem[]>(
+    []
+  );
 
   const [filter, setFilter] = useState<ReviewFilter>(initialFilter);
   const [selectedObjectiveNum, setSelectedObjectiveNum] = useState<
     number | null
   >(null);
-  const [showAllObjectiveCards, setShowAllObjectiveCards] = useState(false);
+  const [showAllObjectiveCards, setShowAllObjectiveCards] = useState(true);
+  const [showVivaDetails, setShowVivaDetails] = useState(true);
+  const [showEssayDetails, setShowEssayDetails] = useState(true);
 
   // Đồng bộ cuộn 2 chiều giữa bài làm bên trái & Bảng Chấm bên phải
   const [activeSyncTarget, setActiveSyncTarget] = useState<string>(
@@ -146,6 +235,7 @@ export function SubmissionGradingWorkspace({
       config: AssignmentExamConfig;
       sub: SubmissionModel;
       records: InterviewQuestionRecord[];
+      essaysOverride?: EssaySubmissionItem[];
       preserveFeedback?: boolean;
     }) => {
       const quizData = resolveQuizDataFromSubmission(params.sub);
@@ -156,6 +246,8 @@ export function SubmissionGradingWorkspace({
           : resolvedEssays;
 
       if (scaledEssays.length === 0 && params.vivaMaxScore <= 0) return;
+
+      const mergedEssayAns = params.essaysOverride ?? (quizData?.essayAnswers ?? []);
 
       setIsRunningAiGrade(true);
       try {
@@ -171,8 +263,8 @@ export function SubmissionGradingWorkspace({
             essayMaxScore: params.essayMaxScore,
             objectiveQuestionCount: params.objectiveQuestionCount,
             essayQuestions: scaledEssays,
-            essayAnswers: quizData?.essayAnswers ?? [],
-            vivaRecords: params.records,
+            essayAnswers: mergedEssayAns.map(compactEssayItemForAiPayload),
+            vivaRecords: compactVivaRecordsForAiPayload(params.records),
             vivaUnderstandingPct: quizData?.vivaUnderstandingPct ?? null,
           }),
         });
@@ -217,16 +309,18 @@ export function SubmissionGradingWorkspace({
     if (!assignmentId || !submissionId) return;
     setIsLoading(true);
     try {
-      const [cls, a, sub, sqlRecords] = await Promise.all([
+      const [cls, a, sub, sqlRecords, sqlEssays] = await Promise.all([
         classesService.getById(classId),
         assignmentsService.getById(assignmentId),
         submissionsService.getById(submissionId),
         interviewAnswersService.getBySubmission(submissionId),
+        essaySubmissionsService.getBySubmission(submissionId).catch(() => []),
       ]);
 
       setClassModel(cls);
       setAssignment(a);
       setSubmission(sub);
+      setSqlEssayAnswers(sqlEssays);
 
       if (!a || !sub) {
         setIsLoading(false);
@@ -237,6 +331,10 @@ export function SubmissionGradingWorkspace({
       setExamConfig(cfg);
 
       const quizData = resolveQuizDataFromSubmission(sub);
+      const mergedEssaysForGrade = mergeEssayAnswers(
+        sqlEssays,
+        quizData?.essayAnswers ?? []
+      );
       const mergedViva: InterviewQuestionRecord[] =
         quizData?.interviewRecords && quizData.interviewRecords.length > 0
           ? quizData.interviewRecords
@@ -289,6 +387,7 @@ export function SubmissionGradingWorkspace({
           config: cfg,
           sub,
           records: mergedViva,
+          essaysOverride: mergedEssaysForGrade,
           preserveFeedback: Boolean(sub.feedback && sub.feedback.trim()),
         });
       } else {
@@ -627,6 +726,7 @@ export function SubmissionGradingWorkspace({
         ? {
             ...quizData,
             interviewRecords: vivaRecords,
+            essayAnswers,
             vivaUnderstandingPct: understandingPct,
             gradingDetails: details,
           }
@@ -650,7 +750,7 @@ export function SubmissionGradingWorkspace({
           await essaySubmissionsService.saveLecturerGrades({
             submissionId: submission.id,
             essayQuestions: attemptEssays,
-            essayAnswers: quizData?.essayAnswers ?? [],
+            essayAnswers,
             gradeItems,
           });
         } catch {
@@ -737,7 +837,10 @@ export function SubmissionGradingWorkspace({
   const scCount = attemptQuestions.filter((q) => !isTrueFalseQuestion(q)).length;
   const tfCount = attemptQuestions.filter((q) => isTrueFalseQuestion(q)).length;
   const essayQuestions = attemptEssays;
-  const essayAnswers = quizData?.essayAnswers ?? [];
+  const essayAnswers = mergeEssayAnswers(
+    sqlEssayAnswers,
+    quizData?.essayAnswers ?? []
+  );
   const confirmedEssays = essayAnswers.filter(
     (e) => e.ocrStatus === "confirmed"
   ).length;
@@ -839,8 +942,7 @@ export function SubmissionGradingWorkspace({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-[15px] font-extrabold text-[#111827]">
-                    1. Kết quả tự động: {scCount} Trắc nghiệm &amp; {tfCount}{" "}
-                    Đúng/Sai
+                    1. Trắc nghiệm &amp; Đúng/Sai
                   </h2>
                   <span className="rounded-lg border border-[#B7D8BA] bg-[#EDF6ED] px-3 py-1 text-xs font-extrabold text-[#15803D]">
                     {fmtPts(objectiveScore)} / {fmtPts(objectiveMaxScore)} điểm
@@ -893,10 +995,7 @@ export function SubmissionGradingWorkspace({
                   })}
                 </div>
 
-                <div className="mt-3 flex items-center justify-between">
-                  <p className="text-[11.5px] text-[#6B7280]">
-                    Bấm vào từng ô câu để xem chi tiết đáp án sinh viên đã chọn.
-                  </p>
+                <div className="mt-3 flex items-center justify-end">
                   <button
                     type="button"
                     onClick={() => setShowAllObjectiveCards((v) => !v)}
@@ -966,15 +1065,27 @@ export function SubmissionGradingWorkspace({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-[15px] font-extrabold text-[#111827]">
-                    2. Lịch sử hội thoại Vấn đáp AI ({vivaRecords.length}/
-                    {vivaTotal} câu)
+                    2. Vấn đáp
                   </h2>
-                  <span className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-extrabold text-[#1D4ED8]">
-                    Hiểu bản chất: {understandingPct}%
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowVivaDetails((v) => !v)}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#1B3B2E] hover:underline"
+                  >
+                    {showVivaDetails ? (
+                      <>
+                        Thu gọn chi tiết <ChevronUp className="h-3.5 w-3.5" />
+                      </>
+                    ) : (
+                      <>
+                        Xem chi tiết <ChevronDown className="h-3.5 w-3.5" />
+                      </>
+                    )}
+                  </button>
                 </div>
 
-                {vivaRecords.length === 0 ? (
+                {showVivaDetails &&
+                  (vivaRecords.length === 0 ? (
                   <p className="mt-3 rounded-xl border border-[#E5EAE7] bg-[#F9FAF9] p-4 text-xs text-[#6B7280]">
                     Chưa ghi nhận câu trả lời vấn đáp chi tiết cho bài nộp này.
                   </p>
@@ -1010,7 +1121,12 @@ export function SubmissionGradingWorkspace({
                             <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-[#111827]">
                               <strong className="font-extrabold text-[#1B3B2E]">
                                 Hỏi {rec.number}
-                                {rec.topic ? ` (${rec.topic})` : ""}:
+                                {rec.topic &&
+                                rec.topic.trim().toLowerCase() !==
+                                  "tự luận viết tay"
+                                  ? ` (${rec.topic})`
+                                  : ""}
+                                :
                               </strong>{" "}
                               <LatexText text={rec.question} />
                             </div>
@@ -1065,14 +1181,6 @@ export function SubmissionGradingWorkspace({
                                   <span className="text-[11px] font-bold text-[#6B7280]">
                                     Ảnh bài viết tay ({rec.images?.length ?? 0} ảnh)
                                   </span>
-                                  {rec.images?.some(
-                                    (i) => i.storageProvider === "supabase"
-                                  ) && (
-                                    <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#1B3B2E]">
-                                      <Cloud className="h-3 w-3" />
-                                      Supabase Cloud
-                                    </span>
-                                  )}
                                 </div>
                                 {rec.images && rec.images.length > 0 ? (
                                   <div
@@ -1138,19 +1246,52 @@ export function SubmissionGradingWorkspace({
                               </div>
                             </div>
                           ) : (
-                            <div className="mt-2.5 rounded-xl border border-[#C8DEC1] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#111827]">
-                              <span className="font-extrabold text-[#1B3B2E]">
-                                Sinh viên trả lời:
-                              </span>{" "}
-                              {rec.studentAnswer?.trim() ? (
-                                <span className="whitespace-pre-wrap">
-                                  <LatexText text={rec.studentAnswer.trim()} />
-                                </span>
-                              ) : (
-                                <span className="italic text-[#9CA3AF]">
-                                  (Sinh viên chưa nhập câu trả lời)
-                                </span>
-                              )}
+                            <div className="mt-2.5 space-y-2">
+                              {(() => {
+                                const srcIdx = rec.sourceQuestions?.[0];
+                                const srcQ =
+                                  srcIdx != null
+                                    ? attemptQuestions[srcIdx - 1]
+                                    : undefined;
+                                if (!srcQ || srcQ.options.length === 0) {
+                                  return null;
+                                }
+                                return (
+                                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                    {srcQ.options.map((opt) => (
+                                      <div
+                                        key={opt.label}
+                                        className={`flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
+                                          opt.isCorrect
+                                            ? "border-[#86EFAC] bg-[#EDF6ED] font-semibold text-[#14532D]"
+                                            : "border-[#E5E7EB] bg-white text-[#374151]"
+                                        }`}
+                                      >
+                                        <span className="font-extrabold">
+                                          {opt.label}.
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                          <LatexText text={opt.text} />
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                );
+                              })()}
+                              <div className="rounded-xl border border-[#C8DEC1] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#111827]">
+                                <span className="font-extrabold text-[#1B3B2E]">
+                                  Sinh viên trả lời:
+                                </span>{" "}
+                                {rec.studentAnswer?.trim() ? (
+                                  <span className="whitespace-pre-wrap">
+                                    <LatexText text={rec.studentAnswer.trim()} />
+                                  </span>
+                                ) : (
+                                  <span className="italic text-[#9CA3AF]">
+                                    (Sinh viên chưa nhập câu trả lời)
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           )}
 
@@ -1180,7 +1321,7 @@ export function SubmissionGradingWorkspace({
                       );
                     })}
                   </div>
-                )}
+                ))}
               </section>
             )}
 
@@ -1195,20 +1336,25 @@ export function SubmissionGradingWorkspace({
                     3. Bài làm {essayQuestions.length} câu Tự luận (Song song
                     Ảnh gốc &amp; Bản đọc OCR)
                   </h2>
-                  <span
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
-                      confirmedEssays === essayQuestions.length
-                        ? "border-[#C8DEC1] bg-[#EDF6ED] text-[#15803D]"
-                        : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => setShowEssayDetails((v) => !v)}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#1B3B2E] hover:underline"
                   >
-                    {confirmedEssays === essayQuestions.length
-                      ? "SV đã xác nhận bản đọc"
-                      : `Đã xác nhận ${confirmedEssays}/${essayQuestions.length} câu`}
-                  </span>
+                    {showEssayDetails ? (
+                      <>
+                        Thu gọn chi tiết <ChevronUp className="h-3.5 w-3.5" />
+                      </>
+                    ) : (
+                      <>
+                        Xem chi tiết <ChevronDown className="h-3.5 w-3.5" />
+                      </>
+                    )}
+                  </button>
                 </div>
 
-                <div className="mt-4 space-y-5">
+                {showEssayDetails && (
+                  <div className="mt-4 space-y-5">
                   {essayQuestions.map((eq, idx) => {
                     const displayNum = attemptQuestions.length + idx + 1;
                     const ans = essayAnswers.find(
@@ -1235,7 +1381,7 @@ export function SubmissionGradingWorkspace({
                           }`}
                         >
                           <span>
-                            Câu {displayNum} ({fmtPts(eq.maxPoints)}đ) ·{" "}
+                            Câu {displayNum} ·{" "}
                           </span>
                           <LatexText text={eq.question} />
                         </div>
@@ -1249,14 +1395,6 @@ export function SubmissionGradingWorkspace({
                                   <span className="text-[11px] font-bold text-[#6B7280]">
                                     Ảnh bài viết tay gốc ({ansImages.length} ảnh)
                                   </span>
-                                  {ansImages.some(
-                                    (i) => i.storageProvider === "supabase"
-                                  ) && (
-                                    <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#1B3B2E]">
-                                      <Cloud className="h-3 w-3" />
-                                      Supabase Cloud
-                                    </span>
-                                  )}
                                 </div>
 
                                 {ansImages.length > 0 ? (
@@ -1354,7 +1492,8 @@ export function SubmissionGradingWorkspace({
                       </div>
                     );
                   })}
-                </div>
+                  </div>
+                )}
               </section>
             )}
           </div>
@@ -1402,6 +1541,7 @@ export function SubmissionGradingWorkspace({
                         config: examConfig,
                         sub: submission,
                         records: vivaRecords,
+                        essaysOverride: essayAnswers,
                         preserveFeedback: false,
                       })
                     }
@@ -1561,16 +1701,11 @@ export function SubmissionGradingWorkspace({
                         </button>
 
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <input
-                            type="number"
-                            step="0.25"
-                            min={0}
-                            max={vivaMaxScore}
+                          <ResponsiveScoreInput
                             value={clampedVivaScore}
-                            onChange={(e) =>
-                              handleUpdateVivaScore(e.target.value)
-                            }
-                            className="w-16 rounded-lg border border-[#1B3B2E]/40 bg-white px-2 py-1.5 text-center text-sm font-extrabold text-[#111827] outline-none focus:border-[#1B3B2E]"
+                            max={vivaMaxScore}
+                            onChange={handleUpdateVivaScore}
+                            ariaLabel="Điểm Vấn đáp AI"
                           />
                           <span className="text-xs font-semibold text-[#6B7280]">
                             / {fmtPts(vivaMaxScore)}đ
@@ -1640,9 +1775,6 @@ export function SubmissionGradingWorkspace({
                                   <p className="text-xs font-extrabold text-[#111827] hover:text-[#1B3B2E]">
                                     {item.label}
                                   </p>
-                                  {isThisEssayActive && (
-                                    <span className="h-1.5 w-1.5 rounded-full bg-[#1B3B2E]" />
-                                  )}
                                 </div>
                                 <span
                                   className={`mt-1 inline-block rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
@@ -1657,19 +1789,16 @@ export function SubmissionGradingWorkspace({
                               </button>
 
                               <div className="flex shrink-0 items-center gap-1.5">
-                                <input
-                                  type="number"
-                                  step="0.25"
-                                  min={0}
-                                  max={item.maxPoints}
+                                <ResponsiveScoreInput
                                   value={item.lecturerScore}
-                                  onChange={(e) =>
+                                  max={item.maxPoints}
+                                  onChange={(val) =>
                                     handleUpdateEssayItemScore(
                                       item.questionNumber,
-                                      e.target.value
+                                      val
                                     )
                                   }
-                                  className="w-16 rounded-lg border border-[#1B3B2E]/40 bg-white px-2 py-1.5 text-center text-sm font-extrabold text-[#111827] outline-none focus:border-[#1B3B2E]"
+                                  ariaLabel={`Điểm ${item.label}`}
                                 />
                                 <span className="text-xs font-semibold text-[#6B7280]">
                                   / {fmtPts(item.maxPoints)}đ

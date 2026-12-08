@@ -602,6 +602,15 @@ export default function StudentExamTakingPage() {
     );
   }
 
+  if (isTransitioning && examConfig.vivaEnabled) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F5F7F5] text-[#50635D]">
+        <Loader2 className="h-8 w-8 animate-spin text-[#1B3B2E]" />
+        <p className="text-sm font-medium">AI đang phân tích bài làm</p>
+      </div>
+    );
+  }
+
   if (!sessionReady) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F4F7F1] p-6">

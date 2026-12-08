@@ -1628,23 +1628,9 @@ export function evaluateQuizSubmissionDetailed(
         status = "correct";
         ratio = 1;
         fullCorrect++;
-      } else if (totalOpts >= 4) {
-        // Barem Đúng/Sai 4 ý: 3/4 -> 50%, 2/4 -> 25%, 1/4 -> 10%
-        if (matched === 3) {
-          ratio = 0.5;
-          status = "partial";
-        } else if (matched === 2) {
-          ratio = 0.25;
-          status = "partial";
-        } else {
-          ratio = 0;
-          status = "wrong";
-        }
-      } else if (totalOpts > 0 && matched > 0) {
-        ratio = matched / totalOpts;
-        status = "partial";
       } else {
         status = "wrong";
+        ratio = 0;
       }
 
       const earned = Number((maxPerQuestion * ratio).toFixed(2));

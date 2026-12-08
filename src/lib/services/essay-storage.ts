@@ -1,7 +1,27 @@
 import { getSupabaseClient } from "../supabase/client";
 
-export const ESSAY_STORAGE_BUCKET =
-  process.env.NEXT_PUBLIC_ESSAY_STORAGE_BUCKET || "essay-submissions";
+const DEFAULT_ESSAY_BUCKET = "essay-submissions";
+
+function resolveEssayStorageBucket(): string {
+  const raw = (process.env.NEXT_PUBLIC_ESSAY_STORAGE_BUCKET ?? "").trim();
+  if (
+    !raw ||
+    raw === "NEXT_PUBLIC_ESSAY_STORAGE_BUCKET" ||
+    /\s/.test(raw)
+  ) {
+    return DEFAULT_ESSAY_BUCKET;
+  }
+  return raw;
+}
+
+export const ESSAY_STORAGE_BUCKET = resolveEssayStorageBucket();
+
+/**
+ * Nếu bucket chưa tồn tại hoặc chưa bật RLS trên Supabase, ghi nhớ trong phiên hiện tại
+ * để các ảnh tiếp theo không phải chờ lỗi mạng lặp lại trên từng ảnh.
+ */
+let cachedBucketFailureReason: string | null = null;
+let activeWorkingBucket: string = ESSAY_STORAGE_BUCKET;
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB raw limit
 const ALLOWED_MIME_TYPES = new Set([
@@ -31,68 +51,114 @@ function sanitizeFileName(name: string): string {
     .slice(0, 80);
 }
 
-/**
- * Nén và chuẩn hoá kích thước ảnh chụp điện thoại (tối đa 1600px, JPEG 0.84)
- * để vừa rõ nét cho AI OCR công thức toán, vừa tiết kiệm băng thông Cloud Storage.
- */
-async function compressImageFile(
-  file: File
-): Promise<{ blob: Blob; dataUrl: string }> {
-  const originalDataUrl = await new Promise<string>((resolve, reject) => {
+function dataUrlToBlob(dataUrl: string, fallbackType = "image/jpeg"): Blob {
+  const commaIdx = dataUrl.indexOf(",");
+  if (commaIdx === -1) return new Blob([], { type: fallbackType });
+  const header = dataUrl.slice(0, commaIdx);
+  const mimeMatch = /data:([^;]+);base64/i.exec(header);
+  const mime = mimeMatch?.[1] || fallbackType;
+  const binary = atob(dataUrl.slice(commaIdx + 1));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error("Không thể đọc tệp ảnh từ thiết bị."));
+    reader.onerror = () =>
+      reject(new Error("Không thể đọc tệp ảnh từ thiết bị."));
     reader.readAsDataURL(file);
   });
+}
 
+function renderScaledJpeg(
+  img: HTMLImageElement,
+  maxDim: number,
+  quality: number
+): string | null {
+  let width = img.naturalWidth || img.width;
+  let height = img.naturalHeight || img.height;
+  if (!width || !height) return null;
+  if (width > maxDim || height > maxDim) {
+    if (width >= height) {
+      height = Math.round((height * maxDim) / width);
+      width = maxDim;
+    } else {
+      width = Math.round((width * maxDim) / height);
+      height = maxDim;
+    }
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+  return canvas.toDataURL("image/jpeg", quality);
+}
+
+/**
+ * Nén và chuẩn hoá kích thước ảnh chụp điện thoại (1 lượt encode JPEG duy nhất,
+ * tối đa 1280px, JPEG 0.78) để vừa rõ nét cho AI OCR công thức toán, vừa tải lên nhanh.
+ */
+async function compressImageFile(
+  file: File,
+  compactMode = false
+): Promise<{ blob: Blob; dataUrl: string; img?: HTMLImageElement }> {
   if (typeof window === "undefined") {
-    return { blob: file, dataUrl: originalDataUrl };
+    const dataUrl = await readFileAsDataUrl(file);
+    return { blob: file, dataUrl };
   }
 
-  return new Promise((resolve) => {
-    const img = new window.Image();
-    img.onload = () => {
-      const maxDim = 1500;
-      let width = img.width;
-      let height = img.height;
-      if (width > maxDim || height > maxDim) {
-        if (width >= height) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
-        } else {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
-        }
+  const maxDim = compactMode ? 960 : 1280;
+  const quality = compactMode ? 0.68 : 0.78;
+  const objectUrl =
+    typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+      ? URL.createObjectURL(file)
+      : null;
+
+  try {
+    const src = objectUrl ?? (await readFileAsDataUrl(file));
+    const img = await new Promise<HTMLImageElement | null>((resolve) => {
+      const el = new window.Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => resolve(null);
+      el.src = src;
+    });
+
+    if (img) {
+      const dataUrl = renderScaledJpeg(img, maxDim, quality);
+      if (dataUrl) {
+        const blob = dataUrlToBlob(dataUrl, "image/jpeg");
+        return { blob, dataUrl, img };
       }
+    }
 
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        resolve({ blob: file, dataUrl: originalDataUrl });
-        return;
-      }
+    const fallbackDataUrl = await readFileAsDataUrl(file);
+    return { blob: file, dataUrl: fallbackDataUrl };
+  } finally {
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+}
 
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(0, 0, width, height);
-      ctx.drawImage(img, 0, 0, width, height);
-
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
-      canvas.toBlob(
-        (blob) => {
-          resolve({
-            blob: blob ?? file,
-            dataUrl,
-          });
-        },
-        "image/jpeg",
-        0.84
-      );
-    };
-    img.onerror = () => resolve({ blob: file, dataUrl: originalDataUrl });
-    img.src = originalDataUrl;
-  });
+function isPermanentStorageConfigError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("bucket not found") ||
+    lower.includes("row-level security") ||
+    lower.includes("new row violates") ||
+    lower.includes("permission denied") ||
+    lower.includes("unauthorized")
+  );
 }
 
 /**
@@ -189,7 +255,11 @@ export const essayStorageService = {
       throw new Error(validationError);
     }
 
-    const { blob, dataUrl } = await compressImageFile(params.file);
+    const alreadyFallback = Boolean(cachedBucketFailureReason);
+    const { blob, dataUrl, img } = await compressImageFile(
+      params.file,
+      alreadyFallback
+    );
     const safeName =
       sanitizeFileName(params.file.name) ||
       `bai_lam_cau_${params.questionNumber}.jpg`;
@@ -199,56 +269,80 @@ export const essayStorageService = {
     const uniqueSuffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const storagePath = `${params.assignmentId}/${params.studentId}/${scopePrefix}_q${params.questionNumber}${pagePart}_${uniqueSuffix}_${safeName}`;
 
+    const buildInlineFallback = (reason: string): EssayUploadResult => {
+      // Nếu Storage không khả dụng -> dùng bản nén gọn (<=960px, q=0.68) để lưu nhanh & không vượt giới hạn JSON/localStorage
+      const compactUrl =
+        !alreadyFallback && img
+          ? (renderScaledJpeg(img, 960, 0.68) ?? dataUrl)
+          : dataUrl;
+      const compactSize =
+        compactUrl === dataUrl
+          ? blob.size
+          : Math.round((compactUrl.length * 3) / 4);
+      return {
+        imageUrl: compactUrl,
+        storagePath: null,
+        storageProvider: "inline_fallback",
+        fileName: params.file.name || safeName,
+        fileSizeBytes: compactSize,
+        previewBase64: compactUrl,
+        bucketWarning: `Đang lưu ảnh dự phòng inline do Supabase Storage (${activeWorkingBucket}): ${reason}`,
+      };
+    };
+
+    if (cachedBucketFailureReason) {
+      return buildInlineFallback(cachedBucketFailureReason);
+    }
+
     try {
       const supabase = getSupabaseClient();
-      const { error: uploadError } = await supabase.storage
-        .from(ESSAY_STORAGE_BUCKET)
-        .upload(storagePath, blob, {
-          contentType: "image/jpeg",
-          cacheControl: "3600",
-          upsert: true,
-        });
+      const bucketsToTry =
+        activeWorkingBucket !== DEFAULT_ESSAY_BUCKET
+          ? [activeWorkingBucket, DEFAULT_ESSAY_BUCKET]
+          : [activeWorkingBucket];
 
-      if (!uploadError) {
-        const { data: pubData } = supabase.storage
-          .from(ESSAY_STORAGE_BUCKET)
-          .getPublicUrl(storagePath);
+      let lastReason = "Bucket Supabase Storage chưa được cấu hình.";
 
-        if (pubData?.publicUrl) {
-          return {
-            imageUrl: pubData.publicUrl,
-            storagePath,
-            storageProvider: "supabase",
-            fileName: params.file.name || safeName,
-            fileSizeBytes: blob.size,
-            previewBase64: dataUrl,
-          };
+      for (const bucketName of bucketsToTry) {
+        const { error: uploadError } = await supabase.storage
+          .from(bucketName)
+          .upload(storagePath, blob, {
+            contentType: "image/jpeg",
+            cacheControl: "3600",
+            upsert: true,
+          });
+
+        if (!uploadError) {
+          activeWorkingBucket = bucketName;
+          const { data: pubData } = supabase.storage
+            .from(bucketName)
+            .getPublicUrl(storagePath);
+
+          if (pubData?.publicUrl) {
+            return {
+              imageUrl: pubData.publicUrl,
+              storagePath,
+              storageProvider: "supabase",
+              fileName: params.file.name || safeName,
+              fileSizeBytes: blob.size,
+              previewBase64: dataUrl,
+            };
+          }
+        } else {
+          lastReason = uploadError.message || lastReason;
         }
       }
 
-      // Bucket chưa tồn tại hoặc chưa bật Storage RLS -> fallback mượt cho demo
-      const reason =
-        uploadError?.message ?? "Bucket Supabase Storage chưa được cấu hình.";
-      return {
-        imageUrl: dataUrl,
-        storagePath: null,
-        storageProvider: "inline_fallback",
-        fileName: params.file.name || safeName,
-        fileSizeBytes: blob.size,
-        previewBase64: dataUrl,
-        bucketWarning: `Đang lưu ảnh dự phòng inline do Supabase Storage (${ESSAY_STORAGE_BUCKET}): ${reason}`,
-      };
+      if (isPermanentStorageConfigError(lastReason)) {
+        cachedBucketFailureReason = lastReason;
+      }
+      return buildInlineFallback(lastReason);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
-      return {
-        imageUrl: dataUrl,
-        storagePath: null,
-        storageProvider: "inline_fallback",
-        fileName: params.file.name || safeName,
-        fileSizeBytes: blob.size,
-        previewBase64: dataUrl,
-        bucketWarning: `Đang lưu ảnh dự phòng inline: ${reason}`,
-      };
+      if (isPermanentStorageConfigError(reason)) {
+        cachedBucketFailureReason = reason;
+      }
+      return buildInlineFallback(reason);
     }
   },
 
@@ -256,7 +350,7 @@ export const essayStorageService = {
     if (!storagePath || !storagePath.trim()) return;
     try {
       const supabase = getSupabaseClient();
-      await supabase.storage.from(ESSAY_STORAGE_BUCKET).remove([storagePath]);
+      await supabase.storage.from(activeWorkingBucket).remove([storagePath]);
     } catch {
       // Best-effort cleanup; ignore if bucket/policy not yet configured
     }

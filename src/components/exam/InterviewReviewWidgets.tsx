@@ -57,9 +57,10 @@ export function InterviewQuestionReviewCard({
   const badgeLabel =
     isCorrect == null ? "Đã ghi nhận" : isCorrect ? "Đúng" : "Sai";
 
-  const hasStudentAnswer = Boolean(
-    record.studentAnswer && record.studentAnswer.trim()
-  );
+  const imgs = record.images ?? [];
+  const isEssayMode = record.mode === "convert_essay" || imgs.length > 0;
+  const answerText = (record.ocrText || record.studentAnswer)?.trim() || "";
+  const hasStudentAnswer = answerText.length > 0;
   const hasExpectedAnswer = Boolean(
     record.expectedAnswer && record.expectedAnswer.trim()
   );
@@ -108,61 +109,79 @@ export function InterviewQuestionReviewCard({
         </div>
       )}
 
-      {record.images && record.images.length > 0 && (
-        <div className="mt-3 rounded-xl border border-[#E2E8E4] bg-[#FAFBF9] p-3">
-          <p className="mb-2 text-[11px] font-bold text-[#50635D]">
-            Ảnh bài làm viết tay đã nộp ({record.images.length} ảnh)
-          </p>
-          <div
-            className={`grid gap-2 ${
-              record.images.length > 1 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1"
-            }`}
-          >
-            {record.images.map((img, idx) => (
-              <a
-                key={img.id || idx}
-                href={img.imageUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="relative block overflow-hidden rounded-lg border border-[#DCE4DF] bg-white"
+      {isEssayMode ? (
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-[#E2E8E4] bg-[#FAFBF9] p-3">
+            <p className="mb-2 text-[11px] font-bold text-[#6B7280]">
+              Ảnh bài viết tay đã nộp ({imgs.length} ảnh)
+            </p>
+            {imgs.length > 0 ? (
+              <div
+                className={`grid gap-2 ${
+                  imgs.length > 1 ? "grid-cols-2" : "grid-cols-1"
+                }`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={img.imageUrl}
-                  alt={`Câu vấn đáp ${record.number} - Ảnh ${idx + 1}`}
-                  className="max-h-44 w-full object-contain"
-                />
-                {record.images && record.images.length > 1 && (
-                  <span className="absolute top-1.5 left-1.5 rounded bg-[#1B3B2E]/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                    Ảnh {idx + 1}
-                  </span>
-                )}
-              </a>
-            ))}
+                {imgs.map((img, idx) => (
+                  <a
+                    key={img.id || idx}
+                    href={img.imageUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="relative block overflow-hidden rounded-lg border border-[#DCE4DF] bg-white"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={img.imageUrl}
+                      alt={`Câu vấn đáp ${record.number} - Ảnh ${idx + 1}`}
+                      className="max-h-48 w-full object-contain"
+                    />
+                    {imgs.length > 1 && (
+                      <span className="absolute top-1.5 left-1.5 rounded bg-[#1B3B2E]/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        Ảnh {idx + 1}
+                      </span>
+                    )}
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <p className="py-6 text-center text-xs text-[#9CA3AF]">
+                Chưa tải ảnh
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-[#C8DEC1] bg-[#EDF6ED]/40 p-3">
+            <p className="mb-2 text-[11px] font-bold text-[#15803D]">
+              Bản đọc công thức OCR đã xác nhận
+            </p>
+            <div className="rounded-lg border border-[#E5EAE7] bg-white p-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#111827]">
+              {hasStudentAnswer ? answerText : "(Không có nội dung OCR)"}
+            </div>
+            {hasFeedback && (
+              <p className="mt-2 text-xs text-[#50635D]">
+                {record.aiFeedback!.trim()}
+              </p>
+            )}
           </div>
         </div>
+      ) : (
+        <div
+          className={`mt-3 rounded-xl border p-3 text-[13px] ${
+            isCorrect === false
+              ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]"
+              : "border-[#E5E7EB] bg-[#F9FAFB] text-[#111827]"
+          }`}
+        >
+          <span className="font-semibold">{actorLabel}:</span>{" "}
+          {hasStudentAnswer ? (
+            <span className="whitespace-pre-wrap">
+              <LatexText text={answerText} />
+            </span>
+          ) : (
+            "Chưa có câu trả lời"
+          )}
+        </div>
       )}
-
-      <div
-        className={`mt-3 rounded-xl border p-3 text-[13px] ${
-          isCorrect === false
-            ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]"
-            : "border-[#E5E7EB] bg-[#F9FAFB] text-[#111827]"
-        }`}
-      >
-        <span className="font-semibold">
-          {record.mode === "convert_essay"
-            ? "Bản đọc công thức OCR:"
-            : `${actorLabel}:`}
-        </span>{" "}
-        {hasStudentAnswer ? (
-          <span className="whitespace-pre-wrap">
-            <LatexText text={record.studentAnswer!.trim()} />
-          </span>
-        ) : (
-          "Chưa có câu trả lời"
-        )}
-      </div>
 
       {hasExpectedAnswer && (
         <div className="mt-2 rounded-xl border border-[#86EFAC] bg-[#EDF6ED] p-3 text-[13px] text-[#14532D]">
@@ -171,7 +190,7 @@ export function InterviewQuestionReviewCard({
         </div>
       )}
 
-      {hasFeedback && (
+      {!isEssayMode && hasFeedback && (
         <p className="mt-2 text-xs leading-relaxed text-[#6B7280]">
           Nhận xét AI: {record.aiFeedback!.trim()}
         </p>

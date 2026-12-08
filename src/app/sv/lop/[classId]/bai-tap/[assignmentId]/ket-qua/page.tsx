@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  Brain,
   CheckCircle2,
   Clock,
   Cloud,
@@ -18,10 +17,12 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { StudentShell } from "@/components/student/StudentShell";
 import { ExamQuestionReviewCard } from "@/components/exam/ExamQuestionReviewCard";
+import { InterviewQuestionReviewCard } from "@/components/exam/InterviewReviewWidgets";
 import { LatexText } from "@/components/ui/LatexText";
 import type { AssignmentModel, SubmissionModel } from "@/lib/models/domain";
 import {
   type EssayGradeItem,
+  type EssaySubmissionItem,
   SUBMIT_REASON_LEFT_SCREEN,
   applyEqualPointsToEssays,
   evaluateQuizSubmissionDetailed,
@@ -35,6 +36,14 @@ import {
 } from "@/lib/models/exam";
 import { assignmentsService } from "@/lib/services/assignments";
 import { submissionsService } from "@/lib/services/submissions";
+import {
+  essaySubmissionsService,
+  mergeEssayAnswers,
+} from "@/lib/services/essay-submissions";
+import {
+  compactEssayItemForAiPayload,
+  compactVivaRecordsForAiPayload,
+} from "@/lib/services/exam-draft";
 import { extractErrorMessage, formatDateTimeVi } from "@/lib/utils/format";
 
 function fmtPts(val: number): string {
@@ -58,6 +67,9 @@ export default function StudentExamResultPage() {
 
   const [assignment, setAssignment] = useState<AssignmentModel | null>(null);
   const [submission, setSubmission] = useState<SubmissionModel | null>(null);
+  const [sqlEssayAnswers, setSqlEssayAnswers] = useState<EssaySubmissionItem[]>(
+    []
+  );
   const [provisionalAi, setProvisionalAi] = useState<ProvisionalAiGrade | null>(
     null
   );
@@ -87,9 +99,20 @@ export default function StudentExamResultPage() {
           router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap`);
           return;
         }
+        const sqlEssays = await essaySubmissionsService
+          .getBySubmission(sub.id)
+          .catch(() => []);
+        if (!active) return;
+
         setAssignment(a);
         setSubmission(sub);
+        setSqlEssayAnswers(sqlEssays);
         setIsLoading(false);
+
+        const mergedEssayAnswers = mergeEssayAnswers(
+          sqlEssays,
+          quiz?.essayAnswers ?? []
+        );
 
         // Nếu bài nộp cũ chưa có điểm AI tạm thời trong gradingDetails -> tự gọi /fake_api/fake_ai/grade để hiển thị điểm AI chấm
         const cfg = parseAssignmentExamConfig(a);
@@ -129,8 +152,10 @@ export default function StudentExamResultPage() {
                 essayMaxScore: alloc.essayMaxScore,
                 objectiveQuestionCount: attemptQs.length,
                 essayQuestions: scaledEssays,
-                essayAnswers: quiz.essayAnswers ?? [],
-                vivaRecords: quiz.interviewRecords ?? [],
+                essayAnswers: mergedEssayAnswers.map(compactEssayItemForAiPayload),
+                vivaRecords: compactVivaRecordsForAiPayload(
+                  quiz.interviewRecords ?? []
+                ),
                 vivaUnderstandingPct: quiz.vivaUnderstandingPct ?? null,
               }),
             });
@@ -265,7 +290,11 @@ export default function StudentExamResultPage() {
 
   const wasLeftScreen = quizData?.submitReason === SUBMIT_REASON_LEFT_SCREEN;
   const wasAutoSubmitted = quizData?.autoSubmitted ?? false;
-  const essayAnswers = quizData?.essayAnswers ?? [];
+  const interviewRecords = quizData?.interviewRecords ?? [];
+  const essayAnswers = mergeEssayAnswers(
+    sqlEssayAnswers,
+    quizData?.essayAnswers ?? []
+  );
   const gradingDetails = quizData?.gradingDetails ?? null;
   const activeEssayGradeItems =
     gradingDetails?.essayItems && gradingDetails.essayItems.length > 0
@@ -439,18 +468,6 @@ export default function StudentExamResultPage() {
               </p>
             </div>
           </div>
-
-          {quizData?.interviewCompleted && (
-            <div className="mt-4 flex justify-end">
-              <Link
-                href={`/sv/lop/${classId}/bai-tap/${assignmentId}/xem-van-dap`}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8E4] bg-white px-4 py-2 text-sm font-bold text-[#1B3B2E] transition hover:bg-[#EDF6ED]"
-              >
-                <Brain className="h-4 w-4" />
-                Xem chi tiết bài làm Vấn đáp AI
-              </Link>
-            </div>
-          )}
         </section>
 
         {/* Xem nhận xét của AI & của Giảng viên */}
@@ -523,11 +540,49 @@ export default function StudentExamResultPage() {
           </div>
         </section>
 
-        {/* Phần III · Tự luận đã nộp */}
+        {/* Phần I. Trắc nghiệm & Đúng sai */}
+        <div className="space-y-3">
+          <h2 className="text-base font-extrabold text-[#111827]">
+            Phần I. Trắc nghiệm &amp; Đúng sai
+          </h2>
+          {quizData && questions.length > 0 ? (
+            questions.map((q, idx) => (
+              <ExamQuestionReviewCard
+                key={`${q.number}-${idx}`}
+                question={q}
+                displayNumber={idx + 1}
+                selectedLabel={quizData.answers[String(q.number)]}
+                trueFalseSelections={quizData.trueFalseAnswers[String(q.number)]}
+              />
+            ))
+          ) : (
+            <div className="rounded-2xl border border-[#E2E8E4] bg-white p-5 text-sm text-[#111827]">
+              {submission.content && <p>{submission.content}</p>}
+            </div>
+          )}
+        </div>
+
+        {/* Phần II. Vấn đáp */}
+        <div className="space-y-3">
+          <h2 className="text-base font-extrabold text-[#111827]">
+            Phần II. Vấn đáp
+          </h2>
+          {interviewRecords.length > 0 ? (
+            interviewRecords.map((rec) => (
+              <InterviewQuestionReviewCard key={rec.number} record={rec} />
+            ))
+          ) : (
+            <div className="rounded-2xl border border-[#E2E8E4] bg-white p-5 text-sm text-[#6B7280]">
+              Chưa có dữ liệu câu hỏi vấn đáp cho bài nộp này.
+            </div>
+          )}
+        </div>
+
+        {/* Phần III. Tự luận */}
         {essayQuestions.length > 0 && (
           <div className="space-y-3">
             <h2 className="text-base font-extrabold text-[#111827]">
-              Phần III · Bài làm Tự luận viết tay ({essayQuestions.length} câu)
+              Phần III. Tự luận
             </h2>
             {essayQuestions.map((eq, idx) => {
               const displayNum = questions.length + idx + 1;
@@ -644,27 +699,6 @@ export default function StudentExamResultPage() {
             })}
           </div>
         )}
-
-        <div className="space-y-3">
-          <h2 className="text-base font-extrabold text-[#111827]">
-            Chi tiết Phần I &amp; II (Trắc nghiệm &amp; Đúng/Sai)
-          </h2>
-          {quizData && questions.length > 0 ? (
-            questions.map((q, idx) => (
-              <ExamQuestionReviewCard
-                key={`${q.number}-${idx}`}
-                question={q}
-                displayNumber={idx + 1}
-                selectedLabel={quizData.answers[String(q.number)]}
-                trueFalseSelections={quizData.trueFalseAnswers[String(q.number)]}
-              />
-            ))
-          ) : (
-            <div className="rounded-2xl border border-[#E2E8E4] bg-white p-5 text-sm text-[#111827]">
-              {submission.content && <p>{submission.content}</p>}
-            </div>
-          )}
-        </div>
       </div>
     </StudentShell>
   );

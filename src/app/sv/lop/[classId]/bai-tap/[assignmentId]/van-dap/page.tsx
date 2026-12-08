@@ -7,7 +7,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
-  Cloud,
   Loader2,
   Lock,
   ShieldAlert,
@@ -76,7 +75,6 @@ export default function StudentExamInterviewPage() {
     Record<string, EssaySubmissionItem>
   >({});
   const [editingMap, setEditingMap] = useState<Record<number, boolean>>({});
-  const [storageNotice, setStorageNotice] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<{
     url: string;
     title: string;
@@ -95,6 +93,7 @@ export default function StudentExamInterviewPage() {
   const completedRef = useRef(false);
   const isAutoSubmittingRef = useRef(false);
   const lastViolationTsRef = useRef(0);
+  const filePickerGraceUntilRef = useRef(0);
   const violationsRef = useRef(0);
   const draftRef = useRef<ExamAttemptDraft | null>(null);
   const itemsRef = useRef<VivaExamItem[]>([]);
@@ -540,6 +539,7 @@ export default function StudentExamInterviewPage() {
     const handleVisibility = () => {
       if (!document.hidden || completedRef.current) return;
       const now = Date.now();
+      if (now < filePickerGraceUntilRef.current) return;
       if (now - lastViolationTsRef.current < 1500) return;
       lastViolationTsRef.current = now;
 
@@ -562,8 +562,20 @@ export default function StudentExamInterviewPage() {
       document.removeEventListener("visibilitychange", handleVisibility);
   }, [draft, examConfig, handleEmergencySubmit, isLoading, persistVivaDraft]);
 
+  const handleBeforeOpenFilePicker = () => {
+    filePickerGraceUntilRef.current = Date.now() + 60_000;
+    const clearGraceOnFocus = () => {
+      window.setTimeout(() => {
+        filePickerGraceUntilRef.current = 0;
+      }, 1000);
+      window.removeEventListener("focus", clearGraceOnFocus);
+    };
+    window.addEventListener("focus", clearGraceOnFocus);
+  };
+
   // Upload nhiều ảnh + OCR cho 1 câu làm sai ở Phần II Vấn đáp AI
   const handleFilesSelected = (item: VivaExamItem, files: File[]) => {
+    filePickerGraceUntilRef.current = 0;
     if (!profile || !assignment || isFinishing) return;
     setActiveNumber(item.number);
     const currentItem =
@@ -588,7 +600,6 @@ export default function StudentExamInterviewPage() {
       onUpdate: (updater) => updateVivaEssayItem(item.number, updater),
       onSetEditing: (editing) =>
         setEditingMap((prev) => ({ ...prev, [item.number]: editing })),
-      onStorageNotice: (msg) => setStorageNotice(msg),
       onSuccessToast: (msg) => toast.showSuccess(msg),
       onErrorToast: (msg) => toast.showError(msg),
     });
@@ -783,9 +794,7 @@ export default function StudentExamInterviewPage() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F5F7F5] text-[#50635D]">
         <Loader2 className="h-8 w-8 animate-spin text-[#1B3B2E]" />
-        <p className="text-sm font-medium">
-          AI đang phân tách câu đúng (thay số) &amp; câu sai (tự luận viết tay)...
-        </p>
+        <p className="text-sm font-medium">AI đang phân tích bài làm</p>
       </div>
     );
   }
@@ -866,22 +875,6 @@ export default function StudentExamInterviewPage() {
       <div className="mx-auto mt-6 grid max-w-[1220px] gap-6 px-4 sm:px-6 lg:grid-cols-[1fr_320px]">
         {/* Left: 2 Sections (1. Câu làm đúng - Thay số | 2. Câu làm sai - Tự luận viết tay giống Phần III) */}
         <div className="space-y-6">
-          {storageNotice && (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E40AF]">
-              <Cloud className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
-                <p className="font-bold">Chế độ lưu ảnh dự phòng đang hoạt động</p>
-                <p className="mt-0.5 opacity-90">
-                  {storageNotice}. Ảnh vẫn được lưu kèm bài nộp để chấm điểm bình
-                  thường; để lưu trực tiếp trên Cloud Bucket, hãy chạy file SQL
-                  tạo bucket{" "}
-                  <code className="font-mono font-bold">essay-submissions</code>{" "}
-                  trên Supabase Storage.
-                </p>
-              </div>
-            </div>
-          )}
-
           {/* Phần I · Câu làm đúng (Kiểm tra thay số — Trắc nghiệm / Đúng-Sai) */}
           {repeatItems.length > 0 && (
             <section className="space-y-4">
@@ -1185,6 +1178,7 @@ export default function StudentExamInterviewPage() {
                       item={sub}
                       isEditing={isEditing}
                       disabled={isFinishing}
+                      onBeforeOpenFilePicker={handleBeforeOpenFilePicker}
                       onFilesSelected={(files) =>
                         handleFilesSelected(item, files)
                       }
