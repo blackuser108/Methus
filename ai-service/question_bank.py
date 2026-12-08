@@ -1,8 +1,9 @@
-"""Verified Calculus 1 question bank (Tier 2 fallback / Tier 3 follow-up).
+"""Question bank for Calculus 1 and Linear Algebra (Tier 2 fallback / Tier 3 follow-up).
 
-Every item carries a ``problem_spec`` so SymPy can re-derive its answer. The test
+Every item in ``BANK`` carries a ``problem_spec`` so SymPy can re-derive its answer. The test
 suite asserts that each ``expected_answer_sympy`` equals SymPy's own result, so the
-bank is "pre-verified" by construction.
+bank is "pre-verified" by construction. ``TWO_VARIABLE`` items cannot be proven by SymPy:
+they are graded by rubric only and are served with ``sympy_precheck_status="skipped"``.
 """
 
 import hashlib
@@ -73,22 +74,112 @@ _RAW: list[dict[str, Any]] = [
      "expected_answer_sympy": "1/2", "answer_format_hint": "Nhập một số"},
 ]
 
-BANK: list[dict[str, Any]] = [
-    {**item, "question_id": str(uuid.uuid5(_NS, item["key"])), "verify_type": item["topic"]}
-    for item in _RAW
+_MATRIX_HINT = "Nhập ma trận theo hàng, ví dụ [[1,0],[0,1]]"
+_SYSTEM_HINT = "Ví dụ: x=1, y=2; có tham số: x=1-t, y=t; hoặc: vô nghiệm"
+_BASIS_HINT = "Nhập các vectơ, ví dụ {(1,0,1),(0,1,0)}"
+
+_RAW_LINEAR_ALGEBRA: list[dict[str, Any]] = [
+    # ---------------- matrix operations
+    {"key": "la.bank.matrix_op.001", "topic": "matrix_op", "mutation_type": "reverse_problem",
+     "prompt_latex": r"\text{Tìm ma trận } X \text{ thỏa mãn } \begin{pmatrix}1&1\\0&1\end{pmatrix}X=\begin{pmatrix}3&1\\1&2\end{pmatrix}.",
+     "problem_spec": {"expr": "A**-1*B", "matrices": {"A": [[1, 1], [0, 1]], "B": [[3, 1], [1, 2]]}},
+     "expected_answer_sympy": "[[2,-1],[1,2]]", "answer_format_hint": _MATRIX_HINT},
+    {"key": "la.bank.matrix_op.002", "topic": "matrix_op", "mutation_type": "change_assumption",
+     "prompt_latex": r"\text{Cho } A=\begin{pmatrix}1&2\\0&1\end{pmatrix},\ B=\begin{pmatrix}1&0\\3&1\end{pmatrix}. \text{ Tính } AB-BA.",
+     "problem_spec": {"expr": "A*B-B*A", "matrices": {"A": [[1, 2], [0, 1]], "B": [[1, 0], [3, 1]]}},
+     "expected_answer_sympy": "[[6,0],[0,-6]]", "answer_format_hint": _MATRIX_HINT},
+    # ---------------- determinants
+    {"key": "la.bank.determinant.001", "topic": "determinant", "mutation_type": "change_assumption",
+     "prompt_latex": r"\text{Tính định thức } \begin{vmatrix}1&2&0\\0&1&3\\2&0&1\end{vmatrix}.",
+     "problem_spec": {"matrix": [[1, 2, 0], [0, 1, 3], [2, 0, 1]]},
+     "expected_answer_sympy": "13", "answer_format_hint": "Nhập một số"},
+    {"key": "la.bank.determinant.002", "topic": "determinant", "mutation_type": "break_condition",
+     "prompt_latex": r"\text{Tính định thức của } \begin{pmatrix}m&1\\4&m\end{pmatrix} \text{ theo } m. \text{ Khi nào ma trận không khả nghịch?}",
+     "problem_spec": {"matrix": [["m", 1], [4, "m"]]},
+     "expected_answer_sympy": "m**2 - 4", "answer_format_hint": "Ô đáp số chỉ nhập định thức theo m"},
+    # ---------------- rank
+    {"key": "la.bank.rank.001", "topic": "rank", "mutation_type": "change_assumption",
+     "prompt_latex": r"\text{Tìm hạng của } \begin{pmatrix}1&2&3\\2&4&6\\1&0&1\end{pmatrix}.",
+     "problem_spec": {"matrix": [[1, 2, 3], [2, 4, 6], [1, 0, 1]]},
+     "expected_answer_sympy": "2", "answer_format_hint": "Nhập một số nguyên"},
+    {"key": "la.bank.rank.002", "topic": "rank", "mutation_type": "break_condition",
+     "prompt_latex": r"\text{Ma trận } \begin{pmatrix}1&1&1\\1&2&3\\1&4&9\end{pmatrix} \text{ có hạng bằng bao nhiêu? Các hàng có độc lập tuyến tính không?}",
+     "problem_spec": {"matrix": [[1, 1, 1], [1, 2, 3], [1, 4, 9]]},
+     "expected_answer_sympy": "3", "answer_format_hint": "Ô đáp số chỉ nhập hạng"},
+    # ---------------- linear systems
+    {"key": "la.bank.linear_system.001", "topic": "linear_system", "mutation_type": "break_condition",
+     "prompt_latex": r"\text{Giải hệ } \begin{cases}x+2y=3\\2x+4y=7\end{cases}",
+     "problem_spec": {"matrix": [[1, 2], [2, 4]], "rhs": [3, 7], "variables": ["x", "y"]},
+     "expected_answer_sympy": "vô nghiệm", "answer_format_hint": _SYSTEM_HINT},
+    {"key": "la.bank.linear_system.002", "topic": "linear_system", "mutation_type": "change_assumption",
+     "prompt_latex": r"\text{Giải hệ } \begin{cases}x+y+z=2\\x-y+z=0\end{cases}",
+     "problem_spec": {"matrix": [[1, 1, 1], [1, -1, 1]], "rhs": [2, 0], "variables": ["x", "y", "z"]},
+     "expected_answer_sympy": "x=1-t, y=1, z=t", "answer_format_hint": _SYSTEM_HINT},
+    # ---------------- bases of subspaces
+    {"key": "la.bank.subspace_basis.001", "topic": "subspace_basis", "mutation_type": "change_assumption",
+     "prompt_latex": r"\text{Tìm một cơ sở của } \operatorname{Ker} f \text{ với } f(x,y,z)=(x+y,\ y+z).",
+     "problem_spec": {"kind": "kernel", "matrix": [[1, 1, 0], [0, 1, 1]]},
+     "expected_answer_sympy": "{(1,-1,1)}", "answer_format_hint": _BASIS_HINT},
+    {"key": "la.bank.subspace_basis.002", "topic": "subspace_basis", "mutation_type": "break_condition",
+     "prompt_latex": r"\text{Tìm một cơ sở của không gian sinh bởi } (1,2,1),\ (2,4,2),\ (0,1,1).",
+     "problem_spec": {"kind": "span", "vectors": [[1, 2, 1], [2, 4, 2], [0, 1, 1]]},
+     "expected_answer_sympy": "{(1,2,1),(0,1,1)}", "answer_format_hint": _BASIS_HINT},
 ]
+
+_RAW_TWO_VARIABLE: list[dict[str, Any]] = [
+    {"key": "calc1.review.limit2.001", "mutation_type": "break_condition",
+     "prompt_latex": r"\text{Giới hạn } \lim_{(x,y)\to(0,0)}\frac{xy}{x^2+y^2} \text{ có tồn tại không? Giải thích.}",
+     "rubric": [("Chọn hai đường cùng tiến về gốc cho hai giá trị khác nhau, ví dụ y=0 cho 0 và y=x cho 1/2", 0.6),
+                ("Kết luận giới hạn không tồn tại vì giá trị phụ thuộc đường tiến", 0.4)]},
+    {"key": "calc1.review.limit2.002", "mutation_type": "change_assumption",
+     "prompt_latex": r"\text{Tính } \lim_{(x,y)\to(0,0)}\frac{x^2y}{x^2+y^2} \text{ và giải thích vì sao kết quả đúng với mọi đường tiến về gốc.}",
+     "rubric": [("Đánh giá đúng trên toàn lân cận thủng, ví dụ |x^2 y/(x^2+y^2)| <= |y|, hoặc dùng tọa độ cực với chặn không phụ thuộc góc", 0.6),
+                ("Kết luận giới hạn bằng 0 bằng nguyên lý kẹp, không chỉ thử vài đường", 0.4)]},
+    {"key": "calc1.review.limit2.003", "mutation_type": "reverse_problem",
+     "prompt_latex": r"\text{Một bạn thấy } f(x,y) \text{ tiến về } 0 \text{ dọc theo mọi đường thẳng qua gốc rồi kết luận } \lim_{(x,y)\to(0,0)}f(x,y)=0. \text{ Kết luận này có chắc đúng không? Xét } f=\frac{x^2y}{x^4+y^2}.",
+     "rubric": [("Nêu rằng các đường thẳng không bao quát mọi cách tiến về gốc nên kết luận chưa đủ căn cứ", 0.5),
+                ("Dùng đường y=x^2 cho giá trị 1/2, khác 0, để bác bỏ", 0.5)]},
+]
+
+
+def _with_id(item: dict[str, Any], verify_type: str) -> dict[str, Any]:
+    return {**item, "question_id": str(uuid.uuid5(_NS, item["key"])), "verify_type": verify_type}
+
+
 TOPICS = ("limit", "derivative", "integral")
+LINEAR_ALGEBRA_TOPICS = ("matrix_op", "determinant", "rank", "linear_system", "subspace_basis")
+
+BANK: list[dict[str, Any]] = [_with_id(item, item["topic"]) for item in _RAW + _RAW_LINEAR_ALGEBRA]
+TWO_VARIABLE: list[dict[str, Any]] = [
+    {**_with_id(item, "other"), "topic": "limit2", "problem_spec": None, "expected_answer_sympy": None,
+     "answer_format_hint": "Trả lời bằng lập luận ngắn",
+     "rubric": [{"criterion_id": f"r{i}", "description": d, "max_score": m}
+                for i, (d, m) in enumerate(item["rubric"], start=1)]}
+    for item in _RAW_TWO_VARIABLE
+]
+_BY_ID = {it["question_id"]: it for it in BANK + TWO_VARIABLE}
 
 
-def items_for_topic(topic: str) -> list[dict[str, Any]]:
-    return [it for it in BANK if it["topic"] == topic]
+def get_item(question_id: str) -> Optional[dict[str, Any]]:
+    return _BY_ID.get(question_id)
+
+
+def items_for_topic(topic: Optional[str]) -> list[dict[str, Any]]:
+    """Unknown topics stay inside their subject: None means any one-variable calculus item."""
+    if topic == "limit2":
+        return list(TWO_VARIABLE)
+    if topic == "linear_algebra":
+        return [it for it in BANK if it["topic"] in LINEAR_ALGEBRA_TOPICS]
+    if topic in TOPICS + LINEAR_ALGEBRA_TOPICS:
+        return [it for it in BANK if it["topic"] == topic]
+    return [it for it in BANK if it["topic"] in TOPICS]
 
 
 def select_item(topic: Optional[str], seed: str, exclude_question_ids: Optional[set[str]] = None,
                 prefer_mutation: Optional[str] = None) -> dict[str, Any]:
     """Deterministic (per seed) pick from the bank, excluding already-used items."""
     exclude_question_ids = exclude_question_ids or set()
-    pool = items_for_topic(topic) if topic in TOPICS else list(BANK)
+    pool = items_for_topic(topic)
     pool = [it for it in pool if it["question_id"] not in exclude_question_ids] or pool
     if prefer_mutation:
         preferred = [it for it in pool if it["mutation_type"] == prefer_mutation]

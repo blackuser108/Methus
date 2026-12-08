@@ -80,7 +80,7 @@ def get_settings() -> Settings:
         app_env=app_env,
         ai_service_key=service_key,
         gemini_api_keys=tuple(keys),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip(),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
         gemini_timeout_sec=_float("GEMINI_TIMEOUT_SEC", 45.0),
         image_max_bytes=int(_float("IMAGE_MAX_BYTES", 8 * 1024 * 1024)),
         image_fetch_timeout_sec=_float("IMAGE_FETCH_TIMEOUT_SEC", 10.0),

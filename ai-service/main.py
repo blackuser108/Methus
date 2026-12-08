@@ -1,4 +1,4 @@
-"""Methus AI Service (FastAPI) - A02.
+"""Methus AI Service (FastAPI) - A03: Calculus 1 and Linear Algebra.
 
 Endpoints (all /v1/* require header X-AI-Service-Key):
   GET  /health
@@ -45,8 +45,11 @@ from schemas import (
 from security import require_api_key, scrub_pii
 from sympy_verifier import check_answer, is_parseable, verify_submission
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+# httpx logs every full request URL at INFO, which would leak signed image URLs.
+for _name in ("httpx", "httpx2", "httpcore"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 log = logging.getLogger("methus.api")
 
 app = FastAPI(title="Methus AI Service", version=VERSION)
@@ -116,7 +119,7 @@ def meta():
         "recommended_weights": RECOMMENDED_WEIGHTS,
         "tier3_session_limit_sec": TIER3_SESSION_LIMIT_SEC,
         "verified_bank_size": len(question_bank.BANK),
-        "supported_verify_types": ["limit", "derivative", "integral"],
+        "supported_verify_types": [*question_bank.TOPICS, *question_bank.LINEAR_ALGEBRA_TOPICS],
     }}
 
 
@@ -138,7 +141,7 @@ def ocr_parse(payload: OcrParseRequest):
     steps: list[MathStep] = []
     for i, st in enumerate(out.steps[:40], start=1):
         cand = (st.sympy_candidate or "").strip() or None
-        cand_ok = cand is None or is_parseable(cand)
+        cand_ok = cand is None or is_parseable(cand, payload.subject)
         conf = round(max(0.0, min(1.0, st.confidence)), 3)
         steps.append(MathStep(
             step_id=f"s{i}", order=i,
@@ -172,6 +175,7 @@ def verify_sympy(payload: SympyVerifyRequest):
     res = verify_submission(
         payload.verify_type, payload.problem_spec, payload.expected_answer,
         payload.student_final_answer, [s.model_dump() for s in payload.confirmed_steps],
+        subject=payload.subject,
     )
     data = SympyVerifyData(
         submission_id=payload.submission_id,
@@ -197,7 +201,8 @@ def _bank_question(topic: Optional[str], seed: str, reason: str, exclude: Option
         question_id=item["question_id"], source="verified_bank_fallback",
         mutation_type=item["mutation_type"], prompt_latex=item["prompt_latex"],
         expected_answer_sympy=item["expected_answer_sympy"], verify_type=item["verify_type"],
-        sympy_precheck_status="passed", fallback_reason=reason,
+        # Two-variable items have no SymPy-checkable answer and are graded by rubric only.
+        sympy_precheck_status="passed" if item["problem_spec"] else "skipped", fallback_reason=reason,
         problem_spec=item["problem_spec"], bank_item_id=item["key"],
         answer_format_hint=item.get("answer_format_hint"),
     )
@@ -207,9 +212,11 @@ def _bank_question(topic: Optional[str], seed: str, reason: str, exclude: Option
 def viva_generate(payload: VivaGenerateRequest):
     import uuid
 
-    topic = viva_logic.infer_topic(payload.verify_type, payload.skill_ids, payload.problem_latex)
+    topic = viva_logic.infer_topic(payload.verify_type, payload.skill_ids, payload.problem_latex,
+                                   payload.subject, (payload.problem_spec or {}).get("kind"))
     steps = [s.model_dump() for s in payload.confirmed_steps]
     step_ids = {s["step_id"] for s in steps}
+    context = " ".join([payload.problem_latex] + [f"{s['latex']} {s['text_note'] or ''}" for s in steps])
     seed = f"{payload.session_id}:{payload.submission_id}"
 
     tier1: Optional[Tier1Question] = None
@@ -228,7 +235,7 @@ def viva_generate(payload: VivaGenerateRequest):
             log.warning("viva_generate gemini failed: %s", exc.code)
             fallback_reason = f"gemini_{exc.code.lower()}"
 
-    if out is not None:
+    if out is not None and not viva_logic.is_off_topic(topic, out.tier1.prompt_text, context):
         rubric = viva_logic.normalise_rubric([r.model_dump() for r in out.tier1.rubric])
         tpl = viva_logic.template_tier1(topic, steps)
         target = out.tier1.target_step_id if out.tier1.target_step_id in step_ids else tpl["target_step_id"]
@@ -238,10 +245,20 @@ def viva_generate(payload: VivaGenerateRequest):
             prompt_text=out.tier1.prompt_text.strip()[:1000] or tpl["prompt_text"],
             rubric=rubric or tpl["rubric"], source="ai_generated",
         )
+    if out is not None and topic == "limit2":
+        fallback_reason = "two_variable_limit_not_sympy_checkable"
+    elif out is not None:
         t2 = out.tier2
-        spec = {k: (str(v) if k != "order" else v) for k, v in t2.problem_spec.model_dump(exclude_none=True).items()}
+        if hasattr(t2.problem_spec, "to_spec"):
+            spec = t2.problem_spec.to_spec()
+        else:
+            spec = {k: (str(v) if k != "order" else v)
+                    for k, v in t2.problem_spec.model_dump(exclude_none=True).items()}
         chk = check_answer(None, t2.expected_answer_sympy, t2.verify_type, spec)
-        if chk.status == "verified_correct":
+        allowed = {it["verify_type"] for it in question_bank.items_for_topic(topic)}
+        if t2.verify_type not in allowed or viva_logic.is_off_topic(topic, t2.prompt_latex, context):
+            fallback_reason = "topic_mismatch"
+        elif chk.status == "verified_correct":
             tier2 = Tier2Question(
                 question_id=str(uuid.uuid4()), source="ai_generated", mutation_type=t2.mutation_type,
                 prompt_latex=t2.prompt_latex[:2000], expected_answer_sympy=t2.expected_answer_sympy.strip(),
@@ -284,8 +301,12 @@ _DEFAULT_FEEDBACK = {
 
 @app.post("/v1/viva/evaluate", response_model=ApiResponse[VivaEvaluateData], dependencies=[Depends(auth)])
 def viva_evaluate(payload: VivaEvaluateRequest):
-    verify_type = payload.verify_type or viva_logic.infer_topic(None, payload.skill_ids, payload.prompt_text) or "other"
-    rubric = [r.model_dump() for r in payload.rubric]
+    item = question_bank.get_item(payload.question_id) or {}
+    topic = item.get("topic") or viva_logic.infer_topic(payload.verify_type, payload.skill_ids, payload.prompt_text,
+                                                        payload.subject)
+    verify_type = payload.verify_type or item.get("verify_type") or \
+        (topic if topic not in (None, "limit2", "linear_algebra") else "other")
+    rubric = [r.model_dump() for r in payload.rubric] or item.get("rubric", [])
     injection = bool(_INJECTION.search(payload.student_answer_text or ""))
 
     grade = None
@@ -304,11 +325,12 @@ def viva_evaluate(payload: VivaEvaluateRequest):
     student_expr = (payload.student_answer_sympy or "").strip() or None
     if student_expr is None and grade is not None and grade.student_final_answer_sympy:
         student_expr = grade.student_final_answer_sympy.strip() or None
-    if student_expr is None and is_parseable(payload.student_answer_text):
+    if student_expr is None and is_parseable(payload.student_answer_text, payload.subject):
         student_expr = payload.student_answer_text.strip()
     sympy_status = "unverifiable"
     if payload.expected_answer_sympy and student_expr:
-        sympy_status = check_answer(payload.expected_answer_sympy, student_expr, verify_type).status
+        sympy_status = check_answer(payload.expected_answer_sympy, student_expr, verify_type,
+                                    item.get("problem_spec"), payload.subject).status
 
     # ---- rubric component
     rubric_score: Optional[float] = None
@@ -343,8 +365,7 @@ def viva_evaluate(payload: VivaEvaluateRequest):
     tier3_q = None
     if trigger:
         tier3_q = _bank_question(
-            viva_logic.infer_topic(verify_type, payload.skill_ids, payload.prompt_text),
-            f"{payload.session_id}:t3:{payload.question_id}", reason or "tier3",
+            topic, f"{payload.session_id}:t3:{payload.question_id}", reason or "tier3",
             exclude={payload.question_id},
         )
 

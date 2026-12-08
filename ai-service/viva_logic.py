@@ -11,7 +11,38 @@ PARTIAL_THRESHOLD = 0.4
 
 
 # --------------------------------------------------------------------------- topic
-def infer_topic(verify_type: Optional[str], skill_ids: list[str], problem_latex: str = "") -> Optional[str]:
+CALCULUS_TOPICS = ("limit", "derivative", "integral")
+LINEAR_ALGEBRA_TOPICS = ("matrix_op", "determinant", "rank", "linear_system", "subspace_basis")
+_LA_KIND = {"matrix_rank": "rank", "kernel": "subspace_basis", "image": "subspace_basis", "span": "subspace_basis"}
+_LA_HINTS = (
+    ("subspace_basis", r"cơ sở|basis|kernel|\bker\b|\bim\b|không gian con|số chiều|subspace"),
+    ("linear_system", r"hệ phương trình|giải hệ|nghiệm|linear_?system|\bsystem|\{cases\}"),
+    ("determinant", r"định thức|\bdet|determinant|vmatrix"),
+    ("rank", r"\bhạng\b|rank"),
+    ("matrix_op", r"ma trận|matrix|inverse|nghịch đảo"),
+)
+_TWO_VARIABLE = re.compile(r"\.limit2|\.multivariate|\(\s*x\s*,\s*y\s*\)\s*(?:\\to|\\rightarrow|→|->)"
+                           r"|x\s*(?:\\to|→|->)\s*[^\s,;\\]+\s*(?:,|;|\\\\)\s*y\s*(?:\\to|→|->)|hai biến", re.I)
+
+
+def _infer_linear_algebra(verify_type: Optional[str], skill_ids: list[str], text: str, kind: Optional[str]) -> str:
+    for candidate in (verify_type, _LA_KIND.get(str(kind), kind)):
+        if candidate in LINEAR_ALGEBRA_TOPICS:
+            return str(candidate)
+    for source in (re.sub(r"[._-]", " ", " ".join(skill_ids)), text or ""):
+        for topic, pattern in _LA_HINTS:
+            if re.search(pattern, source, re.I):
+                return topic
+    return "linear_algebra"
+
+
+def infer_topic(verify_type: Optional[str], skill_ids: list[str], problem_latex: str = "",
+                subject: str = "calculus_1", kind: Optional[str] = None) -> Optional[str]:
+    """Return a question-bank topic that always belongs to ``subject``."""
+    if subject == "linear_algebra":
+        return _infer_linear_algebra(verify_type, skill_ids, problem_latex, kind)
+    if _TWO_VARIABLE.search(" ".join(skill_ids) + " " + (problem_latex or "")):
+        return "limit2"
     if verify_type in ("limit", "derivative", "integral"):
         return verify_type
     joined = " ".join(skill_ids).lower()
@@ -26,6 +57,21 @@ def infer_topic(verify_type: Optional[str], skill_ids: list[str], problem_latex:
     if re.search(r"\\frac\{d\}\{d[a-z]\}|f'|y'|\\prime|đạo hàm", tex):
         return "derivative"
     return None
+
+
+_CALCULUS_WORDS = r"l['’]?h[oô]pital|đạo hàm|tích phân|nguyên hàm|\\int(?![a-z])"
+_LIMIT_WORDS = r"giới hạn|\\lim(?![a-z])"
+_MATRIX_WORDS = r"ma trận|định thức|\\begin\{[pbv]matrix\}|hệ phương trình tuyến tính|không gian vectơ"
+
+
+def is_off_topic(topic: Optional[str], question: str, context: str) -> bool:
+    """True when an AI question uses vocabulary of another topic that the student's work never mentions."""
+    if topic in LINEAR_ALGEBRA_TOPICS + ("linear_algebra",):
+        pattern = f"{_CALCULUS_WORDS}|{_LIMIT_WORDS}"
+    else:
+        pattern = f"{_CALCULUS_WORDS}|{_MATRIX_WORDS}" if topic == "limit2" else _MATRIX_WORDS
+    known = {m.lower() for m in re.findall(pattern, context, re.I)}
+    return any(m.lower() not in known for m in re.findall(pattern, question, re.I))
 
 
 # --------------------------------------------------------------------------- tier 3 rule
@@ -153,6 +199,30 @@ _TEMPLATES = {
                  "Ở bước {step}, bạn đã dùng phương pháp tính tích phân nào (bảng nguyên hàm, đổi biến, từng phần)? Vì sao chọn cách đó, và hằng số C xuất hiện khi nào?",
                  [("r1", "Gọi đúng phương pháp tích phân đã dùng", 0.5),
                   ("r2", "Giải thích được lựa chọn (đặt u/dv hoặc phép đổi biến) và vai trò của hằng số C", 0.5)]),
+    "limit2": ("step_justification",
+               "Ở bước {step}, lập luận của bạn có đúng với mọi đường (x, y) tiến về điểm đang xét không? Vì sao?",
+               [("r1", "Nêu đúng vai trò của bước: chặn trên toàn lân cận để chứng minh, hoặc hai đường để bác bỏ", 0.5),
+                ("r2", "Không suy ra giới hạn tồn tại chỉ từ việc thử một số đường", 0.5)]),
+    "matrix_op": ("condition_check",
+                  "Ở bước {step}, phép toán ma trận bạn dùng cần điều kiện gì về kích thước hoặc tính khả nghịch? Thứ tự nhân có đổi được không?",
+                  [("r1", "Nêu đúng điều kiện về kích thước hoặc định thức khác 0 của phép toán đã dùng", 0.5),
+                   ("r2", "Giải thích được thứ tự nhân vì phép nhân ma trận nói chung không giao hoán", 0.5)]),
+    "determinant": ("step_justification",
+                    "Ở bước {step}, bạn tính định thức bằng cách nào? Phép biến đổi đó làm định thức thay đổi ra sao?",
+                    [("r1", "Gọi đúng cách tính (khai triển, biến đổi sơ cấp, quy tắc Sarrus)", 0.5),
+                     ("r2", "Nêu đúng ảnh hưởng tới định thức (đổi dấu, nhân hệ số hoặc giữ nguyên) hoặc dấu của phần bù đại số", 0.5)]),
+    "rank": ("step_justification",
+             "Ở bước {step}, vì sao cách làm của bạn cho ra đúng hạng của ma trận?",
+             [("r1", "Nêu rằng biến đổi sơ cấp không làm đổi hạng, hoặc dùng định thức con khác 0 cấp cao nhất", 0.5),
+              ("r2", "Xác định hạng bằng số hàng khác 0 của dạng bậc thang hoặc cấp của định thức con đó", 0.5)]),
+    "linear_system": ("step_justification",
+                      "Ở bước {step}, căn cứ nào cho biết hệ có nghiệm duy nhất, vô số nghiệm hay vô nghiệm?",
+                      [("r1", "So sánh đúng hạng ma trận hệ số với hạng ma trận bổ sung (hoặc dùng định thức khi hệ vuông)", 0.5),
+                       ("r2", "So sánh đúng hạng với số ẩn để kết luận về số nghiệm", 0.5)]),
+    "subspace_basis": ("condition_check",
+                       "Ở bước {step}, vì sao các vectơ bạn chọn là một cơ sở? Có thể chọn cơ sở khác không?",
+                       [("r1", "Nêu đủ hai điều kiện: độc lập tuyến tính và sinh ra không gian", 0.6),
+                        ("r2", "Nêu rằng cơ sở không duy nhất nhưng số vectơ bằng số chiều", 0.4)]),
 }
 _GENERIC = ("step_justification",
             "Hãy giải thích vì sao bước {step} trong lời giải của bạn là đúng.",

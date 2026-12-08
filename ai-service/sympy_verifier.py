@@ -1,5 +1,7 @@
 """Safe SymPy verification for Calculus 1 (limit / derivative / integral).
 
+Linear algebra requests are routed to ``linear_algebra`` and share the parser below.
+
 Design rules
 ------------
 * NEVER call ``eval``/``sympify`` on raw user text. Input is first normalised and
@@ -45,6 +47,8 @@ class UndecidableError(ValueError):
     """SymPy could not decide equivalence."""
 
 
+LINEAR_ALGEBRA_TYPES = ("matrix_op", "determinant", "rank", "linear_system", "subspace_basis")
+
 MAX_EXPR_LEN = 500
 MAX_TREE_NODES = 600
 MAX_NUMERIC_EXPONENT = 200
@@ -60,7 +64,8 @@ _UNICODE_MAP = {
     "∞": "oo", "²": "**2", "³": "**3", "，": ",", "\u00a0": " ",
 }
 
-_SYMBOL_NAMES = ["x", "y", "z", "t", "u", "v", "w", "s", "r", "a", "b", "c", "d", "h", "k", "m", "n", "p", "q"]
+_SYMBOL_NAMES = ["x", "y", "z", "t", "u", "v", "w", "s", "r", "a", "b", "c", "d", "h", "k", "m", "n", "p", "q",
+                 "x1", "x2", "x3", "x4", "x5", "x6", "t1", "t2", "t3"]
 SYMBOLS: dict[str, sp.Symbol] = {name: sp.Symbol(name, real=True) for name in _SYMBOL_NAMES}
 _CONST_NAMES = ["C", "C1", "C2", "K"]
 SYMBOLS.update({name: sp.Symbol(name, real=True) for name in _CONST_NAMES})
@@ -171,9 +176,16 @@ def safe_parse_chain(text: str) -> list[sp.Expr]:
     return [_parse_one(p) for p in parts]
 
 
-def is_parseable(text: Optional[str]) -> bool:
+def is_parseable(text: Optional[str], subject: Optional[str] = None) -> bool:
     if not text:
         return False
+    if subject == "linear_algebra":
+        from linear_algebra import is_parseable as structured
+        try:
+            if _run_with_timeout(structured, text):
+                return True
+        except Exception:
+            return False
     try:
         safe_parse_chain(text)
         return True
@@ -401,10 +413,17 @@ def _check_answer_impl(expected: Optional[str], student: Optional[str], verify_t
     )
 
 
+def _is_linear_algebra(verify_type: str, subject: Optional[str]) -> bool:
+    return subject == "linear_algebra" or verify_type in LINEAR_ALGEBRA_TYPES
+
+
 def check_answer(expected: Optional[str], student: Optional[str], verify_type: str = "other",
-                 spec: Optional[dict[str, Any]] = None) -> AnswerCheck:
+                 spec: Optional[dict[str, Any]] = None, subject: Optional[str] = None) -> AnswerCheck:
+    impl = _check_answer_impl
+    if _is_linear_algebra(verify_type, subject):
+        from linear_algebra import check as impl
     try:
-        return _run_with_timeout(_check_answer_impl, expected, student, verify_type, spec)
+        return _run_with_timeout(impl, expected, student, verify_type, spec)
     except FutureTimeout:
         return AnswerCheck("unverifiable", "SymPy vượt quá thời gian cho phép", parse_error="SymPy timeout")
     except Exception as exc:
@@ -520,10 +539,14 @@ def _verify_impl(verify_type: str, spec: dict, expected: str, student_final: Opt
 
 
 def verify_submission(verify_type: str, spec: Optional[dict], expected: str,
-                      student_final: Optional[str], steps: list[dict]) -> VerifyResult:
+                      student_final: Optional[str], steps: list[dict],
+                      subject: Optional[str] = None) -> VerifyResult:
     t0 = time.perf_counter()
+    impl = _verify_impl
+    if _is_linear_algebra(verify_type, subject):
+        from linear_algebra import verify as impl
     try:
-        res = _run_with_timeout(_verify_impl, verify_type, spec or {}, expected, student_final, steps)
+        res = _run_with_timeout(impl, verify_type, spec or {}, expected, student_final, steps)
     except FutureTimeout:
         res = VerifyResult("unverifiable", None, None, None, "SymPy timeout",
                            [{"step_id": s_["step_id"], "status": "unverifiable", "note": "SymPy timeout"} for s_ in steps],

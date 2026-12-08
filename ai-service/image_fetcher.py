@@ -76,7 +76,7 @@ def fetch_image(url: str) -> tuple[bytes, str]:
                         raise image_fetch_failed("ảnh vượt quá dung lượng cho phép")
     except httpx.TimeoutException:
         raise image_fetch_failed("hết thời gian tải ảnh") from None
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
         raise image_fetch_failed(f"lỗi mạng ({type(exc).__name__})") from None
 
     data = bytes(buf)
