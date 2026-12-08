@@ -61,7 +61,6 @@ export const essaySubmissionsService = {
           typeof ans.ocrConfidence === "number" ? ans.ocrConfidence : null,
         ocr_status: ans.ocrStatus ?? "waiting",
         student_edited_ocr: Boolean(ans.studentEditedOcr),
-        confirmed_at: ans.confirmedAt ?? null,
         max_points: q?.maxPoints ?? null,
       };
     });
@@ -103,7 +102,6 @@ export const essaySubmissionsService = {
           typeof ans?.ocrConfidence === "number" ? ans.ocrConfidence : null,
         ocr_status: ans?.ocrStatus ?? "waiting",
         student_edited_ocr: Boolean(ans?.studentEditedOcr),
-        confirmed_at: ans?.confirmedAt ?? null,
         max_points: g.maxPoints,
         ai_suggested_score: g.aiSuggestedScore,
         ai_rationale: g.aiRationale,

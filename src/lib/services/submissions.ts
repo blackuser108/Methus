@@ -166,13 +166,11 @@ export const submissionsService = {
   async create(params: {
     assignmentId: string;
     studentId: string;
-    fileUrl?: string | null;
     content?: string | null;
     quizAnswers?: unknown;
     autoScore?: number;
     submitReason?: string | null;
     interviewCompleted?: boolean;
-    interviewCompletedAt?: Date | null;
     focusViolations?: number;
     vivaUnderstandingPct?: number | null;
   }): Promise<SubmissionModel> {
@@ -181,9 +179,6 @@ export const submissionsService = {
       assignment_id: params.assignmentId,
       student_id: params.studentId,
     };
-    if (params.fileUrl && params.fileUrl.trim()) {
-      basePayload.file_url = params.fileUrl.trim();
-    }
     const serializedContent = serializeContentForDb(params.content);
     if (serializedContent != null) {
       basePayload.content = serializedContent;
@@ -201,10 +196,6 @@ export const submissionsService = {
     }
     if (params.interviewCompleted !== undefined) {
       v2Payload.interview_completed = params.interviewCompleted;
-    }
-    if (params.interviewCompletedAt) {
-      v2Payload.interview_completed_at =
-        params.interviewCompletedAt.toISOString();
     }
 
     const v8Payload: Record<string, unknown> = { ...v2Payload };
@@ -249,7 +240,6 @@ export const submissionsService = {
   async update(
     id: string,
     params: {
-      fileUrl?: string | null;
       content?: string | null;
       score?: number;
       feedback?: string | null;
@@ -257,7 +247,6 @@ export const submissionsService = {
       autoScore?: number;
       submitReason?: string | null;
       interviewCompleted?: boolean;
-      interviewCompletedAt?: Date | null;
       interviewScore?: number;
       interviewAiFeedback?: string | null;
       essayScore?: number;
@@ -267,10 +256,6 @@ export const submissionsService = {
   ): Promise<SubmissionModel> {
     const supabase = getSupabaseClient();
     const basePayload: Record<string, unknown> = {};
-    if (params.fileUrl !== undefined) {
-      basePayload.file_url =
-        params.fileUrl && params.fileUrl.trim() ? params.fileUrl.trim() : null;
-    }
     if (params.content !== undefined) {
       basePayload.content = serializeContentForDb(params.content);
     }
@@ -292,10 +277,6 @@ export const submissionsService = {
     }
     if (params.interviewCompleted !== undefined) {
       v2Payload.interview_completed = params.interviewCompleted;
-    }
-    if (params.interviewCompletedAt) {
-      v2Payload.interview_completed_at =
-        params.interviewCompletedAt.toISOString();
     }
     if (params.interviewScore !== undefined) {
       v2Payload.interview_score = params.interviewScore;

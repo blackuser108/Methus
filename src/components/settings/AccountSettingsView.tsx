@@ -71,9 +71,6 @@ export function AccountSettingsView() {
             avatarUrl={profile.avatarUrl}
             size="xl"
           />
-          <p className="mt-2.5 text-center text-xs text-[#6B7280]">
-            Ảnh đại diện được đồng bộ từ tài khoản Google.
-          </p>
         </div>
 
         <div className="mt-6 space-y-4">

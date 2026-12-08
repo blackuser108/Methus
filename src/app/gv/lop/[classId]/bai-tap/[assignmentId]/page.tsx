@@ -398,8 +398,6 @@ export default function LecturerAssignmentDetailPage() {
       const updated = await assignmentsService.update(assignment.id, {
         description: encodeExamDescription(nextConfig),
         questionsJson: encodeAssignmentQuestions(nextConfig),
-        dueDate: closeAt,
-        clearDueDate: closeAt == null,
         maxScore: totalAllocated,
       });
       setAssignment(updated);
@@ -506,8 +504,6 @@ export default function LecturerAssignmentDetailPage() {
       const updated = await assignmentsService.update(assignment.id, {
         description: encodeExamDescription(nextConfig),
         questionsJson: encodeAssignmentQuestions(nextConfig),
-        dueDate: closeAt,
-        clearDueDate: closeAt == null,
       });
       setAssignment(updated);
       setExamConfig(nextConfig);
@@ -1435,8 +1431,6 @@ export default function LecturerAssignmentDetailPage() {
                     preview = `Bài thi: chọn ${evalResult.answeredCount}/${evalResult.totalQuestions} câu • Đúng ${evalResult.correctCount}/${evalResult.totalQuestions} câu${tag}`;
                   } else if (sub.content && sub.content.trim()) {
                     preview = `Bài làm: ${sub.content.trim()}`;
-                  } else if (sub.fileUrl && sub.fileUrl.trim()) {
-                    preview = `Tệp đính kèm: ${sub.fileUrl.trim()}`;
                   }
 
                   return (
@@ -1709,9 +1703,6 @@ export default function LecturerAssignmentDetailPage() {
                 ) : (
                   <div className="rounded-xl border border-[#E2E8E4] bg-[#F9FAFB] p-4 text-sm text-[#111827]">
                     {viewingSub.content && <p>{viewingSub.content}</p>}
-                    {viewingSub.fileUrl && (
-                      <p className="mt-2">Tệp đính kèm: {viewingSub.fileUrl}</p>
-                    )}
                   </div>
                 )}
               </div>

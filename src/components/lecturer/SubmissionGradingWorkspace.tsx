@@ -159,7 +159,7 @@ export function SubmissionGradingWorkspace({
 
       setIsRunningAiGrade(true);
       try {
-        const res = await fetch("/api/ai/grade", {
+        const res = await fetch("/fake_api/fake_ai/grade", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

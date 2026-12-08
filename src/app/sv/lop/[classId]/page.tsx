@@ -224,11 +224,9 @@ export default function StudentClassDetailPage() {
               }
 
               const scheduleText =
-                config.openAt && config.closeAt
-                  ? `${formatDateTimeVi(config.openAt)} – ${formatDateTimeVi(config.closeAt)}`
-                  : assignment.dueDate
-                    ? formatDateTimeVi(assignment.dueDate)
-                    : "Chưa đặt lịch";
+                config.openAt || config.closeAt
+                  ? `${config.openAt ? formatDateTimeVi(config.openAt) : "..."} – ${config.closeAt ? formatDateTimeVi(config.closeAt) : "..."}`
+                  : "Chưa đặt lịch";
 
               const structureText =
                 getEffectiveEssayCount(config) > 0

@@ -224,7 +224,6 @@ export interface ClassStudentModel {
   id: string;
   classId: string;
   studentId: string;
-  addedBy?: string | null;
   status: "active" | "removed" | "dropped" | string;
   enrolledAt?: Date | null;
   student?: UserProfile | null;
@@ -240,7 +239,6 @@ export function classStudentFromMap(
     id: String(map.id ?? ""),
     classId: String(map.class_id ?? ""),
     studentId: String(map.student_id ?? ""),
-    addedBy: map.added_by != null ? String(map.added_by) : null,
     status: String(map.status ?? "active"),
     enrolledAt: parseDateOrNull(map.enrolled_at),
     student:
@@ -258,19 +256,12 @@ export function classStudentFromMap(
 
 export interface AssignmentModel {
   id: string;
-  assignmentCode?: number | null;
   classId: string;
   title: string;
   description?: string | null;
   questionsJson: Record<string, unknown>[];
-  dueDate?: Date | null;
   maxScore: number;
   createdAt?: Date | null;
-}
-
-export function getAssignmentCodeLabel(assignment: AssignmentModel): string {
-  if (assignment.assignmentCode == null) return "BT";
-  return `BT-${String(assignment.assignmentCode).padStart(3, "0")}`;
 }
 
 export function assignmentFromMap(
@@ -292,12 +283,10 @@ export function assignmentFromMap(
 
   return {
     id: String(map.id ?? ""),
-    assignmentCode: parseIntOrNull(map.assignment_code),
     classId: String(map.class_id ?? ""),
     title: String(map.title ?? ""),
     description: parsedDescription,
     questionsJson,
-    dueDate: parseDateOrNull(map.due_date),
     maxScore: parseFloatOrNull(map.max_score) ?? 10.0,
     createdAt: parseDateOrNull(map.created_at),
   };
@@ -309,17 +298,18 @@ export interface SubmissionModel {
   id: string;
   assignmentId: string;
   studentId: string;
-  fileUrl?: string | null;
   content?: string | null;
   quizAnswers?: unknown;
   autoScore?: number | null;
   submitReason?: string | null;
+  focusViolations?: number | null;
+  vivaUnderstandingPct?: number | null;
   score?: number | null;
   feedback?: string | null;
   interviewCompleted: boolean;
-  interviewCompletedAt?: Date | null;
   interviewScore?: number | null;
   interviewAiFeedback?: string | null;
+  essayScore?: number | null;
   interviewAnswers: InterviewQuestionRecord[];
   submittedAt?: Date | null;
   student?: UserProfile | null;
@@ -345,7 +335,6 @@ export function submissionFromMap(
         .sort((a, b) => a.number - b.number)
     : [];
 
-  const rawCompletedAt = map.interview_completed_at ?? map.viva_completed_at;
   const rawContent = map.content;
   let parsedContent: string | null = null;
   if (rawContent != null) {
@@ -359,7 +348,6 @@ export function submissionFromMap(
     id: String(map.id ?? ""),
     assignmentId: String(map.assignment_id ?? ""),
     studentId: String(map.student_id ?? ""),
-    fileUrl: map.file_url != null ? String(map.file_url) : null,
     content: parsedContent,
     quizAnswers: Array.isArray(rawQuiz)
       ? rawQuiz
@@ -368,16 +356,18 @@ export function submissionFromMap(
         : null,
     autoScore: parseFloatOrNull(map.auto_score),
     submitReason: map.submit_reason != null ? String(map.submit_reason) : null,
+    focusViolations: parseIntOrNull(map.focus_violations),
+    vivaUnderstandingPct: parseIntOrNull(map.viva_understanding_pct),
     score: parseFloatOrNull(map.score),
     feedback: map.feedback != null ? String(map.feedback) : null,
     interviewCompleted:
       map.interview_completed === true || map.viva_completed === true,
-    interviewCompletedAt: parseDateOrNull(rawCompletedAt),
     interviewScore: parseFloatOrNull(map.interview_score ?? map.viva_score),
     interviewAiFeedback:
       (map.interview_ai_feedback ?? map.viva_ai_feedback) != null
         ? String(map.interview_ai_feedback ?? map.viva_ai_feedback)
         : null,
+    essayScore: parseFloatOrNull(map.essay_score),
     interviewAnswers,
     submittedAt: parseDateOrNull(map.submitted_at),
     student:

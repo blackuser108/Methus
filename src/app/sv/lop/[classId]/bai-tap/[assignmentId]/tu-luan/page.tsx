@@ -482,7 +482,6 @@ export default function StudentExamEssayPage() {
       ocrStatus: "confirmed",
       ocrWarning: null,
       ocrHighlightSnippet: null,
-      confirmedAt: new Date().toISOString(),
     }));
     setEditingMap((prev) => ({ ...prev, [questionNumber]: false }));
     toast.showSuccess(`Đã xác nhận bản đọc công thức Câu ${displayNum}.`);

@@ -1,4 +1,4 @@
-# OUTPUT DỮ LIỆU ĐẦU RA — `Methus_web` (Schema v8)
+# OUTPUT DỮ LIỆU ĐẦU RA — `Methus_web` (Schema v9)
 
 Tài liệu tóm tắt ngắn gọn các **đầu ra dữ liệu** trong Supabase & API của `Methus_web` (thay thế bản cũ của Flutter), phục vụ ghép nối AI Vấn đáp, OCR, Chấm điểm và Phân tích lớp.
 
@@ -12,9 +12,9 @@ Tài liệu tóm tắt ngắn gọn các **đầu ra dữ liệu** trong Supabas
 
 [2. Sinh viên thi 3 bước]
    Bước 1: TN + Đúng/Sai (/lam-bai)
-   Bước 2: Vấn đáp AI 2 phần (/van-dap) ──► POST /api/ai/van_dap_ai + /api/ai/ocr
-   Bước 3: Tự luận viết tay (/tu-luan)  ──► Storage `essay-submissions` + POST /api/ai/ocr
-   └─► Nộp 1 lượt (gọi POST /api/ai/grade chấm tạm) ghi đồng bộ vào:
+   Bước 2: Vấn đáp AI 2 phần (/van-dap) ──► POST /fake_api/fake_ai/van_dap_ai + /fake_api/fake_ai/ocr
+   Bước 3: Tự luận viết tay (/tu-luan)  ──► Storage `essay-submissions` + POST /fake_api/fake_ai/ocr
+   └─► Nộp 1 lượt (gọi POST /fake_api/fake_ai/grade chấm tạm) ghi đồng bộ vào:
          • public.submissions       (bài nộp tổng + quiz_answers + điểm + content JSONB)
          • public.interview_answers (chi tiết từng câu Vấn đáp AI)
          • public.essay_submissions (chi tiết từng câu Tự luận + nhiều ảnh + OCR)
@@ -107,10 +107,9 @@ Tài liệu tóm tắt ngắn gọn các **đầu ra dữ liệu** trong Supabas
 | `auto_score` | `NUMERIC` | Điểm Phần 1 (TN + Đúng/Sai) chấm tự động |
 | `interview_score` / `essay_score` / `score` | `NUMERIC` | Điểm Phần 2 (Vấn đáp) / Phần 3 (Tự luận) / Tổng điểm (**GV chốt**) |
 | `viva_understanding_pct` | `INT` | % hiểu bản chất ở Bước 2 (0–100) |
-| `focus_violations`, `submit_reason` | `INT`, `VARCHAR` | Số lần rời tab; lý do nộp (`manual` \| `timeout` \| `left_screen`) |
-| `file_url` | `TEXT` | Danh sách URL ảnh viết tay trên Storage (cách nhau `\n`) |
-| `feedback` / `interview_ai_feedback` | `TEXT` | Nhận xét của GV / Tóm tắt vấn đáp AI |
-| `content` | `JSONB` | Metadata mở rộng + bản lưu dự phòng `vivaDetails`, `essayAnswers`, `gradingDetails` |
+| `focus_violations`, `submit_reason` | `INT`, `VARCHAR` | Số lần rời tab (cột SQL riêng); lý do nộp (`manual` \| `timeout` \| `left_screen`) |
+| `feedback` / `interview_ai_feedback` | `TEXT` | Nhận xét của GV / Tóm tắt vấn đáp AI (tách riêng 2 cột) |
+| `content` | `JSONB` | Metadata mở rộng (`startedAt`, `selectedEssayNumbers`) + bản lưu dự phòng `vivaDetails`, `essayAnswers`, `gradingDetails` |
 
 **JSON mẫu `submissions.quiz_answers`:**
 - Thứ tự phần tử = thứ tự câu SV nhìn thấy (`1..N`).
@@ -130,8 +129,6 @@ Tài liệu tóm tắt ngắn gọn các **đầu ra dữ liệu** trong Supabas
 ```jsonc
 {
   "startedAt": "2026-12-07T08:05:00.000Z",
-  "focusViolations": 0,
-  "vivaUnderstandingPct": 85,
   "selectedEssayNumbers": [11, 12],
   "vivaDetails": [ /* mảng InterviewQuestionRecord[] đầy đủ kèm aiFeedback, rating, images, ocrText */ ],
   "essayAnswers": [ /* mảng EssaySubmissionItem[] đầy đủ kèm images[], ocrText, ocrStatus */ ],
@@ -179,7 +176,7 @@ Các cột chính: `submission_id`, `question_number`, `mode`, `source_question_
 ### 2.3. Bảng `public.essay_submissions` (Phần III Tự luận — nối qua `submission_id`)
 
 Mỗi câu tự luận `_TL_` là 1 dòng (`UNIQUE(submission_id, question_number)`):
-- Nội dung SV nộp: `question_number` *(khớp `number` của phần tử `type: "tl"` trong `assignments.questions`)*, `question_text`, `images` *(JSONB nhiều ảnh/câu)*, `ocr_text`, `ocr_confidence`, `ocr_status` (`waiting` \| `processing` \| `needs_review` \| `confirmed`), `student_edited_ocr`, `confirmed_at`.
+- Nội dung SV nộp: `question_number` *(khớp `number` của phần tử `type: "tl"` trong `assignments.questions`)*, `question_text`, `images` *(JSONB nhiều ảnh/câu)*, `ocr_text`, `ocr_confidence`, `ocr_status` (`waiting` \| `processing` \| `needs_review` \| `confirmed`), `student_edited_ocr`.
 - Điểm chấm: `max_points`, `ai_suggested_score`, `ai_rationale`, `lecturer_score`.
 
 ### 2.4. Định dạng mảng `images` (JSONB) & Storage Bucket `essay-submissions`
@@ -220,18 +217,18 @@ Chỉ cần **`assignment_id`** (và kiểm tra quyền GV qua `classes.lecturer
 
 ## 4. Điểm nối API AI & Ghi chú triển khai (cho team AI — Sơn & Long)
 
-### 4.1. 3 API Route đã cô lập sẵn trong `src/app/api/ai/`
+### 4.1. 3 API Route đã cô lập sẵn trong `src/app/fake_api/fake_ai/`
 Team AI chỉ cần thay/nối model vào 3 endpoint này là web tự hoạt động, không phải sửa UI:
 
 | Endpoint | Đầu vào chính | Đầu ra bắt buộc |
 | --- | --- | --- |
-| `POST /api/ai/van_dap_ai` | • `action: "init"`: `questions`, `answers`, `trueFalseAnswers`<br>• `action: "evaluate_batch"`: `items`, `mcAnswers`, `tfAnswers`, `essaySubmissions` | • `init`: `{ items: VivaExamItem[] }` (tách Phần I `repeat_objective` thay số + Phần II `convert_essay`)<br>• `evaluate_batch`: `{ records: InterviewQuestionRecord[], understandingPct }` |
-| `POST /api/ai/ocr` | `imageBase64`, `questionNumber`, `questionText`, `pageIndex`, `totalPages` | `{ ocrText, confidence, needsReview, warning, highlightSnippet, qualityNote }` |
-| `POST /api/ai/grade` | `objectiveScore`, `objectiveMaxScore`, `vivaMaxScore`, `essayMaxScore`, `essayQuestions`, `essayAnswers`, `vivaRecords`, `vivaUnderstandingPct` | `{ aiSuggestedVivaScore, vivaAiRationale, items: EssayGradeItem[], overallFeedback }` |
+| `POST /fake_api/fake_ai/van_dap_ai` | • `action: "init"`: `questions`, `answers`, `trueFalseAnswers`<br>• `action: "evaluate_batch"`: `items`, `mcAnswers`, `tfAnswers`, `essaySubmissions` | • `init`: `{ items: VivaExamItem[] }` (tách Phần I `repeat_objective` thay số + Phần II `convert_essay`)<br>• `evaluate_batch`: `{ records: InterviewQuestionRecord[], understandingPct }` |
+| `POST /fake_api/fake_ai/ocr` | `imageBase64`, `questionNumber`, `questionText`, `pageIndex`, `totalPages` | `{ ocrText, confidence, needsReview, warning, highlightSnippet, qualityNote }` |
+| `POST /fake_api/fake_ai/grade` | `objectiveScore`, `objectiveMaxScore`, `vivaMaxScore`, `essayMaxScore`, `essayQuestions`, `essayAnswers`, `vivaRecords`, `vivaUnderstandingPct` | `{ aiSuggestedVivaScore, vivaAiRationale, items: EssayGradeItem[], overallFeedback }` |
 
 ### 4.2. 4 điểm chốt kỹ thuật quan trọng
 1. **Giữ nguyên `assignments.questions` & `assignments.description` dạng JSONB:** Không tách thành nhiều bảng con (options/sub-questions) để tránh truy vấn N+1 và code đọc/ghi cồng kềnh.
-2. **Tạo & chấm Vấn đáp AI:** Lấy đề + đáp án Bước 1 từ `POST /api/ai/van_dap_ai` (`init` / `evaluate_batch`). Câu đúng ở Bước 1 thay số kiểm tra lại (`repeat_objective`); câu sai chuyển sang tự luận viết tay (`convert_essay`, riêng câu Đúng/Sai giữ đủ 4 ý trong `options`/`sub_statements`).
+2. **Tạo & chấm Vấn đáp AI:** Lấy đề + đáp án Bước 1 từ `POST /fake_api/fake_ai/van_dap_ai` (`init` / `evaluate_batch`). Câu đúng ở Bước 1 thay số kiểm tra lại (`repeat_objective`); câu sai chuyển sang tự luận viết tay (`convert_essay`, riêng câu Đúng/Sai giữ đủ 4 ý trong `options`/`sub_statements`).
 3. **AI Phân tích chuyên đề & tổng thể lớp** *(Tab "Phân tích AI" ở màn hình GV)*: Query đúng theo **Mục 3** (`assignments` + toàn bộ `submissions`, `interview_answers`, `essay_submissions` của 1 `assignment_id`) để thống kê câu hay sai, tỷ lệ hiểu bản chất và lỗ hổng theo chuyên đề.
 4. **Lưu ý Trigger bảo mật DB (rất quan trọng):** Khi SV nộp bài, trigger Supabase (`guard_submission_fields`, `guard_interview_answer_fields`, `guard_essay_submission_fields`) **tự khóa các cột điểm/nhận xét AI** (`score`, `interview_score`, `essay_score`, `ai_feedback`, `ai_suggested_score`, `lecturer_score` = `NULL`) để chống SV tự sửa điểm.
    - Điểm AI chấm tạm cho SV xem ngay được lưu trong `submissions.content.gradingDetails` (và `vivaDetails`).

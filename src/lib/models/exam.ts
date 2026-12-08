@@ -74,7 +74,6 @@ export interface EssaySubmissionItem {
   ocrWarning?: string | null;
   ocrHighlightSnippet?: string | null;
   studentEditedOcr?: boolean;
-  confirmedAt?: string | null;
 }
 
 export function getEssayItemImages(
@@ -249,11 +248,9 @@ export interface StudentQuizSubmissionData {
   autoScore?: number | null;
   focusViolations: number;
   interviewCompleted: boolean;
-  interviewCompletedAt?: Date | null;
   interviewScore?: number | null;
   interviewAiSummary?: string | null;
   vivaUnderstandingPct?: number | null;
-  vivaContext?: VivaContextInfo | null;
   interviewRecords: InterviewQuestionRecord[];
   essayAnswers: EssaySubmissionItem[];
   gradingDetails?: SubmissionGradingDetails | null;
@@ -578,10 +575,6 @@ export function essaySubmissionItemFromMap(
         ? String(map.ocrHighlightSnippet ?? map.ocr_highlight_snippet)
         : null,
     studentEditedOcr: (map.studentEditedOcr ?? map.student_edited_ocr) === true,
-    confirmedAt:
-      (map.confirmedAt ?? map.confirmed_at) != null
-        ? String(map.confirmedAt ?? map.confirmed_at)
-        : null,
   };
 }
 
@@ -1010,7 +1003,7 @@ export function parseAssignmentExamConfig(
         const openAt = decoded.openAt ? new Date(String(decoded.openAt)) : null;
         const closeAt = decoded.closeAt
           ? new Date(String(decoded.closeAt))
-          : assignment.dueDate ?? null;
+          : null;
 
         const rawLegacyQuestions = Array.isArray(decoded.questions)
           ? decoded.questions.filter(
@@ -1106,7 +1099,7 @@ export function parseAssignmentExamConfig(
   return {
     note: raw,
     openAt: null,
-    closeAt: assignment.dueDate ?? null,
+    closeAt: null,
     durationMinutes: null,
     sourceFileName: null,
     questions: columnQuestions,
@@ -1175,9 +1168,9 @@ export function encodeQuizAnswersPayload(
 }
 
 /**
- * Lưu metadata mở rộng (startedAt, focusViolations, vivaUnderstandingPct,
- * vivaContext, essayAnswers, gradingDetails, và bản dự phòng interviewRecords)
- * vào `submissions.content` (`JSONB`).
+ * Lưu metadata mở rộng (startedAt, selectedEssayNumbers, essayAnswers,
+ * gradingDetails, và bản dự phòng vivaDetails) vào `submissions.content` (`JSONB`).
+ * Các chỉ số `focus_violations` và `viva_understanding_pct` lưu ở cột SQL riêng trên `submissions`.
  */
 export function encodeQuizSubmissionContent(
   data: StudentQuizSubmissionData
@@ -1186,15 +1179,6 @@ export function encodeQuizSubmissionContent(
   if (data.startedAt) payload.startedAt = data.startedAt.toISOString();
   if (data.note && data.note.trim().length > 0) {
     payload.note = data.note.trim();
-  }
-  if (typeof data.focusViolations === "number" && data.focusViolations >= 0) {
-    payload.focusViolations = data.focusViolations;
-  }
-  if (typeof data.vivaUnderstandingPct === "number") {
-    payload.vivaUnderstandingPct = data.vivaUnderstandingPct;
-  }
-  if (data.vivaContext) {
-    payload.vivaContext = data.vivaContext;
   }
   if (data.interviewRecords && data.interviewRecords.length > 0) {
     // Lưu kèm metadata bổ sung (topic, rating, aiFeedback) trong content
@@ -1461,7 +1445,6 @@ export function tryParseQuizSubmissionContent(
           .map(essaySubmissionItemFromMap)
       : [];
 
-    const rawCompletedAt = obj.interviewCompletedAt ?? obj.vivaCompletedAt;
     const rawInterviewScore = obj.interviewScore ?? obj.vivaScore;
     const rawSummary = obj.interviewAiSummary ?? obj.vivaAiSummary;
 
@@ -1470,11 +1453,6 @@ export function tryParseQuizSubmissionContent(
       const d = new Date(String(v));
       return Number.isNaN(d.getTime()) ? null : d;
     };
-
-    const vivaContext =
-      obj.vivaContext && typeof obj.vivaContext === "object"
-        ? (obj.vivaContext as VivaContextInfo)
-        : null;
 
     const gradingDetails =
       obj.gradingDetails && typeof obj.gradingDetails === "object"
@@ -1504,7 +1482,6 @@ export function tryParseQuizSubmissionContent(
           : 0,
       interviewCompleted:
         obj.interviewCompleted === true || obj.vivaCompleted === true,
-      interviewCompletedAt: parseDate(rawCompletedAt),
       interviewScore:
         typeof rawInterviewScore === "number" ? rawInterviewScore : null,
       interviewAiSummary: rawSummary != null ? String(rawSummary) : null,
@@ -1512,7 +1489,6 @@ export function tryParseQuizSubmissionContent(
         typeof obj.vivaUnderstandingPct === "number"
           ? Math.round(obj.vivaUnderstandingPct)
           : null,
-      vivaContext,
       interviewRecords,
       essayAnswers,
       gradingDetails,
@@ -1583,15 +1559,16 @@ export function resolveQuizDataFromSubmission(
     startedAt: parsedContent?.startedAt ?? null,
     submittedAt: sub.submittedAt ?? parsedContent?.submittedAt ?? null,
     autoScore: sub.autoScore ?? parsedContent?.autoScore ?? null,
-    focusViolations: parsedContent?.focusViolations ?? 0,
+    focusViolations:
+      sub.focusViolations != null
+        ? Math.max(0, Math.trunc(sub.focusViolations))
+        : parsedContent?.focusViolations ?? 0,
     interviewCompleted:
       sub.interviewCompleted || parsedContent?.interviewCompleted === true,
-    interviewCompletedAt:
-      sub.interviewCompletedAt ?? parsedContent?.interviewCompletedAt ?? null,
     interviewScore: sub.interviewScore ?? parsedContent?.interviewScore ?? null,
     interviewAiSummary: effectiveSummary,
-    vivaUnderstandingPct: parsedContent?.vivaUnderstandingPct ?? null,
-    vivaContext: parsedContent?.vivaContext ?? null,
+    vivaUnderstandingPct:
+      sub.vivaUnderstandingPct ?? parsedContent?.vivaUnderstandingPct ?? null,
     interviewRecords: effectiveRecords,
     essayAnswers: parsedContent?.essayAnswers ?? [],
     gradingDetails: parsedContent?.gradingDetails ?? null,
@@ -1780,7 +1757,7 @@ export function sortAssignmentsByCreatedAt(
     if (aTime != null && bTime != null) return aTime - bTime;
     if (aTime != null) return -1;
     if (bTime != null) return 1;
-    return (a.assignmentCode ?? 0) - (b.assignmentCode ?? 0);
+    return a.id.localeCompare(b.id);
   });
 }
 
@@ -1898,21 +1875,23 @@ export function resolveSubmissionScoreBreakdown(
   const lecturerEssayScore =
     alloc.essayMaxScore <= 0
       ? 0
-      : details?.essayTotal != null
-        ? Number(details.essayTotal.toFixed(2))
-        : details?.essayItems && details.essayItems.length > 0
-          ? Number(
-              Math.min(
-                alloc.essayMaxScore,
-                details.essayItems.reduce(
-                  (acc, it) =>
-                    acc +
-                    (Number.isFinite(it.lecturerScore) ? it.lecturerScore : 0),
-                  0
-                )
-              ).toFixed(2)
-            )
-          : aiEssayScore;
+      : sub.essayScore != null
+        ? Number(sub.essayScore.toFixed(2))
+        : details?.essayTotal != null
+          ? Number(details.essayTotal.toFixed(2))
+          : details?.essayItems && details.essayItems.length > 0
+            ? Number(
+                Math.min(
+                  alloc.essayMaxScore,
+                  details.essayItems.reduce(
+                    (acc, it) =>
+                      acc +
+                      (Number.isFinite(it.lecturerScore) ? it.lecturerScore : 0),
+                    0
+                  )
+                ).toFixed(2)
+              )
+            : aiEssayScore;
 
   const essayScore = isFinalized ? lecturerEssayScore : aiEssayScore;
   const essayStatus: "Đã chấm" | "AI chấm, chờ Giảng viên chốt" =

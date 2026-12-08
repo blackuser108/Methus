@@ -5,7 +5,6 @@ import type {
   ExamQuestion,
   StudentQuizSubmissionData,
   SubmissionGradingDetails,
-  VivaContextInfo,
   VivaExamItem,
 } from "../models/exam";
 import {
@@ -38,7 +37,6 @@ export interface ExamAttemptDraft {
   trueFalseAnswers: Record<string, Record<string, boolean>>;
   focusViolations: number;
   objectiveSavedAtIso?: string | null;
-  vivaContext?: VivaContextInfo | null;
   vivaExamItems?: VivaExamItem[];
   vivaMcAnswers?: Record<string, string>;
   vivaTfAnswers?: Record<string, Record<string, boolean>>;
@@ -47,7 +45,6 @@ export interface ExamAttemptDraft {
   vivaEssaySubmissions?: Record<string, EssaySubmissionItem>;
   vivaRecords: InterviewQuestionRecord[];
   vivaCompleted: boolean;
-  vivaCompletedAtIso?: string | null;
   vivaUnderstandingPct?: number | null;
   vivaAiSummary?: string | null;
   essayAnswers: EssaySubmissionItem[];
@@ -245,14 +242,8 @@ export async function finalizeAndSubmitExam(params: {
     submittedAt: now,
     focusViolations: draft.focusViolations,
     interviewCompleted: draft.vivaCompleted || !examConfig.vivaEnabled,
-    interviewCompletedAt: draft.vivaCompletedAtIso
-      ? new Date(draft.vivaCompletedAtIso)
-      : draft.vivaCompleted
-        ? now
-        : null,
     interviewAiSummary: draft.vivaAiSummary ?? null,
     vivaUnderstandingPct: draft.vivaUnderstandingPct ?? null,
-    vivaContext: draft.vivaContext ?? null,
     interviewRecords: draft.vivaRecords,
     essayAnswers: draft.essayAnswers,
   };
@@ -279,7 +270,7 @@ export async function finalizeAndSubmitExam(params: {
   // Chạy AI chấm tạm thời ngay khi sinh viên nộp bài (để học sinh xem được điểm AI chấm, chờ Giảng viên chốt)
   if (alloc.vivaMaxScore > 0 || (alloc.essayMaxScore > 0 && scaledEssays.length > 0)) {
     try {
-      const gradeRes = await fetch("/api/ai/grade", {
+      const gradeRes = await fetch("/fake_api/fake_ai/grade", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -365,25 +356,6 @@ export async function finalizeAndSubmitExam(params: {
     }
   }
 
-  // Thu thập toàn bộ URL ảnh Cloud Storage từ cả Vấn đáp AI (câu sai tự luận) lẫn Phần III Tự luận
-  const cloudUrlSet = new Set<string>();
-  for (const r of draft.vivaRecords) {
-    for (const img of r.images ?? []) {
-      if (img.imageUrl && /^https?:\/\//i.test(img.imageUrl)) {
-        cloudUrlSet.add(img.imageUrl);
-      }
-    }
-  }
-  for (const e of draft.essayAnswers) {
-    for (const img of getEssayItemImages(e)) {
-      if (img.imageUrl && /^https?:\/\//i.test(img.imageUrl)) {
-        cloudUrlSet.add(img.imageUrl);
-      }
-    }
-  }
-  const cloudUrls = Array.from(cloudUrlSet);
-  const primaryFileUrl = cloudUrls.length > 0 ? cloudUrls.join("\n") : null;
-
   const existing = await submissionsService.getByAssignmentAndStudent({
     assignmentId,
     studentId,
@@ -395,13 +367,11 @@ export async function finalizeAndSubmitExam(params: {
     const created = await submissionsService.create({
       assignmentId,
       studentId,
-      fileUrl: primaryFileUrl,
       content: encodeQuizSubmissionContent(subData),
       quizAnswers: encodeQuizAnswersPayload(subData),
       autoScore: detailedEval.autoScore,
       submitReason,
       interviewCompleted: subData.interviewCompleted,
-      interviewCompletedAt: subData.interviewCompletedAt,
       focusViolations: draft.focusViolations,
       vivaUnderstandingPct: draft.vivaUnderstandingPct ?? null,
     });
@@ -409,10 +379,8 @@ export async function finalizeAndSubmitExam(params: {
   } else {
     submissionId = existing.id;
     await submissionsService.update(existing.id, {
-      fileUrl: primaryFileUrl ?? existing.fileUrl,
       content: encodeQuizSubmissionContent(subData),
       interviewCompleted: subData.interviewCompleted,
-      interviewCompletedAt: subData.interviewCompletedAt ?? now,
     });
   }
 

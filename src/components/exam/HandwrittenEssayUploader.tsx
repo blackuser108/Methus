@@ -45,7 +45,6 @@ export function createInitialEssayItem(
     ocrWarning: null,
     ocrHighlightSnippet: null,
     studentEditedOcr: false,
-    confirmedAt: null,
   };
 }
 
@@ -176,7 +175,7 @@ export async function uploadMultipleImagesAndRunOcr(params: {
     for (let i = 0; i < newlyUploaded.length; i++) {
       const entry = newlyUploaded[i];
       const pageNum = existingImages.length + i + 1;
-      const ocrRes = await fetch("/api/ai/ocr", {
+      const ocrRes = await fetch("/fake_api/fake_ai/ocr", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -263,7 +262,6 @@ export async function uploadMultipleImagesAndRunOcr(params: {
         ocrWarning: firstWarning,
         ocrHighlightSnippet: firstHighlight,
         studentEditedOcr: prev.studentEditedOcr ?? false,
-        confirmedAt: anyNeedsReview ? null : new Date().toISOString(),
       };
     });
 

@@ -132,7 +132,6 @@ export const classStudentsService = {
   async enrollStudent(params: {
     classId: string;
     studentId: string;
-    addedBy?: string;
   }): Promise<ClassStudentModel> {
     const supabase = getSupabaseClient();
     const payload: Record<string, unknown> = {
@@ -141,7 +140,6 @@ export const classStudentsService = {
       status: "active",
       enrolled_at: new Date().toISOString(),
     };
-    if (params.addedBy) payload.added_by = params.addedBy;
 
     const { data, error } = await supabase
       .from("class_students")

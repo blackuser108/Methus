@@ -223,7 +223,7 @@ export default function StudentExamInterviewPage() {
           const resolvedQs = resolveQuestionsForSubmission(cfg, quiz);
           setAttemptQuestions(resolvedQs);
 
-          const res = await fetch("/api/ai/van_dap_ai", {
+          const res = await fetch("/fake_api/fake_ai/van_dap_ai", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -299,7 +299,7 @@ export default function StudentExamInterviewPage() {
           return;
         }
 
-        const res = await fetch("/api/ai/van_dap_ai", {
+        const res = await fetch("/fake_api/fake_ai/van_dap_ai", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -352,7 +352,7 @@ export default function StudentExamInterviewPage() {
     }
 
     try {
-      const res = await fetch("/api/ai/van_dap_ai", {
+      const res = await fetch("/fake_api/fake_ai/van_dap_ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -472,7 +472,6 @@ export default function StudentExamInterviewPage() {
           vivaRecords: evaluated.records,
           vivaUnderstandingPct: evaluated.understandingPct,
           vivaCompleted: true,
-          vivaCompletedAtIso: new Date().toISOString(),
         });
 
         if (latestDraft) {
@@ -642,7 +641,6 @@ export default function StudentExamInterviewPage() {
       ocrStatus: "confirmed",
       ocrWarning: null,
       ocrHighlightSnippet: null,
-      confirmedAt: new Date().toISOString(),
     }));
     setEditingMap((prev) => ({ ...prev, [itemNumber]: false }));
     toast.showSuccess(`Đã xác nhận bản đọc công thức Câu ${itemNumber}.`);
@@ -673,7 +671,6 @@ export default function StudentExamInterviewPage() {
         }
         await submissionsService.update(legacySubmission.id, {
           interviewCompleted: true,
-          interviewCompletedAt: new Date(),
         });
         toast.showSuccess("Đã hoàn thành Vấn đáp AI!");
         router.replace(
@@ -686,7 +683,6 @@ export default function StudentExamInterviewPage() {
         step: totalEssayCount > 0 ? "essay" : "viva",
         vivaRecords: evaluated.records,
         vivaCompleted: true,
-        vivaCompletedAtIso: new Date().toISOString(),
         vivaUnderstandingPct: evaluated.understandingPct,
         vivaAiSummary: summaryText,
       });

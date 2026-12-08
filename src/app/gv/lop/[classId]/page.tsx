@@ -272,7 +272,6 @@ export default function LecturerClassDetailPage() {
       await classStudentsService.enrollStudent({
         classId,
         studentId: student.id,
-        addedBy: profile.id,
       });
       toast.showSuccess(`Đã thêm ${student.fullName} vào lớp.`);
       await loadData();
@@ -636,9 +635,7 @@ export default function LecturerClassDetailPage() {
                 const scheduleText =
                   cfg.openAt || cfg.closeAt
                     ? `${cfg.openAt ? formatDateTimeVi(cfg.openAt) : "..."} - ${cfg.closeAt ? formatDateTimeVi(cfg.closeAt) : "..."}`
-                    : assignment.dueDate
-                      ? formatDateTimeVi(assignment.dueDate)
-                      : "Chưa đặt lịch";
+                    : "Chưa đặt lịch";
 
                 return (
                   <div

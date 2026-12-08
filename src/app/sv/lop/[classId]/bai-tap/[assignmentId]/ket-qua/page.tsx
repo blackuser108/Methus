@@ -91,7 +91,7 @@ export default function StudentExamResultPage() {
         setSubmission(sub);
         setIsLoading(false);
 
-        // Nếu bài nộp cũ chưa có điểm AI tạm thời trong gradingDetails -> tự gọi /api/ai/grade để hiển thị điểm AI chấm
+        // Nếu bài nộp cũ chưa có điểm AI tạm thời trong gradingDetails -> tự gọi /fake_api/fake_ai/grade để hiển thị điểm AI chấm
         const cfg = parseAssignmentExamConfig(a);
         const attemptQs = resolveQuestionsForSubmission(cfg, quiz);
         const rawEssays = resolveEssaysForSubmission(cfg, quiz);
@@ -117,7 +117,7 @@ export default function StudentExamResultPage() {
                 ? applyEqualPointsToEssays(rawEssays, alloc.essayMaxScore)
                 : rawEssays;
 
-            const res = await fetch("/api/ai/grade", {
+            const res = await fetch("/fake_api/fake_ai/grade", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -662,9 +662,6 @@ export default function StudentExamResultPage() {
           ) : (
             <div className="rounded-2xl border border-[#E2E8E4] bg-white p-5 text-sm text-[#111827]">
               {submission.content && <p>{submission.content}</p>}
-              {submission.fileUrl && (
-                <p className="mt-2">Tệp đính kèm: {submission.fileUrl}</p>
-              )}
             </div>
           )}
         </div>

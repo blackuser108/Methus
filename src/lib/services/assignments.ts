@@ -75,9 +75,7 @@ export const assignmentsService = {
     classId: string;
     title: string;
     description?: string | null;
-    dueDate?: Date | null;
     maxScore?: number;
-    assignmentCode?: number;
   }): Promise<AssignmentModel> {
     const supabase = getSupabaseClient();
     const payload: Record<string, unknown> = {
@@ -85,15 +83,9 @@ export const assignmentsService = {
       title: params.title.trim(),
       max_score: params.maxScore ?? 10.0,
     };
-    if (params.assignmentCode != null) {
-      payload.assignment_code = params.assignmentCode;
-    }
     const serializedDescription = serializeDescriptionForDb(params.description);
     if (serializedDescription != null) {
       payload.description = serializedDescription;
-    }
-    if (params.dueDate) {
-      payload.due_date = params.dueDate.toISOString();
     }
     const { data, error } = await supabase
       .from("assignments")
@@ -110,8 +102,6 @@ export const assignmentsService = {
       title?: string;
       description?: string | null;
       questionsJson?: Record<string, unknown>[];
-      dueDate?: Date | null;
-      clearDueDate?: boolean;
       maxScore?: number;
     }
   ): Promise<AssignmentModel> {
@@ -120,13 +110,6 @@ export const assignmentsService = {
     if (params.title !== undefined) basePayload.title = params.title.trim();
     if (params.description !== undefined) {
       basePayload.description = serializeDescriptionForDb(params.description);
-    }
-    if (params.clearDueDate) {
-      basePayload.due_date = null;
-    } else if (params.dueDate !== undefined) {
-      basePayload.due_date = params.dueDate
-        ? params.dueDate.toISOString()
-        : null;
     }
     if (params.maxScore !== undefined) basePayload.max_score = params.maxScore;
 

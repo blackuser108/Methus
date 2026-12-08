@@ -141,7 +141,6 @@ export default function StudentExamTakingPage() {
             ocrWarning: null,
             ocrHighlightSnippet: null,
             studentEditedOcr: false,
-            confirmedAt: null,
           }
         );
       });
@@ -161,10 +160,8 @@ export default function StudentExamTakingPage() {
         focusViolations: violationsRef.current,
         objectiveSavedAtIso:
           step !== "objective" ? new Date().toISOString() : null,
-        vivaContext: existingDraft?.vivaContext ?? null,
         vivaRecords: existingDraft?.vivaRecords ?? [],
         vivaCompleted: existingDraft?.vivaCompleted ?? false,
-        vivaCompletedAtIso: existingDraft?.vivaCompletedAtIso ?? null,
         vivaUnderstandingPct: existingDraft?.vivaUnderstandingPct ?? null,
         vivaAiSummary: existingDraft?.vivaAiSummary ?? null,
         essayAnswers: defaultEssays,
@@ -403,7 +400,6 @@ export default function StudentExamTakingPage() {
               ocrWarning: null,
               ocrHighlightSnippet: null,
               studentEditedOcr: false,
-              confirmedAt: null,
             })),
             updatedAtIso: now.toISOString(),
           };

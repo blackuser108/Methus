@@ -48,14 +48,14 @@ function buildFallbackGrade(body: GradeRequestBody): {
     body.vivaUnderstandingPct ??
     (vivaCount > 0
       ? Math.round(
-          (body.vivaRecords.reduce((acc, r) => {
-            if (r.rating === "dat" || r.isCorrect === true) return acc + 1;
-            if (r.rating === "kha") return acc + 0.75;
-            return acc + 0.35;
-          }, 0) /
-            vivaCount) *
-            100
-        )
+        (body.vivaRecords.reduce((acc, r) => {
+          if (r.rating === "dat" || r.isCorrect === true) return acc + 1;
+          if (r.rating === "kha") return acc + 0.75;
+          return acc + 0.35;
+        }, 0) /
+          vivaCount) *
+        100
+      )
       : 0);
 
   // 1. Chấm riêng Phần 2 · Vấn đáp AI
@@ -77,7 +77,7 @@ function buildFallbackGrade(body: GradeRequestBody): {
           ? `Lý do AI: Hiểu bản chất ${vivaAvgPct}% (${datCount}/${vivaCount} câu đạt). Một số ý giải thích còn ngắn, chưa nêu đủ điều kiện tổng quát.`
           : `Lý do AI: Mức độ hiểu bản chất mới đạt ${vivaAvgPct}%, nhiều câu trả lời còn ngắn hoặc chưa chứng minh được bản chất.`;
 
-  // 2. Chấm riêng Phần 3 · Tự luận viết tay (chia đều theo essayMaxScore)
+  // 2. Chấm riêng Phần 3 · Tự luận
   const scaledEssays =
     body.essayMaxScore > 0
       ? applyEqualPointsToEssays(body.essayQuestions, body.essayMaxScore)
