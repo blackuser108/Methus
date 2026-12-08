@@ -271,7 +271,7 @@ export default function StudentDashboardPage() {
                   isAssignmentCompleted
                 ).length;
                 const clsPct =
-                  clsTotal === 0 ? 0 : Math.round((clsDone / clsTotal) * 100);
+                  clsTotal === 0 ? 100 : Math.round((clsDone / clsTotal) * 100);
                 const courseName = cls.course?.name.trim() ?? "";
                 const label = courseName
                   ? `${courseName} • ${cls.name}`
