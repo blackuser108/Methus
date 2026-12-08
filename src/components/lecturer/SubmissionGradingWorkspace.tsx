@@ -30,6 +30,7 @@ import { LecturerShell } from "@/components/lecturer/LecturerShell";
 import { ExamQuestionReviewCard } from "@/components/exam/ExamQuestionReviewCard";
 import { LatexText } from "@/components/ui/LatexText";
 import { Modal } from "@/components/ui/Modal";
+import { MascotDropPink, MascotBeanYellow } from "@/components/ui/MethusMascots";
 import {
   type AssignmentModel,
   type ClassModel,
@@ -723,7 +724,7 @@ export function SubmissionGradingWorkspace({
     return (
       <LecturerShell>
         <div className="flex justify-center py-16">
-          <Loader2 className="h-7 w-7 animate-spin text-[#1B3B2E]" />
+          <Loader2 className="h-7 w-7 animate-spin text-[#161514]" />
         </div>
       </LecturerShell>
     );
@@ -759,10 +760,10 @@ export function SubmissionGradingWorkspace({
       headerSubtitle={topSubtitle}
       headerExtra={
         <span
-          className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold sm:inline-flex ${
+          className={`hidden items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold sm:inline-flex ${
             focusViolations === 0
-              ? "border-[#C8DEC1] bg-[#EDF6ED] text-[#15803D]"
-              : "border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C]"
+              ? "bg-[#EEFBE8] text-[#2F6A19]"
+              : "bg-[#FFD6F5] text-[#9D174D]"
           }`}
         >
           {focusViolations === 0 ? (
@@ -774,31 +775,44 @@ export function SubmissionGradingWorkspace({
         </span>
       }
     >
-      <div className="space-y-5">
-        {/* Header & Filter Pills */}
-        <div>
-          <Link
-            href={`/gv/lop/${classId}/bai-tap/${assignmentId}`}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#50635D] hover:text-[#1B3B2E]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Quay lại danh sách bài nộp
-          </Link>
+      <div className="space-y-6">
+        {/* Figma [GV]: Soft Lime Hero Header Banner */}
+        <div className="rounded-[24px] bg-[#F2FFC4] p-6">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/gv/lop/${classId}/bai-tap/${assignmentId}`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#161514] transition hover:bg-[#161514] hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Danh sách bài nộp
+                </Link>
+                <span className="rounded-full bg-[#161514] px-3 py-1 text-[11px] font-extrabold text-[#CBF71F]">
+                  AI chỉ đề xuất, giảng viên quyết định
+                </span>
+              </div>
 
-          <h1 className="mt-2 text-xl font-extrabold tracking-tight text-[#111827] sm:text-2xl">
-            Chi tiết bài làm &amp; Chốt điểm — Sinh viên: {studentName} (MSSV:{" "}
-            {studentCode})
-          </h1>
+              <h1 className="mt-3 text-xl font-extrabold tracking-tight text-[#161514] sm:text-2xl">
+                Review bài làm &amp; Chốt điểm — {studentName} (MSSV: {studentCode})
+              </h1>
 
-          <p className="mt-1 text-xs text-[#6B7280] sm:text-sm">
-            {assignment.title} · Nộp bài lúc{" "}
-            {formatDateTimeVi(submission.submittedAt)} · Trạng thái:{" "}
-            <strong
-              className={isFinalized ? "text-[#15803D]" : "text-[#B45309]"}
-            >
-              {isFinalized ? "Đã chốt điểm" : "Chờ giảng viên chốt điểm"}
-            </strong>
-          </p>
+              <p className="mt-1 text-xs font-medium text-[#55585C] sm:text-sm">
+                {assignment.title} · Nộp bài lúc{" "}
+                {formatDateTimeVi(submission.submittedAt)} · Trạng thái:{" "}
+                <strong
+                  className={isFinalized ? "text-[#2F6A19]" : "text-[#B45309]"}
+                >
+                  {isFinalized ? "Đã chốt điểm" : "Chờ giảng viên chốt điểm"}
+                </strong>
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+              <MascotDropPink className="h-14 w-14 sm:h-16 sm:w-16" />
+              <MascotBeanYellow className="h-14 w-14 sm:h-16 sm:w-16" />
+            </div>
+          </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <FilterPill
@@ -830,20 +844,18 @@ export function SubmissionGradingWorkspace({
 
         {/* Main 2-Column Workspace */}
         <div className="grid items-start gap-6 xl:grid-cols-[1fr_400px]">
-          {/* Left Column: 3 Evidence Cards */}
           <div className="space-y-5">
-            {/* Section 1: Objective Auto-Graded Results */}
             {showObjective && attemptQuestions.length > 0 && detailedEval && (
               <section
                 id="left-sec-objective"
-                className="scroll-mt-24 rounded-2xl border border-[#E2E8E4] bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.03)]"
+                className="scroll-mt-24 rounded-[24px] border border-[#E9EAE5] bg-white p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-extrabold text-[#111827]">
+                  <h2 className="text-base font-extrabold text-[#161514]">
                     1. Kết quả tự động: {scCount} Trắc nghiệm &amp; {tfCount}{" "}
                     Đúng/Sai
                   </h2>
-                  <span className="rounded-lg border border-[#B7D8BA] bg-[#EDF6ED] px-3 py-1 text-xs font-extrabold text-[#15803D]">
+                  <span className="rounded-full bg-[#CBF71F] px-3.5 py-1 text-xs font-extrabold text-[#161514]">
                     {fmtPts(objectiveScore)} / {fmtPts(objectiveMaxScore)} điểm
                   </span>
                 </div>
@@ -854,10 +866,10 @@ export function SubmissionGradingWorkspace({
                       selectedObjectiveNum === item.questionNumber;
                     const tileStyle =
                       item.status === "correct"
-                        ? "border-[#B7D8BA] bg-[#EDF6ED] text-[#15803D]"
+                        ? "border-[#BCE39D] bg-[#EEFBE8] text-[#2F6A19]"
                         : item.status === "partial"
-                          ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                          : "border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C]";
+                          ? "border-[#FFD43B] bg-[#FFF6E0] text-[#92400E]"
+                          : "border-[#F9A8D4] bg-[#FFD6F5]/70 text-[#9D174D]";
 
                     const symbol =
                       item.status === "correct"
@@ -877,11 +889,11 @@ export function SubmissionGradingWorkspace({
                               : item.questionNumber
                           )
                         }
-                        className={`rounded-xl border px-2.5 py-2.5 text-center transition hover:brightness-95 ${tileStyle} ${
-                          isSelectedTile ? "ring-2 ring-[#1B3B2E]" : ""
+                        className={`rounded-[16px] border px-2.5 py-2.5 text-center transition hover:brightness-95 ${tileStyle} ${
+                          isSelectedTile ? "ring-2 ring-[#161514]" : ""
                         }`}
                       >
-                        <p className="text-xs font-extrabold text-[#111827]">
+                        <p className="text-xs font-extrabold text-[#161514]">
                           Câu {item.displayNumber} (
                           {item.type === "trueFalse" ? "Đ/S" : "TN"})
                         </p>
@@ -894,14 +906,14 @@ export function SubmissionGradingWorkspace({
                   })}
                 </div>
 
-                <div className="mt-3 flex items-center justify-between">
-                  <p className="text-[11.5px] text-[#6B7280]">
+                <div className="mt-3.5 flex items-center justify-between">
+                  <p className="text-[11.5px] text-[#55585C]">
                     Bấm vào từng ô câu để xem chi tiết đáp án sinh viên đã chọn.
                   </p>
                   <button
                     type="button"
                     onClick={() => setShowAllObjectiveCards((v) => !v)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#1B3B2E] hover:underline"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#F8F9F4] px-3 py-1 text-xs font-bold text-[#161514] hover:bg-[#F2FFC4]"
                   >
                     {showAllObjectiveCards ? (
                       <>
@@ -926,7 +938,7 @@ export function SubmissionGradingWorkspace({
                     if (idx < 0) return null;
                     const q = attemptQuestions[idx];
                     return (
-                      <div className="mt-3.5 border-t border-[#E5EAE7] pt-3.5">
+                      <div className="mt-3.5 border-t border-[#E9EAE5] pt-3.5">
                         <ExamQuestionReviewCard
                           question={q}
                           displayNumber={idx + 1}
@@ -941,7 +953,7 @@ export function SubmissionGradingWorkspace({
                   })()}
 
                 {showAllObjectiveCards && quizData && (
-                  <div className="mt-4 space-y-3 border-t border-[#E5EAE7] pt-4">
+                  <div className="mt-4 space-y-3 border-t border-[#E9EAE5] pt-4">
                     {attemptQuestions.map((q, idx) => (
                       <ExamQuestionReviewCard
                         key={`${q.number}-${idx}`}
@@ -959,24 +971,23 @@ export function SubmissionGradingWorkspace({
               </section>
             )}
 
-            {/* Section 2: AI Viva History (HIỂN THỊ TRỰC TIẾP CÂU TRẢ LỜI CỦA SINH VIÊN) */}
             {showViva && (
               <section
                 id="left-sec-viva"
-                className="scroll-mt-24 rounded-2xl border border-[#E2E8E4] bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.03)]"
+                className="scroll-mt-24 rounded-[24px] border border-[#E9EAE5] bg-white p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-extrabold text-[#111827]">
+                  <h2 className="text-base font-extrabold text-[#161514]">
                     2. Lịch sử hội thoại Vấn đáp AI ({vivaRecords.length}/
                     {vivaTotal} câu)
                   </h2>
-                  <span className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-extrabold text-[#1D4ED8]">
+                  <span className="rounded-full bg-[#EEF9FE] px-3.5 py-1 text-xs font-extrabold text-[#2457D6]">
                     Hiểu bản chất: {understandingPct}%
                   </span>
                 </div>
 
                 {vivaRecords.length === 0 ? (
-                  <p className="mt-3 rounded-xl border border-[#E5EAE7] bg-[#F9FAF9] p-4 text-xs text-[#6B7280]">
+                  <p className="mt-3 rounded-[16px] bg-[#F8F9F4] p-4 text-xs text-[#55585C]">
                     Chưa ghi nhận câu trả lời vấn đáp chi tiết cho bài nộp này.
                   </p>
                 ) : (
@@ -992,24 +1003,23 @@ export function SubmissionGradingWorkspace({
                       const isPartial = rec.rating === "kha";
 
                       const badgeCls = isWeak
-                        ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]"
+                        ? "bg-[#FFD6F5] text-[#9D174D]"
                         : isPartial
-                          ? "border-[#FDE68A] bg-[#FEF3C7] text-[#B45309]"
-                          : "border-[#B7D8BA] bg-[#EDF6ED] text-[#15803D]";
+                          ? "bg-[#FFD43B] text-[#161514]"
+                          : "bg-[#CBF71F] text-[#161514]";
 
                       return (
                         <div
                           key={rec.number}
-                          className={`rounded-xl border p-4 ${
+                          className={`rounded-[18px] border p-4 ${
                             isWeak || isPartial
-                              ? "border-[#FDE68A] bg-[#FFFBEB]/60"
-                              : "border-[#E5EAE7] bg-[#FAFBF9]"
+                              ? "border-[#FFD43B] bg-[#FFF6E0]/60"
+                              : "border-[#E9EAE5] bg-[#F8F9F4]"
                           }`}
                         >
-                          {/* Câu hỏi của AI + Nhãn đánh giá + Nút nhận xét */}
                           <div className="flex flex-wrap items-start justify-between gap-2.5">
-                            <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-[#111827]">
-                              <strong className="font-extrabold text-[#1B3B2E]">
+                            <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-[#161514]">
+                              <strong className="font-extrabold text-[#161514]">
                                 Hỏi {rec.number}
                                 {rec.topic ? ` (${rec.topic})` : ""}:
                               </strong>{" "}
@@ -1018,14 +1028,14 @@ export function SubmissionGradingWorkspace({
 
                             <div className="flex shrink-0 items-center gap-1.5">
                               <span
-                                className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-extrabold ${badgeCls}`}
+                                className={`rounded-full px-3 py-0.5 text-[11px] font-extrabold ${badgeCls}`}
                               >
                                 {ratingLabel}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => openVivaReviewModal(rec)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8E4] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1B3B2E] hover:bg-[#EDF6ED]"
+                                className="inline-flex items-center gap-1 rounded-full border border-[#E9EAE5] bg-white px-3 py-1 text-[11px] font-bold text-[#161514] hover:border-[#161514] hover:bg-[#F2FFC4]"
                               >
                                 <MessageSquare className="h-3 w-3" />
                                 Nhận xét
@@ -1033,18 +1043,17 @@ export function SubmissionGradingWorkspace({
                             </div>
                           </div>
 
-                          {/* Nếu câu Đúng/Sai chuyển sang tự luận -> hiện đầy đủ 4 ý mệnh đề */}
                           {rec.subStatements && rec.subStatements.length > 0 && (
-                            <div className="mt-2.5 space-y-1.5 rounded-xl border border-[#FDE68A] bg-[#FFFDF5] p-3">
+                            <div className="mt-2.5 space-y-1.5 rounded-[14px] border border-[#FFD43B]/60 bg-[#FFFDF5] p-3">
                               <p className="text-[11px] font-bold text-[#92400E]">
                                 Tự luận {rec.subStatements.length} ý (từ câu Đúng/Sai):
                               </p>
                               {rec.subStatements.map((st) => (
                                 <div
                                   key={st.label}
-                                  className="flex items-start gap-2 text-xs text-[#111827]"
+                                  className="flex items-start gap-2 text-xs text-[#161514]"
                                 >
-                                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#FEF3C7] text-[10.5px] font-extrabold text-[#92400E]">
+                                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFD43B] text-[10.5px] font-extrabold text-[#161514]">
                                     {st.label}
                                   </span>
                                   <div className="min-w-0 flex-1 leading-snug">
@@ -1055,21 +1064,18 @@ export function SubmissionGradingWorkspace({
                             </div>
                           )}
 
-                          {/* Câu trả lời của Sinh viên:
-                              - Nếu là câu sai chuyển Tự luận viết tay (có ảnh hoặc mode = convert_essay): hiển thị song song Ảnh viết tay nhiều trang & Bản đọc OCR
-                              - Nếu là câu đúng hỏi lại/thay số: hiển thị câu trả lời trắc nghiệm/Đ-S */}
                           {rec.mode === "convert_essay" ||
                           (rec.images && rec.images.length > 0) ? (
-                            <div className="mt-2.5 grid gap-3 md:grid-cols-2">
-                              <div className="flex flex-col rounded-xl border border-[#E2E8E4] bg-white p-3">
+                            <div className="mt-3 grid gap-3 md:grid-cols-2">
+                              <div className="flex flex-col rounded-[16px] border border-[#E9EAE5] bg-white p-3">
                                 <div className="mb-2 flex items-center justify-between gap-2">
-                                  <span className="text-[11px] font-bold text-[#6B7280]">
+                                  <span className="text-[11px] font-bold text-[#55585C]">
                                     Ảnh bài viết tay ({rec.images?.length ?? 0} ảnh)
                                   </span>
                                   {rec.images?.some(
                                     (i) => i.storageProvider === "supabase"
                                   ) && (
-                                    <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#1B3B2E]">
+                                    <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#4D6300]">
                                       <Cloud className="h-3 w-3" />
                                       Supabase Cloud
                                     </span>
@@ -1093,7 +1099,7 @@ export function SubmissionGradingWorkspace({
                                             title: `Vấn đáp Câu ${rec.number} — Ảnh ${imgIdx + 1} (${studentName})`,
                                           })
                                         }
-                                        className="group relative overflow-hidden rounded-lg border border-[#DCE4DF] bg-[#FAFBF9] text-left"
+                                        className="group relative overflow-hidden rounded-[12px] border border-[#E9EAE5] bg-[#F8F9F4] text-left"
                                       >
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img
@@ -1101,10 +1107,10 @@ export function SubmissionGradingWorkspace({
                                           alt={`Vấn đáp Câu ${rec.number} - Ảnh ${imgIdx + 1}`}
                                           className="max-h-44 w-full bg-white object-contain"
                                         />
-                                        <span className="absolute top-1.5 left-1.5 rounded bg-[#1B3B2E]/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                        <span className="absolute top-1.5 left-1.5 rounded-full bg-[#161514]/85 px-2 py-0.5 text-[10px] font-bold text-[#CBF71F]">
                                           Ảnh {imgIdx + 1}
                                         </span>
-                                        <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-md bg-[#111827]/75 px-1.5 py-0.5 text-[10px] font-bold text-white opacity-90 transition group-hover:bg-[#1B3B2E]">
+                                        <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-full bg-[#161514]/80 px-2 py-0.5 text-[10px] font-bold text-white transition group-hover:bg-[#161514]">
                                           <ZoomIn className="h-2.5 w-2.5" />
                                           Phóng to
                                         </span>
@@ -1112,35 +1118,35 @@ export function SubmissionGradingWorkspace({
                                     ))}
                                   </div>
                                 ) : (
-                                  <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#D1D5DB] bg-[#FAFBF9] p-4 text-center text-[11px] text-[#9CA3AF]">
+                                  <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-[12px] border border-dashed border-[#D1D5DB] bg-[#F8F9F4] p-4 text-center text-[11px] text-[#9CA3AF]">
                                     <ImageOff className="h-4 w-4" />
                                     <span>Sinh viên chưa tải ảnh viết tay</span>
                                   </div>
                                 )}
                               </div>
 
-                              <div className="flex flex-col rounded-xl border border-[#C8DEC1] bg-[#EDF6ED]/40 p-3">
+                              <div className="flex flex-col rounded-[16px] border border-[#D9E8A5] bg-[#F2FFC4]/40 p-3">
                                 <div className="mb-2 flex items-center justify-between gap-2">
-                                  <span className="text-[11px] font-extrabold text-[#15803D]">
+                                  <span className="text-[11px] font-extrabold text-[#4D6300]">
                                     {rec.studentEditedOcr
                                       ? "Bản đọc OCR (SV đã chỉnh sửa)"
                                       : "Bản đọc công thức (OCR / LaTeX)"}
                                   </span>
                                   {rec.ocrConfidence != null && (
-                                    <span className="text-[10.5px] font-semibold text-[#6B7280]">
+                                    <span className="text-[10.5px] font-semibold text-[#55585C]">
                                       OCR {rec.ocrConfidence}%
                                     </span>
                                   )}
                                 </div>
-                                <div className="flex-1 rounded-lg border border-[#E5EAE7] bg-white p-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#111827]">
+                                <div className="flex-1 rounded-[12px] border border-[#E9EAE5] bg-white p-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#161514]">
                                   {(rec.ocrText || rec.studentAnswer)?.trim() ||
                                     "(Chưa có nội dung bản đọc OCR)"}
                                 </div>
                               </div>
                             </div>
                           ) : (
-                            <div className="mt-2.5 rounded-xl border border-[#C8DEC1] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#111827]">
-                              <span className="font-extrabold text-[#1B3B2E]">
+                            <div className="mt-2.5 rounded-[14px] border border-[#E9EAE5] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#161514]">
+                              <span className="font-extrabold text-[#161514]">
                                 Sinh viên trả lời:
                               </span>{" "}
                               {rec.studentAnswer?.trim() ? (
@@ -1155,10 +1161,9 @@ export function SubmissionGradingWorkspace({
                             </div>
                           )}
 
-                          {/* Nhận xét của AI & Giảng viên */}
                           {rec.aiFeedback && (
-                            <p className="mt-2 text-xs leading-relaxed text-[#50635D]">
-                              <strong className="text-[#374151]">
+                            <p className="mt-2 text-xs leading-relaxed text-[#55585C]">
+                              <strong className="text-[#161514]">
                                 AI nhận xét:
                               </strong>{" "}
                               {rec.aiFeedback}
@@ -1166,14 +1171,14 @@ export function SubmissionGradingWorkspace({
                           )}
 
                           {rec.expectedAnswer && (
-                            <p className="mt-1 text-[11.5px] leading-relaxed text-[#6B7280]">
+                            <p className="mt-1 text-[11.5px] leading-relaxed text-[#55585C]">
                               <strong>Gợi ý chuẩn:</strong>{" "}
                               <LatexText text={rec.expectedAnswer} />
                             </p>
                           )}
 
                           {rec.lecturerFeedback && (
-                            <p className="mt-1.5 rounded-lg bg-[#EDF6ED] px-2.5 py-1.5 text-xs font-semibold text-[#1B3B2E]">
+                            <p className="mt-1.5 rounded-[12px] bg-[#F2FFC4] px-3 py-1.5 text-xs font-bold text-[#161514]">
                               Nhận xét Giảng viên: {rec.lecturerFeedback}
                             </p>
                           )}
@@ -1185,22 +1190,21 @@ export function SubmissionGradingWorkspace({
               </section>
             )}
 
-            {/* Section 3: Side-by-Side Original Image vs OCR Formula */}
             {showEssay && (
               <section
                 id="left-sec-essay"
-                className="scroll-mt-24 rounded-2xl border border-[#E2E8E4] bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.03)]"
+                className="scroll-mt-24 rounded-[24px] border border-[#E9EAE5] bg-white p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-extrabold text-[#111827]">
+                  <h2 className="text-base font-extrabold text-[#161514]">
                     3. Bài làm {essayQuestions.length} câu Tự luận (Song song
                     Ảnh gốc &amp; Bản đọc OCR)
                   </h2>
                   <span
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                    className={`rounded-full px-3.5 py-1 text-xs font-extrabold ${
                       confirmedEssays === essayQuestions.length
-                        ? "border-[#C8DEC1] bg-[#EDF6ED] text-[#15803D]"
-                        : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                        ? "bg-[#CBF71F] text-[#161514]"
+                        : "bg-[#FFF6E0] text-[#92400E]"
                     }`}
                   >
                     {confirmedEssays === essayQuestions.length
@@ -1228,11 +1232,11 @@ export function SubmissionGradingWorkspace({
                       <div
                         key={eq.number}
                         id={`left-essay-${eq.number}`}
-                        className="scroll-mt-24 border-t border-[#E5EAE7] pt-4 first:border-t-0 first:pt-0"
+                        className="scroll-mt-24 border-t border-[#E9EAE5] pt-4 first:border-t-0 first:pt-0"
                       >
                         <div
                           className={`text-sm font-extrabold ${
-                            isFlagged ? "text-[#B45309]" : "text-[#111827]"
+                            isFlagged ? "text-[#92400E]" : "text-[#161514]"
                           }`}
                         >
                           <span>
@@ -1245,15 +1249,15 @@ export function SubmissionGradingWorkspace({
                           {(() => {
                             const ansImages = getEssayItemImages(ans);
                             return (
-                              <div className="flex flex-col rounded-xl border border-[#E2E8E4] bg-[#FAFBF9] p-3.5">
+                              <div className="flex flex-col rounded-[18px] border border-[#E9EAE5] bg-[#F8F9F4] p-3.5">
                                 <div className="mb-2 flex items-center justify-between gap-2">
-                                  <span className="text-[11px] font-bold text-[#6B7280]">
+                                  <span className="text-[11px] font-bold text-[#55585C]">
                                     Ảnh bài viết tay gốc ({ansImages.length} ảnh)
                                   </span>
                                   {ansImages.some(
                                     (i) => i.storageProvider === "supabase"
                                   ) && (
-                                    <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#1B3B2E]">
+                                    <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#4D6300]">
                                       <Cloud className="h-3 w-3" />
                                       Supabase Cloud
                                     </span>
@@ -1278,7 +1282,7 @@ export function SubmissionGradingWorkspace({
                                             title: `Ảnh viết tay gốc — Câu ${displayNum} · Ảnh ${imgIdx + 1} (${studentName})`,
                                           })
                                         }
-                                        className="group relative overflow-hidden rounded-lg border border-[#DCE4DF] bg-white text-left"
+                                        className="group relative overflow-hidden rounded-[12px] border border-[#E9EAE5] bg-white text-left"
                                       >
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img
@@ -1287,11 +1291,11 @@ export function SubmissionGradingWorkspace({
                                           className="max-h-52 w-full bg-white object-contain"
                                         />
                                         {ansImages.length > 1 && (
-                                          <span className="absolute top-1.5 left-1.5 rounded bg-[#1B3B2E]/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                          <span className="absolute top-1.5 left-1.5 rounded-full bg-[#161514]/85 px-2 py-0.5 text-[10px] font-bold text-[#CBF71F]">
                                             Ảnh {imgIdx + 1}
                                           </span>
                                         )}
-                                        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-lg bg-[#111827]/75 px-2 py-1 text-[11px] font-bold text-white opacity-90 transition group-hover:bg-[#1B3B2E]">
+                                        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-[#161514]/80 px-2.5 py-1 text-[11px] font-bold text-white transition group-hover:bg-[#161514]">
                                           <ZoomIn className="h-3 w-3" />
                                           Phóng to
                                         </span>
@@ -1299,7 +1303,7 @@ export function SubmissionGradingWorkspace({
                                     ))}
                                   </div>
                                 ) : (
-                                  <div className="flex flex-1 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#D1D5DB] bg-white p-6 text-center text-xs text-[#9CA3AF]">
+                                  <div className="flex flex-1 flex-col items-center justify-center gap-1.5 rounded-[12px] border border-dashed border-[#D1D5DB] bg-white p-6 text-center text-xs text-[#9CA3AF]">
                                     <ImageOff className="h-5 w-5" />
                                     <span>Sinh viên chưa tải ảnh viết tay</span>
                                   </div>
@@ -1309,18 +1313,18 @@ export function SubmissionGradingWorkspace({
                           })()}
 
                           <div
-                            className={`flex flex-col rounded-xl border p-3.5 ${
+                            className={`flex flex-col rounded-[18px] border p-3.5 ${
                               isFlagged
-                                ? "border-[#FDE68A] bg-[#FFFBEB]/70"
-                                : "border-[#C8DEC1] bg-[#EDF6ED]/50"
+                                ? "border-[#FFD43B] bg-[#FFF6E0]"
+                                : "border-[#D9E8A5] bg-[#F2FFC4]/45"
                             }`}
                           >
                             <div className="mb-2 flex items-center justify-between gap-2">
                               <span
                                 className={`text-[11px] font-extrabold ${
                                   isFlagged
-                                    ? "text-[#B45309]"
-                                    : "text-[#15803D]"
+                                    ? "text-[#92400E]"
+                                    : "text-[#4D6300]"
                                 }`}
                               >
                                 {ans?.studentEditedOcr
@@ -1328,13 +1332,13 @@ export function SubmissionGradingWorkspace({
                                   : "Bản đọc công thức (Đã chuẩn hóa)"}
                               </span>
                               {ans?.ocrConfidence != null && (
-                                <span className="text-[10.5px] font-semibold text-[#6B7280]">
+                                <span className="text-[10.5px] font-semibold text-[#55585C]">
                                   OCR {ans.ocrConfidence}%
                                 </span>
                               )}
                             </div>
 
-                            <div className="flex-1 rounded-lg border border-[#E5EAE7] bg-white p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#111827]">
+                            <div className="flex-1 rounded-[12px] border border-[#E9EAE5] bg-white p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#161514]">
                               {ans?.ocrText?.trim() ||
                                 "(Chưa có nội dung bản đọc OCR)"}
                             </div>
@@ -1343,8 +1347,8 @@ export function SubmissionGradingWorkspace({
                               <p
                                 className={`mt-2 text-[11.5px] leading-relaxed ${
                                   hasDeduction
-                                    ? "font-semibold text-[#B45309]"
-                                    : "text-[#50635D]"
+                                    ? "font-semibold text-[#92400E]"
+                                    : "text-[#55585C]"
                                 }`}
                               >
                                 {gradeItem.aiRationale}
@@ -1360,7 +1364,7 @@ export function SubmissionGradingWorkspace({
             )}
           </div>
 
-          {/* Right Column: Viewport-Locked Auto-Sync Grading Panel */}
+          {/* Right Column: Sticky Auto-Sync Grading Panel */}
           <aside
             className="xl:sticky xl:top-20 xl:self-start"
             onMouseEnter={() => {
@@ -1378,11 +1382,10 @@ export function SubmissionGradingWorkspace({
               }
             }}
           >
-            <div className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8E4] bg-white shadow-[0_2px_12px_rgba(16,24,40,0.05)] xl:max-h-[calc(100vh-6rem)]">
-              {/* Pinned Top Header + Sync Navigation Tabs */}
-              <div className="shrink-0 border-b border-[#EDF1EE] bg-white px-4 pt-4 pb-3">
+            <div className="flex flex-col overflow-hidden rounded-[24px] border border-[#E9EAE5] bg-white shadow-[0_8px_30px_rgba(22,21,20,0.06)] xl:max-h-[calc(100vh-6rem)]">
+              <div className="shrink-0 border-b border-[#E9EAE5] bg-white px-4 pt-4 pb-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-extrabold text-[#111827]">
+                  <h2 className="text-[15px] font-extrabold text-[#161514]">
                     Bảng Chấm &amp; Chốt điểm
                   </h2>
                   <button
@@ -1406,7 +1409,7 @@ export function SubmissionGradingWorkspace({
                         preserveFeedback: false,
                       })
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-bold text-[#1D4ED8] transition hover:bg-[#DBEAFE] disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#EEF9FE] px-3 py-1 text-[11px] font-extrabold text-[#2457D6] transition hover:bg-[#35C8F4]/30 disabled:opacity-50"
                     title="Chạy lại phân tích gợi ý điểm bằng AI"
                   >
                     {isRunningAiGrade ? (
@@ -1418,16 +1421,15 @@ export function SubmissionGradingWorkspace({
                   </button>
                 </div>
 
-                {/* Quick-Jump & Auto-Sync Indicator Tabs */}
-                <div className="mt-2.5 flex gap-1 rounded-xl bg-[#F4F6F4] p-1 text-[11px] font-bold">
+                <div className="mt-3 flex gap-1 rounded-full bg-[#F8F9F4] p-1 text-[11px] font-bold">
                   {attemptQuestions.length > 0 && (
                     <button
                       type="button"
                       onClick={() => handleJumpToPart("objective")}
-                      className={`flex-1 rounded-lg px-2 py-1.5 transition ${
+                      className={`flex-1 rounded-full px-2 py-1.5 transition ${
                         activeSyncTarget === "objective"
-                          ? "bg-white text-[#1B3B2E] shadow-xs"
-                          : "text-[#6B7280] hover:text-[#111827]"
+                          ? "bg-[#161514] text-white"
+                          : "text-[#55585C] hover:text-[#161514]"
                       }`}
                     >
                       1. TN/ĐS
@@ -1437,10 +1439,10 @@ export function SubmissionGradingWorkspace({
                     <button
                       type="button"
                       onClick={() => handleJumpToPart("viva")}
-                      className={`flex-1 rounded-lg px-2 py-1.5 transition ${
+                      className={`flex-1 rounded-full px-2 py-1.5 transition ${
                         activeSyncTarget === "viva"
-                          ? "bg-white text-[#1B3B2E] shadow-xs"
-                          : "text-[#6B7280] hover:text-[#111827]"
+                          ? "bg-[#161514] text-white"
+                          : "text-[#55585C] hover:text-[#161514]"
                       }`}
                     >
                       2. Vấn đáp
@@ -1456,10 +1458,10 @@ export function SubmissionGradingWorkspace({
                             : "essay"
                         )
                       }
-                      className={`flex-1 rounded-lg px-2 py-1.5 transition ${
+                      className={`flex-1 rounded-full px-2 py-1.5 transition ${
                         activeSyncTarget.startsWith("essay")
-                          ? "bg-white text-[#1B3B2E] shadow-xs"
-                          : "text-[#6B7280] hover:text-[#111827]"
+                          ? "bg-[#161514] text-white"
+                          : "text-[#55585C] hover:text-[#161514]"
                       }`}
                     >
                       3. Tự luận
@@ -1468,10 +1470,10 @@ export function SubmissionGradingWorkspace({
                   <button
                     type="button"
                     onClick={() => handleJumpToPart("feedback")}
-                    className={`flex-1 rounded-lg px-2 py-1.5 transition ${
+                    className={`flex-1 rounded-full px-2 py-1.5 transition ${
                       activeSyncTarget === "feedback"
-                        ? "bg-white text-[#1B3B2E] shadow-xs"
-                        : "text-[#6B7280] hover:text-[#111827]"
+                        ? "bg-[#161514] text-white"
+                        : "text-[#55585C] hover:text-[#161514]"
                     }`}
                   >
                     Nhận xét
@@ -1479,43 +1481,40 @@ export function SubmissionGradingWorkspace({
                 </div>
               </div>
 
-              {/* Independently Scrollable Grading Body (Auto-syncs with Left Column!) */}
               <div
                 ref={panelScrollRef}
                 className="flex-1 space-y-4 overflow-y-auto px-4 py-3.5"
               >
-                {/* PHẦN 1: TRẮC NGHIỆM & ĐÚNG/SAI */}
                 {attemptQuestions.length > 0 && (
                   <div id="grade-sec-objective">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-extrabold tracking-wider text-[#50635D] uppercase">
+                      <p className="text-[11px] font-extrabold tracking-wider text-[#55585C] uppercase">
                         PHẦN 1 · TRẮC NGHIỆM &amp; Đ/S ({fmtPts(objectiveMaxScore)}đ)
                       </p>
                       {activeSyncTarget === "objective" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#EDF6ED] px-2 py-0.5 text-[10px] font-bold text-[#15803D]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#CBF71F] px-2.5 py-0.5 text-[10px] font-extrabold text-[#161514]">
                           Đang xem
                         </span>
                       )}
                     </div>
                     <div
                       onClick={() => handleJumpToPart("objective")}
-                      className={`cursor-pointer rounded-xl border p-3 transition ${
+                      className={`cursor-pointer rounded-[16px] border p-3.5 transition ${
                         activeSyncTarget === "objective"
-                          ? "border-[#1B3B2E] bg-[#EDF6ED] ring-2 ring-[#1B3B2E]/15"
-                          : "border-[#B7D8BA] bg-[#EDF6ED]/70 hover:border-[#1B3B2E]"
+                          ? "border-[#161514] bg-[#EEFBE8]"
+                          : "border-[#BCE39D] bg-[#EEFBE8]/80 hover:border-[#161514]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div>
-                          <p className="text-xs font-extrabold text-[#111827]">
+                          <p className="text-xs font-extrabold text-[#161514]">
                             Phần tự động ({scCount} TN + {tfCount} Đ/S)
                           </p>
-                          <p className="mt-0.5 text-[11px] font-medium text-[#50635D]">
+                          <p className="mt-0.5 text-[11px] font-medium text-[#55585C]">
                             Hệ thống đã khóa đáp án
                           </p>
                         </div>
-                        <p className="shrink-0 text-lg font-extrabold text-[#15803D]">
+                        <p className="shrink-0 text-lg font-extrabold text-[#2F6A19]">
                           {fmtPts(objectiveScore)}/{fmtPts(objectiveMaxScore)}đ
                         </p>
                       </div>
@@ -1523,27 +1522,23 @@ export function SubmissionGradingWorkspace({
                   </div>
                 )}
 
-                {/* PHẦN 2: VẤN ĐÁP AI */}
                 {vivaMaxScore > 0 && (
                   <div id="grade-sec-viva">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-extrabold tracking-wider text-[#50635D] uppercase">
+                      <p className="text-[11px] font-extrabold tracking-wider text-[#55585C] uppercase">
                         PHẦN 2 · VẤN ĐÁP AI ({fmtPts(vivaMaxScore)}đ)
                       </p>
                       {activeSyncTarget === "viva" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#2563EB]" />
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9FE] px-2.5 py-0.5 text-[10px] font-extrabold text-[#2457D6]">
                           Đang xem
                         </span>
                       )}
                     </div>
                     <div
-                      className={`rounded-xl border p-3.5 transition ${
+                      className={`rounded-[16px] border p-3.5 transition ${
                         activeSyncTarget === "viva"
-                          ? "border-[#1B3B2E] bg-[#F5F9FF] ring-2 ring-[#1B3B2E]/15"
-                          : clampedVivaScore < vivaMaxScore
-                            ? "border-[#BFDBFE] bg-[#F5F9FF]/70"
-                            : "border-[#C8DEC1] bg-[#EDF6ED]/60"
+                          ? "border-[#161514] bg-[#EEF9FE]"
+                          : "border-[#BAE6FD] bg-[#EEF9FE]/75"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -1552,10 +1547,10 @@ export function SubmissionGradingWorkspace({
                           onClick={() => handleJumpToPart("viva")}
                           className="min-w-0 text-left"
                         >
-                          <p className="text-xs font-extrabold text-[#111827] hover:text-[#1B3B2E]">
+                          <p className="text-xs font-extrabold text-[#161514]">
                             Vấn đáp AI ({vivaRecords.length}/{vivaTotal} câu)
                           </p>
-                          <span className="mt-1 inline-block rounded-md bg-[#EFF6FF] px-2 py-0.5 text-[10.5px] font-bold text-[#1D4ED8]">
+                          <span className="mt-1 inline-block rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#2457D6]">
                             AI gợi ý: {fmtPts(aiSuggestedVivaScore)}/
                             {fmtPts(vivaMaxScore)}đ · {understandingPct}%
                           </span>
@@ -1571,16 +1566,16 @@ export function SubmissionGradingWorkspace({
                             onChange={(e) =>
                               handleUpdateVivaScore(e.target.value)
                             }
-                            className="w-16 rounded-lg border border-[#1B3B2E]/40 bg-white px-2 py-1.5 text-center text-sm font-extrabold text-[#111827] outline-none focus:border-[#1B3B2E]"
+                            className="w-16 rounded-[12px] border border-[#161514]/30 bg-white px-2 py-1.5 text-center text-sm font-extrabold text-[#161514] outline-none focus:border-[#161514]"
                           />
-                          <span className="text-xs font-semibold text-[#6B7280]">
+                          <span className="text-xs font-semibold text-[#55585C]">
                             / {fmtPts(vivaMaxScore)}đ
                           </span>
                         </div>
                       </div>
 
                       {vivaAiRationale && (
-                        <p className="mt-2 text-[11.5px] leading-relaxed text-[#374151]">
+                        <p className="mt-2 text-[11.5px] leading-relaxed text-[#55585C]">
                           {vivaAiRationale}
                         </p>
                       )}
@@ -1588,25 +1583,23 @@ export function SubmissionGradingWorkspace({
                   </div>
                 )}
 
-                {/* PHẦN 3: TỰ LUẬN */}
                 {essayQuestions.length > 0 && essayMaxScore > 0 && (
                   <div id="grade-sec-essay" className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-extrabold tracking-wider text-[#50635D] uppercase">
+                      <p className="text-[11px] font-extrabold tracking-wider text-[#55585C] uppercase">
                         PHẦN 3 · TỰ LUẬN ({essayQuestions.length} CÂU ·{" "}
                         {fmtPts(essayMaxScore)}đ)
                       </p>
                       {activeSyncTarget.startsWith("essay") && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#B45309]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#D97706]" />
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFD43B] px-2.5 py-0.5 text-[10px] font-extrabold text-[#161514]">
                           Đang xem
                         </span>
                       )}
                     </div>
 
                     {isRunningAiGrade && gradeItems.length === 0 ? (
-                      <div className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8E4] bg-[#F9FAF9] p-5 text-xs font-semibold text-[#50635D]">
-                        <Loader2 className="h-4 w-4 animate-spin text-[#1B3B2E]" />
+                      <div className="flex items-center justify-center gap-2 rounded-[16px] border border-[#E9EAE5] bg-[#F8F9F4] p-5 text-xs font-semibold text-[#55585C]">
+                        <Loader2 className="h-4 w-4 animate-spin text-[#161514]" />
                         AI đang chấm gợi ý phần Tự luận...
                       </div>
                     ) : (
@@ -1618,12 +1611,12 @@ export function SubmissionGradingWorkspace({
                           <div
                             key={item.questionNumber}
                             id={`grade-essay-${item.questionNumber}`}
-                            className={`rounded-xl border p-3 transition ${
+                            className={`rounded-[16px] border p-3.5 transition ${
                               isThisEssayActive
-                                ? "border-[#1B3B2E] bg-[#FFFDF4] ring-2 ring-[#1B3B2E]/15"
+                                ? "border-[#161514] bg-[#FFF6E0]"
                                 : isDeducted
-                                  ? "border-[#FDE68A] bg-[#FFFBEB]/80"
-                                  : "border-[#E2E8E4] bg-[#FAFBF9]"
+                                  ? "border-[#FFD43B] bg-[#FFF6E0]/80"
+                                  : "border-[#E9EAE5] bg-[#F8F9F4]"
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
@@ -1638,18 +1631,18 @@ export function SubmissionGradingWorkspace({
                                 title="Bấm để cuộn tới ảnh & bản đọc OCR của câu này"
                               >
                                 <div className="flex items-center gap-1.5">
-                                  <p className="text-xs font-extrabold text-[#111827] hover:text-[#1B3B2E]">
+                                  <p className="text-xs font-extrabold text-[#161514]">
                                     {item.label}
                                   </p>
                                   {isThisEssayActive && (
-                                    <span className="h-1.5 w-1.5 rounded-full bg-[#1B3B2E]" />
+                                    <span className="h-2 w-2 rounded-full bg-[#161514]" />
                                   )}
                                 </div>
                                 <span
-                                  className={`mt-1 inline-block rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                                  className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
                                     item.aiSuggestedScore < item.maxPoints
-                                      ? "bg-[#FEF3C7] text-[#B45309]"
-                                      : "bg-[#EFF6FF] text-[#1D4ED8]"
+                                      ? "bg-[#FFD43B] text-[#161514]"
+                                      : "bg-[#EEF9FE] text-[#2457D6]"
                                   }`}
                                 >
                                   AI gợi ý: {fmtPts(item.aiSuggestedScore)}/
@@ -1670,9 +1663,9 @@ export function SubmissionGradingWorkspace({
                                       e.target.value
                                     )
                                   }
-                                  className="w-16 rounded-lg border border-[#1B3B2E]/40 bg-white px-2 py-1.5 text-center text-sm font-extrabold text-[#111827] outline-none focus:border-[#1B3B2E]"
+                                  className="w-16 rounded-[12px] border border-[#161514]/30 bg-white px-2 py-1.5 text-center text-sm font-extrabold text-[#161514] outline-none focus:border-[#161514]"
                                 />
-                                <span className="text-xs font-semibold text-[#6B7280]">
+                                <span className="text-xs font-semibold text-[#55585C]">
                                   / {fmtPts(item.maxPoints)}đ
                                 </span>
                               </div>
@@ -1680,7 +1673,7 @@ export function SubmissionGradingWorkspace({
 
                             <p
                               className={`mt-2 text-[11px] leading-relaxed ${
-                                isDeducted ? "text-[#92400E]" : "text-[#50635D]"
+                                isDeducted ? "text-[#92400E]" : "text-[#55585C]"
                               }`}
                             >
                               {item.aiRationale}
@@ -1692,11 +1685,10 @@ export function SubmissionGradingWorkspace({
                   </div>
                 )}
 
-                {/* NHẬN XÉT AI & GIẢNG VIÊN */}
                 <div id="grade-sec-feedback" className="space-y-3 pt-1">
                   {aiOverallFeedback.trim() && (
-                    <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/70 p-3 text-xs leading-relaxed text-[#1E3A8A]">
-                      <p className="mb-1 flex items-center gap-1.5 font-extrabold text-[#1D4ED8]">
+                    <div className="rounded-[16px] bg-[#EEF9FE] p-3.5 text-xs leading-relaxed text-[#1E3A8A]">
+                      <p className="mb-1 flex items-center gap-1.5 font-extrabold text-[#2457D6]">
                         <Sparkles className="h-3.5 w-3.5" />
                         Nhận xét của AI
                       </p>
@@ -1705,7 +1697,7 @@ export function SubmissionGradingWorkspace({
                   )}
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-extrabold text-[#111827]">
+                    <label className="mb-1.5 block text-xs font-extrabold text-[#161514]">
                       Nhận xét của Giảng viên gửi Sinh viên
                     </label>
                     <textarea
@@ -1713,20 +1705,19 @@ export function SubmissionGradingWorkspace({
                       value={feedbackDraft}
                       onChange={(e) => setFeedbackDraft(e.target.value)}
                       placeholder="Nhập nhận xét riêng của Giảng viên cho sinh viên..."
-                      className="w-full rounded-xl border border-[#CFD8D3] bg-[#FAFBF9] p-3 text-xs leading-relaxed text-[#111827] outline-none focus:border-[#1B3B2E] focus:bg-white"
+                      className="w-full rounded-[16px] border border-[#E9EAE5] bg-[#F8F9F4] p-3 text-xs leading-relaxed text-[#161514] outline-none focus:border-[#161514] focus:bg-white"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Pinned Bottom Summary & Finalize Bar (Luôn hiển thị sẵn sàng chốt điểm!) */}
-              <div className="shrink-0 border-t border-[#C8DEC1] bg-[#EDF6ED] px-4 py-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-semibold text-[#374151]">
+              <div className="shrink-0 border-t border-[#D9E8A5] bg-[#F2FFC4] px-4 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-semibold text-[#55585C]">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                     {attemptQuestions.length > 0 && (
                       <span>
                         TN/ĐS:{" "}
-                        <strong className="text-[#111827]">
+                        <strong className="text-[#161514]">
                           {fmtPts(objectiveScore)}/{fmtPts(objectiveMaxScore)}
                         </strong>
                       </span>
@@ -1734,7 +1725,7 @@ export function SubmissionGradingWorkspace({
                     {vivaMaxScore > 0 && (
                       <span>
                         Vấn đáp:{" "}
-                        <strong className="text-[#111827]">
+                        <strong className="text-[#161514]">
                           {fmtPts(clampedVivaScore)}/{fmtPts(vivaMaxScore)}
                         </strong>
                       </span>
@@ -1742,7 +1733,7 @@ export function SubmissionGradingWorkspace({
                     {essayQuestions.length > 0 && essayMaxScore > 0 && (
                       <span>
                         Tự luận:{" "}
-                        <strong className="text-[#111827]">
+                        <strong className="text-[#161514]">
                           {fmtPts(essayTotalScore)}/{fmtPts(essayMaxScore)}
                         </strong>
                       </span>
@@ -1750,14 +1741,14 @@ export function SubmissionGradingWorkspace({
                   </div>
                 </div>
 
-                <div className="mt-2 flex items-center justify-between gap-3">
+                <div className="mt-2.5 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-bold text-[#50635D]">
+                    <p className="text-[11px] font-bold text-[#55585C]">
                       Tổng điểm cuối cùng
                     </p>
-                    <p className="text-xl font-extrabold tracking-tight text-[#1B3B2E]">
+                    <p className="text-2xl font-extrabold tracking-tight text-[#161514]">
                       {fmtPts(finalTotalScore)}{" "}
-                      <span className="text-xs font-bold text-[#50635D]">
+                      <span className="text-xs font-bold text-[#55585C]">
                         / {fmtPts(effectiveTotalMax)}đ
                       </span>
                     </p>
@@ -1767,12 +1758,12 @@ export function SubmissionGradingWorkspace({
                     type="button"
                     disabled={isFinalizing}
                     onClick={() => void handleFinalizeScore()}
-                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#1B3B2E] px-4 text-xs font-extrabold text-white transition hover:bg-[#142D23] disabled:opacity-60 sm:text-sm"
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#161514] px-5 text-xs font-extrabold text-white transition hover:bg-[#3A3834] disabled:opacity-60 sm:text-sm"
                   >
                     {isFinalizing ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <CheckCircle2 className="h-4 w-4" />
+                      <CheckCircle2 className="h-4 w-4 text-[#CBF71F]" />
                     )}
                     {isFinalized ? "Chốt lại điểm" : "Xác nhận & Chốt điểm"}
                   </button>
@@ -1791,7 +1782,7 @@ export function SubmissionGradingWorkspace({
         maxWidthClass="max-w-4xl"
       >
         {lightboxImage && (
-          <div className="overflow-hidden rounded-xl border border-[#E2E8E4] bg-[#F9FAF9]">
+          <div className="overflow-hidden rounded-[18px] border border-[#E9EAE5] bg-[#F8F9F4]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={lightboxImage.url}
@@ -1816,7 +1807,7 @@ export function SubmissionGradingWorkspace({
             <button
               type="button"
               onClick={() => setReviewRecord(null)}
-              className="rounded-xl px-4 py-2 text-sm font-semibold text-[#50635D] hover:bg-[#F3F6F4]"
+              className="rounded-full border border-[#E9EAE5] px-4 py-2 text-sm font-bold text-[#55585C] hover:bg-[#F8F9F4]"
             >
               Huỷ
             </button>
@@ -1824,7 +1815,7 @@ export function SubmissionGradingWorkspace({
               type="submit"
               form="lecturer-viva-review-form"
               disabled={isSavingVivaReview}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1B3B2E] px-5 py-2 text-sm font-bold text-white disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-full bg-[#161514] px-5 py-2 text-sm font-extrabold text-white disabled:opacity-60"
             >
               {isSavingVivaReview && (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1840,11 +1831,11 @@ export function SubmissionGradingWorkspace({
             onSubmit={(e) => void handleSaveVivaReview(e)}
             className="space-y-4"
           >
-            <div className="text-sm font-semibold text-[#111827]">
+            <div className="text-sm font-semibold text-[#161514]">
               <LatexText text={reviewRecord.question} />
             </div>
-            <div className="rounded-xl border border-[#C8DEC1] bg-[#EDF6ED]/60 p-3 text-xs text-[#111827]">
-              <strong className="text-[#1B3B2E]">Sinh viên trả lời:</strong>{" "}
+            <div className="rounded-[16px] bg-[#F2FFC4] p-3 text-xs text-[#161514]">
+              <strong className="font-extrabold">Sinh viên trả lời:</strong>{" "}
               {reviewRecord.studentAnswer?.trim() ? (
                 <LatexText text={reviewRecord.studentAnswer.trim()} />
               ) : (
@@ -1855,10 +1846,10 @@ export function SubmissionGradingWorkspace({
               <button
                 type="button"
                 onClick={() => setIsCorrectDraft(true)}
-                className={`inline-flex items-center gap-1 rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1 rounded-full border px-4 py-2 text-xs font-extrabold transition ${
                   isCorrectDraft === true
-                    ? "border-[#16A34A] bg-[#16A34A] text-white"
-                    : "border-[#E2E8E4] bg-white text-[#111827]"
+                    ? "border-[#161514] bg-[#CBF71F] text-[#161514]"
+                    : "border-[#E9EAE5] bg-white text-[#161514]"
                 }`}
               >
                 <Check className="h-3.5 w-3.5" />
@@ -1867,35 +1858,35 @@ export function SubmissionGradingWorkspace({
               <button
                 type="button"
                 onClick={() => setIsCorrectDraft(false)}
-                className={`rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                className={`rounded-full border px-4 py-2 text-xs font-extrabold transition ${
                   isCorrectDraft === false
-                    ? "border-[#DC2626] bg-[#DC2626] text-white"
-                    : "border-[#E2E8E4] bg-white text-[#111827]"
+                    ? "border-[#161514] bg-[#FF6BDD] text-[#161514]"
+                    : "border-[#E9EAE5] bg-white text-[#161514]"
                 }`}
               >
                 Chưa đạt
               </button>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#111827]">
+              <label className="mb-1 block text-xs font-bold text-[#161514]">
                 Đáp án / Gợi ý chuẩn
               </label>
               <textarea
                 rows={2}
                 value={expectedDraft}
                 onChange={(e) => setExpectedDraft(e.target.value)}
-                className="w-full rounded-xl border border-[#CFD8D3] px-3.5 py-2 text-sm outline-none focus:border-[#1B3B2E]"
+                className="w-full rounded-[16px] border border-[#E9EAE5] bg-[#F8F9F4] px-3.5 py-2 text-sm outline-none focus:border-[#161514] focus:bg-white"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-[#111827]">
+              <label className="mb-1 block text-xs font-bold text-[#161514]">
                 Nhận xét của Giảng viên
               </label>
               <textarea
                 rows={2}
                 value={lecturerNoteDraft}
                 onChange={(e) => setLecturerNoteDraft(e.target.value)}
-                className="w-full rounded-xl border border-[#CFD8D3] px-3.5 py-2 text-sm outline-none focus:border-[#1B3B2E]"
+                className="w-full rounded-[16px] border border-[#E9EAE5] bg-[#F8F9F4] px-3.5 py-2 text-sm outline-none focus:border-[#161514] focus:bg-white"
               />
             </div>
           </form>
@@ -1918,10 +1909,10 @@ function FilterPill({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
+      className={`rounded-full border px-4 py-1.5 text-xs font-extrabold transition ${
         active
-          ? "border-[#1B3B2E] bg-[#1B3B2E] text-white"
-          : "border-[#E2E8E4] bg-white text-[#374151] hover:border-[#1B3B2E] hover:bg-[#EDF6ED]"
+          ? "border-[#161514] bg-[#161514] text-white"
+          : "border-white/80 bg-white text-[#161514] hover:border-[#161514]"
       }`}
     >
       {label}

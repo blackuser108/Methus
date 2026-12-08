@@ -65,43 +65,43 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8F7] text-[#111827]">
+    <div className="min-h-screen bg-[#F8F9F4] text-[#161514]">
       <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col lg:flex-row">
-        {/* Desktop Sidebar */}
-        <aside className="hidden w-[240px] shrink-0 flex-col border-r border-[#E2E8E4] bg-white px-3.5 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen">
-          <div className="px-2">
-            <MethusLogo href={navItems[0]?.href ?? "/"} />
+        {/* Desktop Sidebar (Figma 50:8 / 50:507 / 51:2969 — 256px white) */}
+        <aside className="hidden w-[256px] shrink-0 flex-col border-r border-[#E9EAE5] bg-white px-6 py-7 lg:sticky lg:top-0 lg:flex lg:h-screen">
+          <div className="pb-6">
+            <MethusLogo href={navItems[0]?.href ?? "/"} subtitle={roleTitle} />
           </div>
-          <p className="mt-6 mb-2 px-2 text-[11px] font-bold tracking-widest text-[#6B7280] uppercase">
-            {roleTitle}
-          </p>
-          <nav className="flex flex-col gap-1" aria-label="Điều hướng chính">
+
+          <nav className="flex flex-col gap-2" aria-label="Điều hướng chính">
             {navItems.map((item) => {
               const active = isActive(item);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                  className={`flex min-h-[44px] items-center gap-3 rounded-[16px] px-4 py-2.5 text-sm font-semibold transition ${
                     active
-                      ? "border border-[#C8DEC1] bg-[#EDF6ED] font-bold text-[#1B3B2E]"
-                      : "border border-transparent text-[#374151] hover:bg-[#F3F6F4] hover:text-[#1B3B2E]"
+                      ? "bg-[#CBF71F] font-bold text-[#161514]"
+                      : "text-[#55585C] hover:bg-[#F8F9F4] hover:text-[#161514]"
                   }`}
                 >
                   <span className="shrink-0">{item.icon}</span>
-                  <span className="truncate">{item.label}</span>
+                  <span className="leading-snug">{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          <div className="mt-auto border-t border-[#E2E8E4] pt-4 text-xs text-[#6B7280]">
-            <p className="px-2 font-medium text-[#374151]">Methus Platform</p>
-            <p className="mt-0.5 px-2 text-[11px]">{roleSubtitle}</p>
+          <div className="mt-auto border-t border-[#E9EAE5] pt-5 text-xs text-[#55585C]">
+            <p className="font-bold text-[#55585C]">Methus Platform</p>
+            <p className="mt-1 text-xs leading-relaxed text-[#55585C]">
+              {roleSubtitle}
+            </p>
             <button
               type="button"
               onClick={() => void signOut()}
-              className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2]"
+              className="mt-3 inline-flex items-center gap-2 rounded-full px-2 py-1.5 text-xs font-bold text-[#55585C] transition hover:bg-[#FEF2F2] hover:text-[#DC2626]"
             >
               <LogOut className="h-3.5 w-3.5" />
               Đăng xuất
@@ -111,14 +111,14 @@ export function AppShell({
 
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Top AppBar */}
-          <header className="sticky top-0 z-30 border-b border-[#E2E8E4] bg-white/95 backdrop-blur-sm">
-            <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-              <div className="flex items-center gap-3">
+          {/* Top Bar */}
+          <header className="sticky top-0 z-30 border-b border-[#E9EAE5] bg-[#F8F9F4]/90 backdrop-blur-md">
+            <div className="flex min-h-[72px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-10">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="lg:hidden">
                   <MethusLogo href={navItems[0]?.href ?? "/"} size="sm" />
                 </div>
-                <span className="hidden text-sm font-medium text-[#6B7280] lg:inline">
+                <span className="hidden truncate text-sm font-medium text-[#55585C] lg:inline">
                   {headerSubtitle ?? roleSubtitle}
                 </span>
               </div>
@@ -131,7 +131,8 @@ export function AppShell({
                     onClick={onRefresh}
                     disabled={isRefreshing}
                     title="Làm mới dữ liệu"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8E4] bg-white text-[#1B3B2E] transition hover:bg-[#EDF6ED] disabled:opacity-50"
+                    aria-label="Làm mới dữ liệu"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#E9EAE5] bg-white text-[#161514] transition hover:bg-[#F2FFC4] disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
@@ -143,13 +144,13 @@ export function AppShell({
                   <button
                     type="button"
                     onClick={() => setMenuOpen((v) => !v)}
-                    className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-right transition hover:bg-[#F3F6F4]"
+                    className="flex items-center gap-3 rounded-full border border-[#E9EAE5] bg-white py-1.5 pl-4 pr-2 text-right transition hover:border-[#161514]"
                   >
-                    <div className="hidden max-w-[180px] sm:block">
-                      <p className="truncate text-sm font-bold leading-tight text-[#111827]">
+                    <div className="hidden max-w-[160px] sm:block">
+                      <p className="truncate text-xs leading-tight text-[#55585C]">
                         {roleTitle}
                       </p>
-                      <p className="truncate text-xs leading-tight text-[#6B7280]">
+                      <p className="truncate text-sm font-bold leading-tight text-[#161514]">
                         {profile?.fullName ?? ""}
                       </p>
                     </div>
@@ -158,43 +159,43 @@ export function AppShell({
                       avatarUrl={profile?.avatarUrl}
                       size="md"
                     />
-                    <ChevronDown className="h-4 w-4 text-[#6B7280]" />
+                    <ChevronDown className="mr-1 h-4 w-4 text-[#55585C]" />
                   </button>
 
                   {menuOpen && (
-                    <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[#E2E8E4] bg-white p-1.5 shadow-xl">
-                      <div className="border-b border-[#E2E8E4] px-3 py-2 sm:hidden">
-                        <p className="truncate text-sm font-bold text-[#111827]">
+                    <div className="absolute right-0 mt-2 w-60 rounded-[20px] border border-[#E9EAE5] bg-white p-2 shadow-xl">
+                      <div className="border-b border-[#E9EAE5] px-3 py-2 sm:hidden">
+                        <p className="truncate text-sm font-bold text-[#161514]">
                           {profile?.fullName}
                         </p>
-                        <p className="truncate text-xs text-[#6B7280]">
+                        <p className="truncate text-xs text-[#55585C]">
                           {profile?.email}
                         </p>
                       </div>
                       <Link
                         href={settingsHref}
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#111827] hover:bg-[#F3F6F4]"
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#161514] hover:bg-[#F8F9F4]"
                       >
-                        <Settings className="h-4 w-4 text-[#1B3B2E]" />
+                        <Settings className="h-4 w-4 text-[#161514]" />
                         Cài đặt tài khoản
                       </Link>
                       <Link
                         href="/update-password"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#111827] hover:bg-[#F3F6F4]"
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#161514] hover:bg-[#F8F9F4]"
                       >
-                        <KeyRound className="h-4 w-4 text-[#1B3B2E]" />
+                        <KeyRound className="h-4 w-4 text-[#161514]" />
                         Đổi mật khẩu
                       </Link>
-                      <div className="my-1 border-t border-[#E2E8E4]" />
+                      <div className="my-1.5 border-t border-[#E9EAE5]" />
                       <button
                         type="button"
                         onClick={() => {
                           setMenuOpen(false);
                           void signOut();
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-[#DC2626] hover:bg-[#FEF2F2]"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#DC2626] hover:bg-[#FEF2F2]"
                       >
                         <LogOut className="h-4 w-4" />
                         Đăng xuất
@@ -205,9 +206,9 @@ export function AppShell({
               </div>
             </div>
 
-            {/* Mobile Horizontal Nav Bar */}
+            {/* Mobile Horizontal Pill Nav Bar */}
             <nav
-              className="flex gap-1 overflow-x-auto border-t border-[#E2E8E4] bg-[#F9FAF9] px-3 py-2 lg:hidden"
+              className="flex gap-2 overflow-x-auto border-t border-[#E9EAE5] bg-white px-4 py-2.5 lg:hidden"
               aria-label="Điều hướng di động"
             >
               {navItems.map((item) => {
@@ -216,10 +217,10 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition ${
                       active
-                        ? "bg-[#1B3B2E] text-white"
-                        : "bg-white text-[#374151] border border-[#E2E8E4]"
+                        ? "bg-[#CBF71F] text-[#161514]"
+                        : "border border-[#E9EAE5] bg-[#F8F9F4] text-[#55585C]"
                     }`}
                   >
                     {item.icon}
@@ -231,10 +232,10 @@ export function AppShell({
           </header>
 
           {/* Main Content */}
-          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-6xl">
+          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+            <div className="mx-auto max-w-[1120px]">
               {warning && (
-                <div className="mb-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#991B1B]">
+                <div className="mb-5 rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs font-medium text-[#991B1B]">
                   {warning}
                 </div>
               )}

@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   GraduationCap,
   BookOpenCheck,
+  AlertCircle,
   Settings,
 } from "lucide-react";
 import { AppShell, type ShellNavItem } from "@/components/ui/AppShell";
@@ -17,19 +18,19 @@ const STUDENT_NAV: ShellNavItem[] = [
     exact: true,
   },
   {
+    href: "/sv/kip-thi",
+    label: "Ngân hàng đề / Chẩn đoán",
+    icon: <BookOpenCheck className="h-4 w-4" />,
+  },
+  {
     href: "/sv/lop",
     label: "Lớp học",
     icon: <GraduationCap className="h-4 w-4" />,
   },
   {
-    href: "/sv/kip-thi",
-    label: "Kíp thi",
-    icon: <BookOpenCheck className="h-4 w-4" />,
-  },
-  {
     href: "/sv/cau-sai",
     label: "Câu sai",
-    icon: <BookOpenCheck className="h-4 w-4" />,
+    icon: <AlertCircle className="h-4 w-4" />,
   },
   {
     href: "/sv/cai-dat",

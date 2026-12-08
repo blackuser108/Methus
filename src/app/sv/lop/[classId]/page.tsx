@@ -143,18 +143,18 @@ export default function StudentClassDetailPage() {
         <div>
           <Link
             href="/sv/lop"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#50635D] hover:text-[#1B3B2E]"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#55585C] hover:text-[#161514]"
           >
             <ArrowLeft className="h-4 w-4" />
             Quay lại danh sách lớp
           </Link>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#111827]">
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#161514]">
             {classModel
               ? `Mã lớp ${getClassCodeLabel(classModel)} — ${classModel.name}`
               : "Chi tiết lớp học"}
           </h1>
           {classModel && (
-            <p className="mt-0.5 text-sm text-[#6B7280]">
+            <p className="mt-0.5 text-sm text-[#55585C]">
               HK {classModel.semester}
               {classModel.course ? ` • ${classModel.course.name}` : ""}
               {classModel.room ? ` • Phòng ${classModel.room}` : ""}
@@ -164,10 +164,10 @@ export default function StudentClassDetailPage() {
 
         {isLoading ? (
           <div className="flex justify-center py-14">
-            <Loader2 className="h-7 w-7 animate-spin text-[#1B3B2E]" />
+            <Loader2 className="h-7 w-7 animate-spin text-[#161514]" />
           </div>
         ) : assignments.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E8E4] bg-white p-10 text-center text-sm text-[#6B7280]">
+          <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-10 text-center text-sm text-[#55585C]">
             Lớp học chưa có kíp thi / bài tập nào.
           </div>
         ) : (
@@ -195,7 +195,7 @@ export default function StudentClassDetailPage() {
 
               let statusBadgeText = "Chưa làm bài";
               let statusBadgeCls =
-                "border-[#E2E8E4] bg-[#F3F4F6] text-[#4B5563]";
+                "border-[#E9EAE5] bg-[#F3F4F6] text-[#4B5563]";
               let statusIcon: "done" | "pending" | "none" = "none";
 
               if (activeDraft) {
@@ -218,7 +218,7 @@ export default function StudentClassDetailPage() {
                   ? "Đã chấm"
                   : "AI chấm, chờ Giảng viên chốt";
                 statusBadgeCls = breakdown.isFinalized
-                  ? "border-[#B7D8BA] bg-[#EDF6ED] text-[#15803D]"
+                  ? "border-[#B7D8BA] bg-[#F2FFC4] text-[#15803D]"
                   : "border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]";
                 statusIcon = breakdown.isFinalized ? "done" : "pending";
               }
@@ -238,26 +238,26 @@ export default function StudentClassDetailPage() {
               return (
                 <article
                   key={assignment.id}
-                  className="overflow-hidden rounded-2xl border border-[#E2E8E4] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.03)] transition hover:border-[#C8DEC1]"
+                  className="overflow-hidden rounded-[24px] border border-[#E9EAE5] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.03)] transition hover:border-[#C8DEC1]"
                 >
                   <div className="p-5">
                     {/* Header: Index + Title + Meta + Status Pill */}
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex min-w-0 items-start gap-3.5">
-                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDF6ED] text-sm font-extrabold text-[#1B3B2E]">
+                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F2FFC4] text-sm font-extrabold text-[#161514]">
                           {index + 1}
                         </span>
                         <div className="min-w-0">
-                          <h2 className="text-base font-extrabold tracking-tight text-[#111827]">
+                          <h2 className="text-base font-extrabold tracking-tight text-[#161514]">
                             {assignment.title}
                           </h2>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B7280]">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#55585C]">
                             <span className="inline-flex items-center gap-1.5">
-                              <FileText className="h-3.5 w-3.5 text-[#50635D]" />
+                              <FileText className="h-3.5 w-3.5 text-[#55585C]" />
                               {structureText}
                             </span>
                             <span className="inline-flex items-center gap-1.5">
-                              <CalendarClock className="h-3.5 w-3.5 text-[#50635D]" />
+                              <CalendarClock className="h-3.5 w-3.5 text-[#55585C]" />
                               {scheduleText}
                             </span>
                           </div>
@@ -284,16 +284,16 @@ export default function StudentClassDetailPage() {
                           {/* 1. Điểm trắc nghiệm */}
                           <div className="rounded-xl border border-[#E5EAE7] bg-[#FAFBF9] p-3">
                             <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-[11px] font-bold text-[#50635D]">
+                              <span className="text-[11px] font-bold text-[#55585C]">
                                 Điểm trắc nghiệm
                               </span>
-                              <span className="rounded-md bg-[#EDF6ED] px-1.5 py-0.5 text-[10px] font-bold text-[#15803D]">
+                              <span className="rounded-md bg-[#F2FFC4] px-1.5 py-0.5 text-[10px] font-bold text-[#15803D]">
                                 Đã chấm
                               </span>
                             </div>
                             <p className="mt-1.5 text-lg font-extrabold tracking-tight text-[#15803D]">
                               {fmtPts(breakdown.objectiveScore)}
-                              <span className="text-xs font-semibold text-[#6B7280]">
+                              <span className="text-xs font-semibold text-[#55585C]">
                                 /{fmtPts(breakdown.objectiveMaxScore)}đ
                               </span>
                             </p>
@@ -308,13 +308,13 @@ export default function StudentClassDetailPage() {
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-[11px] font-bold text-[#50635D]">
+                              <span className="text-[11px] font-bold text-[#55585C]">
                                 Điểm vấn đáp
                               </span>
                               <span
                                 className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
                                   breakdown.vivaStatus === "Đã chấm"
-                                    ? "bg-[#EDF6ED] text-[#15803D]"
+                                    ? "bg-[#F2FFC4] text-[#15803D]"
                                     : "bg-[#FEF3C7] text-[#92400E]"
                                 }`}
                               >
@@ -337,14 +337,14 @@ export default function StudentClassDetailPage() {
                               ) : breakdown.vivaScore != null ? (
                                 <>
                                   {fmtPts(breakdown.vivaScore)}
-                                  <span className="text-xs font-semibold text-[#6B7280]">
+                                  <span className="text-xs font-semibold text-[#55585C]">
                                     /{fmtPts(breakdown.vivaMaxScore)}đ
                                   </span>
                                 </>
                               ) : (
                                 <span className="text-sm font-bold text-[#1D4ED8]">
                                   Chờ chấm{" "}
-                                  <span className="text-xs font-semibold text-[#6B7280]">
+                                  <span className="text-xs font-semibold text-[#55585C]">
                                     (/{fmtPts(breakdown.vivaMaxScore)}đ)
                                   </span>
                                 </span>
@@ -363,14 +363,14 @@ export default function StudentClassDetailPage() {
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-[11px] font-bold text-[#50635D]">
+                              <span className="text-[11px] font-bold text-[#55585C]">
                                 Điểm tự luận
                               </span>
                               {breakdown.essayMaxScore > 0 ? (
                                 <span
                                   className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
                                     breakdown.essayStatus === "Đã chấm"
-                                      ? "bg-[#EDF6ED] text-[#15803D]"
+                                      ? "bg-[#F2FFC4] text-[#15803D]"
                                       : "bg-[#FEF3C7] text-[#92400E]"
                                   }`}
                                 >
@@ -379,7 +379,7 @@ export default function StudentClassDetailPage() {
                                     : "AI chấm · Chờ GV"}
                                 </span>
                               ) : (
-                                <span className="rounded-md bg-[#F3F4F6] px-1.5 py-0.5 text-[10px] font-semibold text-[#6B7280]">
+                                <span className="rounded-md bg-[#F3F4F6] px-1.5 py-0.5 text-[10px] font-semibold text-[#55585C]">
                                   Không có
                                 </span>
                               )}
@@ -398,14 +398,14 @@ export default function StudentClassDetailPage() {
                               ) : breakdown.essayScore != null ? (
                                 <>
                                   {fmtPts(breakdown.essayScore)}
-                                  <span className="text-xs font-semibold text-[#6B7280]">
+                                  <span className="text-xs font-semibold text-[#55585C]">
                                     /{fmtPts(breakdown.essayMaxScore)}đ
                                   </span>
                                 </>
                               ) : (
                                 <span className="text-sm font-bold text-[#B45309]">
                                   Chờ chấm{" "}
-                                  <span className="text-xs font-semibold text-[#6B7280]">
+                                  <span className="text-xs font-semibold text-[#55585C]">
                                     (/{fmtPts(breakdown.essayMaxScore)}đ)
                                   </span>
                                 </span>
@@ -414,9 +414,9 @@ export default function StudentClassDetailPage() {
                           </div>
 
                           {/* 4. Tổng điểm */}
-                          <div className="rounded-xl border border-[#B7D8BA] bg-[#EDF6ED] p-3">
+                          <div className="rounded-xl border border-[#B7D8BA] bg-[#F2FFC4] p-3">
                             <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-[11px] font-extrabold text-[#1B3B2E]">
+                              <span className="text-[11px] font-extrabold text-[#161514]">
                                 Tổng điểm
                               </span>
                               <span
@@ -431,18 +431,18 @@ export default function StudentClassDetailPage() {
                                   : "Chờ GV chốt"}
                               </span>
                             </div>
-                            <p className="mt-1.5 text-lg font-extrabold tracking-tight text-[#1B3B2E]">
+                            <p className="mt-1.5 text-lg font-extrabold tracking-tight text-[#161514]">
                               {breakdown.totalScore != null ? (
                                 <>
                                   {fmtPts(breakdown.totalScore)}
-                                  <span className="text-xs font-semibold text-[#50635D]">
+                                  <span className="text-xs font-semibold text-[#55585C]">
                                     /{fmtPts(breakdown.totalMaxScore)}đ
                                   </span>
                                 </>
                               ) : (
-                                <span className="text-sm font-bold text-[#1B3B2E]">
+                                <span className="text-sm font-bold text-[#161514]">
                                   Chờ chốt{" "}
-                                  <span className="text-xs font-semibold text-[#50635D]">
+                                  <span className="text-xs font-semibold text-[#55585C]">
                                     (/{fmtPts(breakdown.totalMaxScore)}đ)
                                   </span>
                                 </span>
@@ -463,7 +463,7 @@ export default function StudentClassDetailPage() {
 
                   {/* Footer Action Bar (Full Width, Clean Alignment) */}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EDF1EE] bg-[#FAFBF9] px-5 py-3">
-                    <p className="text-xs text-[#6B7280]">
+                    <p className="text-xs text-[#55585C]">
                       {sub
                         ? `Đã nộp bài lúc ${formatDateTimeVi(sub.submittedAt)}`
                         : activeDraft
@@ -485,7 +485,7 @@ export default function StudentClassDetailPage() {
                           onClick={() =>
                             handleStartExamClick(assignment, config)
                           }
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#142D23] disabled:bg-[#D1D5DB] disabled:text-[#6B7280] sm:text-sm"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#161514] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#3A3834] disabled:bg-[#D1D5DB] disabled:text-[#55585C] sm:text-sm"
                         >
                           <Play className="h-4 w-4" />
                           {activeDraft
@@ -499,7 +499,7 @@ export default function StudentClassDetailPage() {
                       ) : !interviewCompleted ? (
                         <Link
                           href={`/sv/lop/${classId}/bai-tap/${assignment.id}/van-dap`}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#142D23] sm:text-sm"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#161514] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#3A3834] sm:text-sm"
                         >
                           <Brain className="h-4 w-4" />
                           Làm vấn đáp
@@ -507,7 +507,7 @@ export default function StudentClassDetailPage() {
                       ) : (
                         <Link
                           href={`/sv/lop/${classId}/bai-tap/${assignment.id}/ket-qua`}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#142D23] sm:text-sm"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#161514] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#3A3834] sm:text-sm"
                         >
                           <Eye className="h-4 w-4" />
                           Xem điểm và bài làm
@@ -532,7 +532,7 @@ export default function StudentClassDetailPage() {
             <button
               type="button"
               onClick={() => setConfirmTarget(null)}
-              className="rounded-xl px-4 py-2 text-sm font-semibold text-[#50635D] hover:bg-[#F3F6F4]"
+              className="rounded-xl px-4 py-2 text-sm font-semibold text-[#55585C] hover:bg-[#F3F6F4]"
             >
               Huỷ
             </button>
@@ -554,7 +554,7 @@ export default function StudentClassDetailPage() {
                 setConfirmTarget(null);
                 router.push(`/sv/lop/${classId}/bai-tap/${aid}/lam-bai`);
               }}
-              className="rounded-xl bg-[#1B3B2E] px-5 py-2 text-sm font-bold text-white hover:bg-[#142D23]"
+              className="rounded-xl bg-[#161514] px-5 py-2 text-sm font-bold text-white hover:bg-[#3A3834]"
             >
               Xác nhận & Bật toàn màn hình
             </button>
@@ -564,10 +564,10 @@ export default function StudentClassDetailPage() {
         {confirmTarget && (
           <div className="space-y-4 text-sm">
             <div>
-              <p className="mb-1.5 text-xs font-bold text-[#1B3B2E] uppercase">
+              <p className="mb-1.5 text-xs font-bold text-[#161514] uppercase">
                 Thông tin thí sinh
               </p>
-              <div className="space-y-1 text-[#111827]">
+              <div className="space-y-1 text-[#161514]">
                 <p>
                   <strong>Họ và tên:</strong> {profile.fullName}
                 </p>
@@ -580,11 +580,11 @@ export default function StudentClassDetailPage() {
               </div>
             </div>
 
-            <div className="border-t border-[#E2E8E4] pt-3">
-              <p className="mb-1.5 text-xs font-bold text-[#1B3B2E] uppercase">
+            <div className="border-t border-[#E9EAE5] pt-3">
+              <p className="mb-1.5 text-xs font-bold text-[#161514] uppercase">
                 Thông tin kíp thi
               </p>
-              <div className="space-y-1 text-[#111827]">
+              <div className="space-y-1 text-[#161514]">
                 <p>
                   <strong>Lớp học:</strong> {classModel?.name}
                 </p>

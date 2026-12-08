@@ -11,9 +11,9 @@ interface UserAvatarProps {
 }
 
 const SIZE_MAP = {
-  sm: "h-8 w-8 text-xs",
-  md: "h-10 w-10 text-sm",
-  lg: "h-13 w-13 text-lg",
+  sm: "h-9 w-9 text-xs",
+  md: "h-11 w-11 text-sm",
+  lg: "h-16 w-16 text-xl",
   xl: "h-24 w-24 text-2xl",
 };
 
@@ -29,7 +29,7 @@ export function UserAvatar({
 
   return (
     <div
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#E2E8E4] bg-[#EDF6ED] font-extrabold text-[#1B3B2E] ${SIZE_MAP[size]} ${className}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#FF6BDD] font-bold text-[#161514] ${SIZE_MAP[size]} ${className}`}
     >
       {showImg ? (
         // eslint-disable-next-line @next/next/no-img-element
