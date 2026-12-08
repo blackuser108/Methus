@@ -19,6 +19,7 @@ VerifyType = Literal[
     "determinant",
     "rank",
     "linear_system",
+    "subspace_basis",
     "other",
 ]
 VerifyStatus = Literal["verified_correct", "verified_incorrect", "unverifiable"]
@@ -123,6 +124,7 @@ class SympyVerifyRequest(_Req):
     # limit:      {"expr", "variable", "point", "direction": "+-"|"+"|"-"}
     # derivative: {"expr", "variable", "order"?: 1, "at"?: point}
     # integral:   {"expr", "variable", "lower"?, "upper"?}  (no bounds => indefinite, +C allowed)
+    # linear algebra: see CONTRACT.md section 4
     problem_spec: dict[str, Any] = Field(default_factory=dict)
     expected_answer: str = Field(default="", max_length=1000)
     student_final_answer: Optional[str] = Field(default=None, max_length=2000)

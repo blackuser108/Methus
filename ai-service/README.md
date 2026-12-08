@@ -1,6 +1,6 @@
 # Methus AI Service (FastAPI + Gemini + SymPy)
 
-Dịch vụ AI cho dự án **Methus** (Giải tích 1: giới hạn, đạo hàm, tích phân).
+Dịch vụ AI cho dự án **Methus** (Giải tích 1 và Đại số tuyến tính).
 
 ## 1. Chạy local
 ```powershell
@@ -16,8 +16,11 @@ uvicorn main:app --reload --port 8080
 ```powershell
 cd ai-service
 pip install pytest
-pytest -q
+python -m pytest -q
 ```
+Phiên bản thư viện được khóa trong `requirements.txt`. Không tự nâng `fastapi` hoặc `opentelemetry-api`: cặp 0.165.1 và 1.46.0 làm mọi request lỗi 500.
+
+**Hạn mức Gemini:** gói miễn phí đo ngày 08/12/2026 chỉ cho 20 lượt/ngày mỗi project với `gemini-3.5-flash`. Nhiều key trong cùng project dùng chung hạn mức này. Vì vậy model mặc định là `gemini-3.5-flash-lite`; đổi bằng biến `GEMINI_MODEL`.
 
 ## 3. Chạy Docker
 ```bash
@@ -37,7 +40,7 @@ gcloud run deploy methus-ai \
   --region asia-southeast1 \
   --allow-unauthenticated \
   --timeout 60 \
-  --set-env-vars "APP_ENV=production,GEMINI_MODEL=gemini-3.5-flash,IMAGE_URL_ALLOWED_HOSTS=*.supabase.co" \
+  --set-env-vars "APP_ENV=production,GEMINI_MODEL=gemini-3.5-flash-lite,IMAGE_URL_ALLOWED_HOSTS=*.supabase.co" \
   --set-secrets "AI_SERVICE_KEY=AI_SERVICE_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest"
 ```
 
@@ -60,4 +63,4 @@ curl -s -X POST http://localhost:8080/v1/verify/sympy \
     "confirmed_steps": []
   }'
 ```
-Xem đầy đủ contract tại [CONTRACT.md](CONTRACT.md) và payload mẫu tại [examples/flow_normal.json](examples/flow_normal.json), [examples/flow_errors_and_unverifiable.json](examples/flow_errors_and_unverifiable.json).
+Xem đầy đủ contract tại [CONTRACT.md](CONTRACT.md) và payload mẫu tại [examples/flow_linear_algebra.json](examples/flow_linear_algebra.json), [examples/flow_normal.json](examples/flow_normal.json), [examples/flow_errors_and_unverifiable.json](examples/flow_errors_and_unverifiable.json).

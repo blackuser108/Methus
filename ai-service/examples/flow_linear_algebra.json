@@ -1,0 +1,892 @@
+{
+  "note": "Chạy thật 08/12/2026 với gemini-3.5-flash-lite (gemini-3.5-flash hết hạn mức ngày). Ảnh là bản in, chưa phải ảnh viết tay. Các ca verify không gọi Gemini.",
+  "verify_cases": [
+    {
+      "name": "gt1_dap_an_tuong_duong",
+      "endpoint": "POST /v1/verify/sympy",
+      "http_status": 200,
+      "request": {
+        "submission_id": "demo-gt1_dap_an_tuong_duong",
+        "subject": "calculus_1",
+        "verify_type": "limit",
+        "problem_spec": {
+          "expr": "(1 - cos(x))/x**2",
+          "variable": "x",
+          "point": "0",
+          "direction": "+-"
+        },
+        "expected_answer": "",
+        "student_final_answer": "0.5",
+        "confirmed_steps": []
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "submission_id": "demo-gt1_dap_an_tuong_duong",
+          "overall_status": "verified_correct",
+          "is_final_equivalent": true,
+          "canonical_expected": "1/2",
+          "canonical_student": "0.500000000000000",
+          "parse_error": null,
+          "step_checks": [],
+          "unverifiable_step_ids": [],
+          "execution_ms": 60,
+          "reference_source": "problem_spec",
+          "reference_note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "gt1_chua_xac_minh",
+      "endpoint": "POST /v1/verify/sympy",
+      "http_status": 200,
+      "request": {
+        "submission_id": "demo-gt1_chua_xac_minh",
+        "subject": "calculus_1",
+        "verify_type": "limit",
+        "problem_spec": {
+          "expr": "(1 - cos(x))/x**2",
+          "variable": "x",
+          "point": "0",
+          "direction": "+-"
+        },
+        "expected_answer": "",
+        "student_final_answer": "giới hạn tồn tại theo nguyên lý kẹp",
+        "confirmed_steps": []
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "submission_id": "demo-gt1_chua_xac_minh",
+          "overall_status": "unverifiable",
+          "is_final_equivalent": null,
+          "canonical_expected": "1/2",
+          "canonical_student": null,
+          "parse_error": "Không phải biểu thức toán (có thể là lập luận bằng lời)",
+          "step_checks": [],
+          "unverifiable_step_ids": [],
+          "execution_ms": 1,
+          "reference_source": "problem_spec",
+          "reference_note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "dstt_nghiem_tham_so_tuong_duong",
+      "endpoint": "POST /v1/verify/sympy",
+      "http_status": 200,
+      "request": {
+        "submission_id": "demo-dstt_nghiem_tham_so_tuong_duong",
+        "subject": "linear_algebra",
+        "verify_type": "linear_system",
+        "problem_spec": {
+          "matrix": [
+            [
+              1,
+              1,
+              1
+            ],
+            [
+              1,
+              -1,
+              1
+            ]
+          ],
+          "rhs": [
+            2,
+            0
+          ],
+          "variables": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "expected_answer": "",
+        "student_final_answer": "x=s, y=1, z=1-s",
+        "confirmed_steps": []
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "submission_id": "demo-dstt_nghiem_tham_so_tuong_duong",
+          "overall_status": "verified_correct",
+          "is_final_equivalent": true,
+          "canonical_expected": "x=1 - t, y=1, z=t",
+          "canonical_student": "x=t, y=1, z=1 - t",
+          "parse_error": null,
+          "step_checks": [],
+          "unverifiable_step_ids": [],
+          "execution_ms": 30,
+          "reference_source": "problem_spec",
+          "reference_note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "dstt_nghiem_sai",
+      "endpoint": "POST /v1/verify/sympy",
+      "http_status": 200,
+      "request": {
+        "submission_id": "demo-dstt_nghiem_sai",
+        "subject": "linear_algebra",
+        "verify_type": "linear_system",
+        "problem_spec": {
+          "matrix": [
+            [
+              1,
+              1,
+              1
+            ],
+            [
+              1,
+              -1,
+              1
+            ]
+          ],
+          "rhs": [
+            2,
+            0
+          ],
+          "variables": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "expected_answer": "",
+        "student_final_answer": "x=1, y=1, z=0",
+        "confirmed_steps": []
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "submission_id": "demo-dstt_nghiem_sai",
+          "overall_status": "verified_incorrect",
+          "is_final_equivalent": false,
+          "canonical_expected": "x=1 - t, y=1, z=t",
+          "canonical_student": "x=1, y=1, z=0",
+          "parse_error": null,
+          "step_checks": [],
+          "unverifiable_step_ids": [],
+          "execution_ms": 6,
+          "reference_source": "problem_spec",
+          "reference_note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "dstt_co_so_tuong_duong",
+      "endpoint": "POST /v1/verify/sympy",
+      "http_status": 200,
+      "request": {
+        "submission_id": "demo-dstt_co_so_tuong_duong",
+        "subject": "linear_algebra",
+        "verify_type": "subspace_basis",
+        "problem_spec": {
+          "kind": "kernel",
+          "matrix": [
+            [
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              1,
+              1
+            ]
+          ]
+        },
+        "expected_answer": "",
+        "student_final_answer": "{(-2,2,-2)}",
+        "confirmed_steps": []
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "submission_id": "demo-dstt_co_so_tuong_duong",
+          "overall_status": "verified_correct",
+          "is_final_equivalent": true,
+          "canonical_expected": "{(1, -1, 1)}",
+          "canonical_student": "{(-2, 2, -2)}",
+          "parse_error": null,
+          "step_checks": [],
+          "unverifiable_step_ids": [],
+          "execution_ms": 2,
+          "reference_source": "problem_spec",
+          "reference_note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "dstt_chua_xac_minh",
+      "endpoint": "POST /v1/verify/sympy",
+      "http_status": 200,
+      "request": {
+        "submission_id": "demo-dstt_chua_xac_minh",
+        "subject": "linear_algebra",
+        "verify_type": "subspace_basis",
+        "problem_spec": {
+          "kind": "kernel",
+          "matrix": [
+            [
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              1,
+              1
+            ]
+          ]
+        },
+        "expected_answer": "",
+        "student_final_answer": "f không đơn ánh nên Ker f khác 0",
+        "confirmed_steps": []
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "submission_id": "demo-dstt_chua_xac_minh",
+          "overall_status": "unverifiable",
+          "is_final_equivalent": null,
+          "canonical_expected": "{(1, -1, 1)}",
+          "canonical_student": null,
+          "parse_error": "Không phải biểu thức toán (có thể là lập luận bằng lời)",
+          "step_checks": [],
+          "unverifiable_step_ids": [],
+          "execution_ms": 1,
+          "reference_source": "problem_spec",
+          "reference_note": null
+        },
+        "error": null
+      }
+    }
+  ],
+  "linear_algebra_flow": [
+    {
+      "name": "la_ocr",
+      "endpoint": "POST /v1/ocr/parse",
+      "latency_sec": 4.18,
+      "http_status": 200,
+      "request": {
+        "submission_id": "demo-la",
+        "question_id": "demo-q",
+        "subject": "linear_algebra",
+        "problem_latex": "\\text{Tìm } X \\text{ biết } AX=B,\\ A=\\begin{pmatrix}1&2\\\\3&5\\end{pmatrix},\\ B=\\begin{pmatrix}4&-1\\\\11&-2\\end{pmatrix}",
+        "image_url": "<signed_url>"
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "submission_id": "demo-la",
+          "ocr_status": "ok",
+          "quality_warning": null,
+          "steps": [
+            {
+              "step_id": "s1",
+              "order": 1,
+              "latex": "A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 5 \\end{pmatrix}, B = \\begin{pmatrix} 4 & -1 \\\\ 11 & -2 \\end{pmatrix}",
+              "sympy_candidate": null,
+              "text_note": "Cho ma trận A và B",
+              "confidence": 0.99,
+              "needs_user_check": false,
+              "was_edited_by_user": false
+            },
+            {
+              "step_id": "s2",
+              "order": 2,
+              "latex": "\\det A = 1 \\cdot 5 - 2 \\cdot 3 = -1 \\neq 0 \\text{ nên A khả nghịch.}",
+              "sympy_candidate": null,
+              "text_note": "Tính định thức của A và kết luận khả nghịch",
+              "confidence": 0.98,
+              "needs_user_check": false,
+              "was_edited_by_user": false
+            },
+            {
+              "step_id": "s3",
+              "order": 3,
+              "latex": "A^{-1} = \\begin{pmatrix} -5 & 2 \\\\ 3 & -1 \\end{pmatrix}",
+              "sympy_candidate": null,
+              "text_note": "Tìm ma trận nghịch đảo A^{-1}",
+              "confidence": 0.98,
+              "needs_user_check": false,
+              "was_edited_by_user": false
+            },
+            {
+              "step_id": "s4",
+              "order": 4,
+              "latex": "X = A^{-1}B = \\begin{pmatrix} -5 & 2 \\\\ 3 & -1 \\end{pmatrix}\\begin{pmatrix} 4 & -1 \\\\ 11 & -2 \\end{pmatrix} = \\begin{pmatrix} 2 & 1 \\\\ 1 & -1 \\end{pmatrix}",
+              "sympy_candidate": null,
+              "text_note": "Tính X bằng cách nhân A^{-1} với B",
+              "confidence": 0.98,
+              "needs_user_check": false,
+              "was_edited_by_user": false
+            }
+          ],
+          "final_answer_latex": "X = \\begin{pmatrix} 2 & 1 \\\\ 1 & -1 \\end{pmatrix}",
+          "final_answer_sympy": "[[2, 1], [1, -1]]",
+          "overall_confidence": 0.98,
+          "model": "gemini-3.5-flash-lite"
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "la_verify",
+      "endpoint": "POST /v1/verify/sympy",
+      "latency_sec": 0.3,
+      "http_status": 200,
+      "request": {
+        "submission_id": "demo-la",
+        "subject": "linear_algebra",
+        "verify_type": "matrix_op",
+        "problem_spec": {
+          "expr": "A**-1*B",
+          "matrices": {
+            "A": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                5
+              ]
+            ],
+            "B": [
+              [
+                4,
+                -1
+              ],
+              [
+                11,
+                -2
+              ]
+            ]
+          }
+        },
+        "expected_answer": "",
+        "student_final_answer": "[[2, 1], [1, -1]]",
+        "confirmed_steps": [
+          {
+            "step_id": "s1",
+            "order": 1,
+            "latex": "A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 5 \\end{pmatrix}, B = \\begin{pmatrix} 4 & -1 \\\\ 11 & -2 \\end{pmatrix}",
+            "sympy_candidate": null,
+            "text_note": "Cho ma trận A và B",
+            "confidence": 0.99,
+            "needs_user_check": false,
+            "was_edited_by_user": false
+          },
+          {
+            "step_id": "s2",
+            "order": 2,
+            "latex": "\\det A = 1 \\cdot 5 - 2 \\cdot 3 = -1 \\neq 0 \\text{ nên A khả nghịch.}",
+            "sympy_candidate": null,
+            "text_note": "Tính định thức của A và kết luận khả nghịch",
+            "confidence": 0.98,
+            "needs_user_check": false,
+            "was_edited_by_user": false
+          },
+          {
+            "step_id": "s3",
+            "order": 3,
+            "latex": "A^{-1} = \\begin{pmatrix} -5 & 2 \\\\ 3 & -1 \\end{pmatrix}",
+            "sympy_candidate": null,
+            "text_note": "Tìm ma trận nghịch đảo A^{-1}",
+            "confidence": 0.98,
+            "needs_user_check": false,
+            "was_edited_by_user": false
+          },
+          {
+            "step_id": "s4",
+            "order": 4,
+            "latex": "X = A^{-1}B = \\begin{pmatrix} -5 & 2 \\\\ 3 & -1 \\end{pmatrix}\\begin{pmatrix} 4 & -1 \\\\ 11 & -2 \\end{pmatrix} = \\begin{pmatrix} 2 & 1 \\\\ 1 & -1 \\end{pmatrix}",
+            "sympy_candidate": null,
+            "text_note": "Tính X bằng cách nhân A^{-1} với B",
+            "confidence": 0.98,
+            "needs_user_check": false,
+            "was_edited_by_user": false
+          }
+        ]
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "submission_id": "demo-la",
+          "overall_status": "verified_correct",
+          "is_final_equivalent": true,
+          "canonical_expected": "[[2, 1], [1, -1]]",
+          "canonical_student": "[[2, 1], [1, -1]]",
+          "parse_error": null,
+          "step_checks": [
+            {
+              "step_id": "s1",
+              "status": "unverifiable",
+              "note": "Bước giải thích bằng lời, bỏ qua kiểm SymPy"
+            },
+            {
+              "step_id": "s2",
+              "status": "unverifiable",
+              "note": "Bước giải thích bằng lời, bỏ qua kiểm SymPy"
+            },
+            {
+              "step_id": "s3",
+              "status": "unverifiable",
+              "note": "Bước giải thích bằng lời, bỏ qua kiểm SymPy"
+            },
+            {
+              "step_id": "s4",
+              "status": "unverifiable",
+              "note": "Bước giải thích bằng lời, bỏ qua kiểm SymPy"
+            }
+          ],
+          "unverifiable_step_ids": [
+            "s1",
+            "s2",
+            "s3",
+            "s4"
+          ],
+          "execution_ms": 3,
+          "reference_source": "problem_spec",
+          "reference_note": null
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "la_generate",
+      "endpoint": "POST /v1/viva/generate",
+      "latency_sec": 3.1,
+      "http_status": 200,
+      "request": {
+        "session_id": "demo-session-la",
+        "submission_id": "demo-la",
+        "question_id": "demo-q",
+        "subject": "linear_algebra",
+        "skill_ids": [
+          "la.matrix.inverse"
+        ],
+        "problem_latex": "\\text{Tìm } X \\text{ biết } AX=B,\\ A=\\begin{pmatrix}1&2\\\\3&5\\end{pmatrix},\\ B=\\begin{pmatrix}4&-1\\\\11&-2\\end{pmatrix}",
+        "confirmed_steps": [
+          {
+            "step_id": "s1",
+            "order": 1,
+            "latex": "A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 5 \\end{pmatrix}, B = \\begin{pmatrix} 4 & -1 \\\\ 11 & -2 \\end{pmatrix}",
+            "sympy_candidate": null,
+            "text_note": "Cho ma trận A và B",
+            "confidence": 0.99,
+            "needs_user_check": false,
+            "was_edited_by_user": false
+          },
+          {
+            "step_id": "s2",
+            "order": 2,
+            "latex": "\\det A = 1 \\cdot 5 - 2 \\cdot 3 = -1 \\neq 0 \\text{ nên A khả nghịch.}",
+            "sympy_candidate": null,
+            "text_note": "Tính định thức của A và kết luận khả nghịch",
+            "confidence": 0.98,
+            "needs_user_check": false,
+            "was_edited_by_user": false
+          },
+          {
+            "step_id": "s3",
+            "order": 3,
+            "latex": "A^{-1} = \\begin{pmatrix} -5 & 2 \\\\ 3 & -1 \\end{pmatrix}",
+            "sympy_candidate": null,
+            "text_note": "Tìm ma trận nghịch đảo A^{-1}",
+            "confidence": 0.98,
+            "needs_user_check": false,
+            "was_edited_by_user": false
+          },
+          {
+            "step_id": "s4",
+            "order": 4,
+            "latex": "X = A^{-1}B = \\begin{pmatrix} -5 & 2 \\\\ 3 & -1 \\end{pmatrix}\\begin{pmatrix} 4 & -1 \\\\ 11 & -2 \\end{pmatrix} = \\begin{pmatrix} 2 & 1 \\\\ 1 & -1 \\end{pmatrix}",
+            "sympy_candidate": null,
+            "text_note": "Tính X bằng cách nhân A^{-1} với B",
+            "confidence": 0.98,
+            "needs_user_check": false,
+            "was_edited_by_user": false
+          }
+        ],
+        "verify_status": "verified_correct",
+        "verify_type": "matrix_op",
+        "problem_spec": {
+          "expr": "A**-1*B",
+          "matrices": {
+            "A": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                5
+              ]
+            ],
+            "B": [
+              [
+                4,
+                -1
+              ],
+              [
+                11,
+                -2
+              ]
+            ]
+          }
+        }
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "session_id": "demo-session-la",
+          "submission_id": "demo-la",
+          "skill_ids": [
+            "la.matrix.inverse"
+          ],
+          "tier1": {
+            "question_id": "91f66146-0183-4018-af18-f9bc0d9b969e",
+            "target_step_id": "s2",
+            "question_type": "condition_check",
+            "prompt_text": "Tại sao việc tính định thức của ma trận A lại là điều kiện cần thiết trước khi giải phương trình ma trận AX = B bằng phương pháp nhân nghịch đảo?",
+            "rubric": [
+              {
+                "criterion_id": "r1",
+                "description": "Nêu được định thức khác 0 đảm bảo ma trận A khả nghịch.",
+                "max_score": 0.5
+              },
+              {
+                "criterion_id": "r2",
+                "description": "Giải thích được hệ quả là tồn tại ma trận nghịch đảo A^{-1} để nhân hai vế.",
+                "max_score": 0.5
+              }
+            ],
+            "source": "ai_generated"
+          },
+          "tier2": {
+            "question_id": "bc21e560-83d1-4d44-86f7-59efdd4c96fd",
+            "source": "ai_generated",
+            "mutation_type": "change_assumption",
+            "prompt_latex": "\\text{Tìm } X \\text{ biết } AX=B, \\ A=\\begin{pmatrix}1&1\\\\2&3\\end{pmatrix}, \\ B=\\begin{pmatrix}2&1\\\\3&2\\end{pmatrix}",
+            "expected_answer_sympy": "[[3, 1], [-1, 0]]",
+            "verify_type": "matrix_op",
+            "sympy_precheck_status": "passed",
+            "fallback_reason": null,
+            "problem_spec": {
+              "expr": "A**-1*B",
+              "matrices": {
+                "A": [
+                  [
+                    "1",
+                    "1"
+                  ],
+                  [
+                    "2",
+                    "3"
+                  ]
+                ],
+                "B": [
+                  [
+                    "2",
+                    "1"
+                  ],
+                  [
+                    "3",
+                    "2"
+                  ]
+                ]
+              }
+            },
+            "bank_item_id": null,
+            "answer_format_hint": "Nhập ma trận kết quả dạng [[a, b], [c, d]]"
+          }
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "la_t1_good",
+      "endpoint": "POST /v1/viva/evaluate",
+      "latency_sec": 1.64,
+      "http_status": 200,
+      "request": {
+        "session_id": "demo-session-la",
+        "tier": 1,
+        "question_id": "91f66146-0183-4018-af18-f9bc0d9b969e",
+        "subject": "linear_algebra",
+        "skill_ids": [
+          "la.matrix.inverse"
+        ],
+        "prompt_text": "Tại sao việc tính định thức của ma trận A lại là điều kiện cần thiết trước khi giải phương trình ma trận AX = B bằng phương pháp nhân nghịch đảo?",
+        "student_answer_text": "det A = -1 khác 0 nên A khả nghịch và A^-1 duy nhất. A đứng bên trái X nên phải nhân A^-1 bên trái cả hai vế để A^-1 A = I; nhân bên phải được AXA^-1 = BA^-1, không rút gọn được vì phép nhân ma trận không giao hoán.",
+        "rubric": [
+          {
+            "criterion_id": "r1",
+            "description": "Nêu được định thức khác 0 đảm bảo ma trận A khả nghịch.",
+            "max_score": 0.5
+          },
+          {
+            "criterion_id": "r2",
+            "description": "Giải thích được hệ quả là tồn tại ma trận nghịch đảo A^{-1} để nhân hai vế.",
+            "max_score": 0.5
+          }
+        ]
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "session_id": "demo-session-la",
+          "tier": 1,
+          "question_id": "91f66146-0183-4018-af18-f9bc0d9b969e",
+          "skill_ids": [
+            "la.matrix.inverse"
+          ],
+          "evidence_type": "viva_tier1",
+          "recommended_weight": 1.0,
+          "sympy_status": "unverifiable",
+          "rubric_score": 1.0,
+          "normalized_score": 1.0,
+          "verdict": "pass",
+          "feedback_for_student": "Bạn đã trả lời rất chính xác về điều kiện khả nghịch của ma trận cũng như lưu ý quan trọng về tính không giao hoán của phép nhân ma trận.",
+          "detected_gap_tag": null,
+          "should_trigger_tier3": false,
+          "tier3_reason_code": null,
+          "evidence_breakdown": [
+            {
+              "evidence_type": "viva_tier1",
+              "weight": 1.0,
+              "score": 1.0,
+              "status": "scored"
+            }
+          ],
+          "tier3_question": null,
+          "grader": "gemini_only"
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "la_t1_bad",
+      "endpoint": "POST /v1/viva/evaluate",
+      "latency_sec": 3.06,
+      "http_status": 200,
+      "request": {
+        "session_id": "demo-session-la",
+        "tier": 1,
+        "question_id": "91f66146-0183-4018-af18-f9bc0d9b969e",
+        "subject": "linear_algebra",
+        "skill_ids": [
+          "la.matrix.inverse"
+        ],
+        "prompt_text": "Tại sao việc tính định thức của ma trận A lại là điều kiện cần thiết trước khi giải phương trình ma trận AX = B bằng phương pháp nhân nghịch đảo?",
+        "student_answer_text": "Nhân bên nào cũng được vì phép nhân ma trận giao hoán.",
+        "rubric": [
+          {
+            "criterion_id": "r1",
+            "description": "Nêu được định thức khác 0 đảm bảo ma trận A khả nghịch.",
+            "max_score": 0.5
+          },
+          {
+            "criterion_id": "r2",
+            "description": "Giải thích được hệ quả là tồn tại ma trận nghịch đảo A^{-1} để nhân hai vế.",
+            "max_score": 0.5
+          }
+        ]
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "session_id": "demo-session-la",
+          "tier": 1,
+          "question_id": "91f66146-0183-4018-af18-f9bc0d9b969e",
+          "skill_ids": [
+            "la.matrix.inverse"
+          ],
+          "evidence_type": "viva_tier1",
+          "recommended_weight": 1.0,
+          "sympy_status": "unverifiable",
+          "rubric_score": 0.0,
+          "normalized_score": 0.0,
+          "verdict": "fail",
+          "feedback_for_student": "Phép nhân ma trận thông thường có tính giao hoán không? Hãy xem lại tính chất của ma trận khả nghịch và mối liên hệ giữa định thức khác 0 với sự tồn tại của ma trận nghịch đảo A^{-1}.",
+          "detected_gap_tag": "matrix_invertibility_and_determinant",
+          "should_trigger_tier3": false,
+          "tier3_reason_code": null,
+          "evidence_breakdown": [
+            {
+              "evidence_type": "viva_tier1",
+              "weight": 1.0,
+              "score": 0.0,
+              "status": "scored"
+            }
+          ],
+          "tier3_question": null,
+          "grader": "gemini_only"
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "la_t2_good",
+      "endpoint": "POST /v1/viva/evaluate",
+      "latency_sec": 1.27,
+      "http_status": 200,
+      "request": {
+        "session_id": "demo-session-la",
+        "tier": 2,
+        "question_id": "bc21e560-83d1-4d44-86f7-59efdd4c96fd",
+        "subject": "linear_algebra",
+        "skill_ids": [
+          "la.matrix.inverse"
+        ],
+        "prompt_text": "\\text{Tìm } X \\text{ biết } AX=B, \\ A=\\begin{pmatrix}1&1\\\\2&3\\end{pmatrix}, \\ B=\\begin{pmatrix}2&1\\\\3&2\\end{pmatrix}",
+        "student_answer_text": "Kết quả của em là [[3, 1], [-1, 0]]",
+        "expected_answer_sympy": "[[3, 1], [-1, 0]]",
+        "verify_type": "matrix_op",
+        "prior_tier1_verdict": "pass"
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "session_id": "demo-session-la",
+          "tier": 2,
+          "question_id": "bc21e560-83d1-4d44-86f7-59efdd4c96fd",
+          "skill_ids": [
+            "la.matrix.inverse"
+          ],
+          "evidence_type": "variant_tier2",
+          "recommended_weight": 1.5,
+          "sympy_status": "verified_correct",
+          "rubric_score": 1.0,
+          "normalized_score": 1.0,
+          "verdict": "pass",
+          "feedback_for_student": "Đáp số của bạn đúng (đã kiểm chứng bằng SymPy). Em đã giải đúng phương trình ma trận. Hãy tiếp tục duy trì phong độ này ở các bài tập tiếp theo!",
+          "detected_gap_tag": null,
+          "should_trigger_tier3": false,
+          "tier3_reason_code": null,
+          "evidence_breakdown": [
+            {
+              "evidence_type": "variant_tier2",
+              "weight": 1.5,
+              "score": 1.0,
+              "status": "scored"
+            },
+            {
+              "evidence_type": "rubric_explanation",
+              "weight": 0.3,
+              "score": 1.0,
+              "status": "scored"
+            }
+          ],
+          "tier3_question": null,
+          "grader": "sympy+gemini"
+        },
+        "error": null
+      }
+    },
+    {
+      "name": "la_t2_bad",
+      "endpoint": "POST /v1/viva/evaluate",
+      "latency_sec": 4.68,
+      "http_status": 200,
+      "request": {
+        "session_id": "demo-session-la",
+        "tier": 2,
+        "question_id": "bc21e560-83d1-4d44-86f7-59efdd4c96fd",
+        "subject": "linear_algebra",
+        "skill_ids": [
+          "la.matrix.inverse"
+        ],
+        "prompt_text": "\\text{Tìm } X \\text{ biết } AX=B, \\ A=\\begin{pmatrix}1&1\\\\2&3\\end{pmatrix}, \\ B=\\begin{pmatrix}2&1\\\\3&2\\end{pmatrix}",
+        "student_answer_text": "Em không biết",
+        "expected_answer_sympy": "[[3, 1], [-1, 0]]",
+        "verify_type": "matrix_op",
+        "prior_tier1_verdict": "pass"
+      },
+      "response": {
+        "ok": true,
+        "data": {
+          "session_id": "demo-session-la",
+          "tier": 2,
+          "question_id": "bc21e560-83d1-4d44-86f7-59efdd4c96fd",
+          "skill_ids": [
+            "la.matrix.inverse"
+          ],
+          "evidence_type": "variant_tier2",
+          "recommended_weight": 1.5,
+          "sympy_status": "unverifiable",
+          "rubric_score": 0.0,
+          "normalized_score": 0.0,
+          "verdict": "fail",
+          "feedback_for_student": "Để tìm ma trận X trong phương trình AX = B, bạn hãy nhớ lại tính chất của ma trận nghịch đảo. Nếu ma trận A khả nghịch, ta có thể nhân cả hai vế với ma trận nghịch đảo của A ở bên trái để tìm X.",
+          "detected_gap_tag": "matrix_inverse_equation",
+          "should_trigger_tier3": true,
+          "tier3_reason_code": "contradiction_t1_pass_t2_fail",
+          "evidence_breakdown": [
+            {
+              "evidence_type": "variant_tier2",
+              "weight": 1.5,
+              "score": null,
+              "status": "unverifiable"
+            },
+            {
+              "evidence_type": "rubric_explanation",
+              "weight": 0.3,
+              "score": 0.0,
+              "status": "scored"
+            }
+          ],
+          "tier3_question": {
+            "question_id": "d3db9017-1602-5093-8e9d-362637c52a26",
+            "source": "verified_bank_fallback",
+            "mutation_type": "change_assumption",
+            "prompt_latex": "\\text{Cho } A=\\begin{pmatrix}1&2\\\\0&1\\end{pmatrix},\\ B=\\begin{pmatrix}1&0\\\\3&1\\end{pmatrix}. \\text{ Tính } AB-BA.",
+            "expected_answer_sympy": "[[6,0],[0,-6]]",
+            "verify_type": "matrix_op",
+            "sympy_precheck_status": "passed",
+            "fallback_reason": "contradiction_t1_pass_t2_fail",
+            "problem_spec": {
+              "expr": "A*B-B*A",
+              "matrices": {
+                "A": [
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    0,
+                    1
+                  ]
+                ],
+                "B": [
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    3,
+                    1
+                  ]
+                ]
+              }
+            },
+            "bank_item_id": "la.bank.matrix_op.002",
+            "answer_format_hint": "Nhập ma trận theo hàng, ví dụ [[1,0],[0,1]]"
+          },
+          "grader": "gemini_only"
+        },
+        "error": null
+      }
+    }
+  ]
+}
