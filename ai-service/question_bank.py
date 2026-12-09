@@ -176,11 +176,18 @@ def items_for_topic(topic: Optional[str]) -> list[dict[str, Any]]:
 
 
 def select_item(topic: Optional[str], seed: str, exclude_question_ids: Optional[set[str]] = None,
-                prefer_mutation: Optional[str] = None) -> dict[str, Any]:
-    """Deterministic (per seed) pick from the bank, excluding already-used items."""
+                prefer_mutation: Optional[str] = None,
+                exclude_prompts: Optional[set[str]] = None) -> dict[str, Any]:
+    """Deterministic (per seed) pick from the bank, excluding already-used items/prompts."""
     exclude_question_ids = exclude_question_ids or set()
+    exclude_prompts = {p.strip() for p in (exclude_prompts or set()) if p and p.strip()}
     pool = items_for_topic(topic)
-    pool = [it for it in pool if it["question_id"] not in exclude_question_ids] or pool
+    filtered = [
+        it for it in pool
+        if it["question_id"] not in exclude_question_ids
+        and it["prompt_latex"].strip() not in exclude_prompts
+    ]
+    pool = filtered or [it for it in pool if it["question_id"] not in exclude_question_ids] or pool
     if prefer_mutation:
         preferred = [it for it in pool if it["mutation_type"] == prefer_mutation]
         pool = preferred or pool

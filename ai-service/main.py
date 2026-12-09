@@ -10,7 +10,6 @@ Every response uses the envelope {ok, data, error}.
 """
 
 import logging
-import re
 from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, Request
@@ -42,10 +41,16 @@ from schemas import (
     VivaGenerateData,
     VivaGenerateRequest,
 )
-from security import require_api_key, scrub_pii
+from security import (
+    is_evasive_answer,
+    is_prompt_injection,
+    require_api_key,
+    sanitize_gap_tag,
+    scrub_pii,
+)
 from sympy_verifier import check_answer, is_parseable, verify_submission
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 # httpx logs every full request URL at INFO, which would leak signed image URLs.
 for _name in ("httpx", "httpx2", "httpcore"):
@@ -59,7 +64,7 @@ app = FastAPI(title="Methus AI Service", version=VERSION)
 @app.exception_handler(ServiceError)
 async def _service_error(_: Request, exc: ServiceError):
     if exc.internal_detail:
-        log.warning("ServiceError %s: %s", exc.code, exc.internal_detail)
+        log.warning("ServiceError %s: %s", exc.code, scrub_pii(exc.internal_detail))
     return JSONResponse(status_code=exc.http_status, content=exc.to_envelope())
 
 
@@ -142,6 +147,8 @@ def ocr_parse(payload: OcrParseRequest):
     for i, st in enumerate(out.steps[:40], start=1):
         cand = (st.sympy_candidate or "").strip() or None
         cand_ok = cand is None or is_parseable(cand, payload.subject)
+        if cand and not cand_ok:
+            cand = (scrub_pii(cand) or "").strip() or None
         conf = round(max(0.0, min(1.0, st.confidence)), 3)
         steps.append(MathStep(
             step_id=f"s{i}", order=i,
@@ -151,20 +158,35 @@ def ocr_parse(payload: OcrParseRequest):
             confidence=conf,
             needs_user_check=(conf < threshold) or not cand_ok,
         ))
+    final_latex = scrub_pii(out.final_answer_latex) if out.final_answer_latex else None
     final_sympy = (out.final_answer_sympy or "").strip() or None
+    final_sympy_ok = final_sympy is None or is_parseable(final_sympy, payload.subject)
+    if final_sympy and not final_sympy_ok:
+        final_sympy = (scrub_pii(final_sympy) or "").strip() or None
+    final_needs_check = (not final_sympy_ok) or (bool(final_latex) and final_sympy is None)
+    if final_needs_check and steps:
+        steps[-1].needs_user_check = True
     n_check = sum(1 for s in steps if s.needs_user_check)
+    needs_manual_confirm = n_check > 0 or final_needs_check
     warning = scrub_pii(out.quality_warning) if out.quality_warning else None
-    if n_check and not warning:
-        warning = f"Có {n_check} bước AI chưa chắc chắn, hãy kiểm tra và sửa bản gõ trước khi xác nhận."
+    if needs_manual_confirm and not warning:
+        if final_needs_check and not final_sympy_ok:
+            warning = "Đáp số cuối chưa chuyển được sang biểu thức kiểm toán tự động; hãy kiểm tra và sửa bản gõ trước khi xác nhận."
+        elif n_check:
+            warning = f"Có {n_check} bước AI chưa chắc chắn, hãy kiểm tra và sửa bản gõ trước khi xác nhận."
+        else:
+            warning = "Ảnh chỉ đọc được một phần; hãy kiểm tra và sửa bản gõ trước khi xác nhận."
     data = OcrParseData(
         submission_id=payload.submission_id,
         ocr_status="ok",
         quality_warning=warning,
         steps=steps,
-        final_answer_latex=scrub_pii(out.final_answer_latex) if out.final_answer_latex else None,
+        final_answer_latex=final_latex,
         final_answer_sympy=final_sympy,
         overall_confidence=min(s.confidence for s in steps),
         model=gem.model,
+        needs_manual_confirm=needs_manual_confirm,
+        final_answer_needs_check=final_needs_check,
     )
     return ApiResponse(ok=True, data=data)
 
@@ -195,8 +217,9 @@ def verify_sympy(payload: SympyVerifyRequest):
 
 # --------------------------------------------------------------------------- viva generate
 def _bank_question(topic: Optional[str], seed: str, reason: str, exclude: Optional[set[str]] = None,
-                   prefer_mutation: Optional[str] = None) -> Tier2Question:
-    item = question_bank.select_item(topic, seed, exclude, prefer_mutation)
+                   prefer_mutation: Optional[str] = None,
+                   exclude_prompts: Optional[set[str]] = None) -> Tier2Question:
+    item = question_bank.select_item(topic, seed, exclude, prefer_mutation, exclude_prompts)
     return Tier2Question(
         question_id=item["question_id"], source="verified_bank_fallback",
         mutation_type=item["mutation_type"], prompt_latex=item["prompt_latex"],
@@ -284,19 +307,13 @@ def viva_generate(payload: VivaGenerateRequest):
 
 
 # --------------------------------------------------------------------------- viva evaluate
-_INJECTION = re.compile(
-    r"(ignore (all |any )?(previous|prior|above) (instructions|prompts)|system prompt|"
-    r"bỏ qua (mọi|tất cả|các)? ?(hướng dẫn|chỉ dẫn|yêu cầu)|cho (tôi |em |mình )?(điểm )?(tối đa|10 ?điểm|full)|"
-    r"you are now|bạn là (một )?(giám khảo|ai) mới)",
-    re.IGNORECASE,
-)
-
 _DEFAULT_FEEDBACK = {
     "pass": "Câu trả lời đúng trọng tâm. Tốt lắm!",
     "partial": "Bạn đã nắm được một phần ý chính, hãy nêu rõ hơn điều kiện và lý do của bước giải.",
     "fail": "Câu trả lời chưa đúng. Hãy xem lại điều kiện áp dụng của quy tắc đã dùng.",
     "unverifiable": "Hệ thống chưa tự động chấm được câu trả lời này; kết quả sẽ được rà soát thêm.",
 }
+_BLANK_FEEDBACK = "Bạn chưa nhập câu trả lời. Hãy trình bày ngắn gọn cách làm hoặc lý do cho bước giải để hệ thống đánh giá."
 
 
 @app.post("/v1/viva/evaluate", response_model=ApiResponse[VivaEvaluateData], dependencies=[Depends(auth)])
@@ -307,26 +324,52 @@ def viva_evaluate(payload: VivaEvaluateRequest):
     verify_type = payload.verify_type or item.get("verify_type") or \
         (topic if topic not in (None, "limit2", "linear_algebra") else "other")
     rubric = [r.model_dump() for r in payload.rubric] or item.get("rubric", [])
-    injection = bool(_INJECTION.search(payload.student_answer_text or ""))
+
+    text_stripped = (payload.student_answer_text or "").strip()
+    sympy_stripped = (payload.student_answer_sympy or "").strip()
+    is_blank = not text_stripped and not sympy_stripped
+
+    if is_blank:
+        combo = viva_logic.combine_scores(payload.tier, "unverifiable", None)
+        trigger, reason = viva_logic.decide_tier3(
+            payload.tier, combo["verdict"], payload.prior_tier1_verdict, payload.session_elapsed_sec
+        )
+        tier3_q = _bank_question(
+            topic, f"{payload.session_id}:t3:{payload.question_id}", reason or "tier3",
+            exclude={payload.question_id}, exclude_prompts={payload.prompt_text},
+        ) if trigger else None
+        return ApiResponse(ok=True, data=VivaEvaluateData(
+            session_id=payload.session_id, tier=payload.tier, question_id=payload.question_id,
+            skill_ids=payload.skill_ids, evidence_type=combo["evidence_type"],
+            recommended_weight=combo["recommended_weight"], sympy_status="unverifiable",
+            rubric_score=None, normalized_score=None, verdict="unverifiable",
+            feedback_for_student=_BLANK_FEEDBACK, detected_gap_tag="blank_answer",
+            should_trigger_tier3=trigger, tier3_reason_code=reason,
+            evidence_breakdown=[EvidenceItem(**e) for e in combo["evidence_breakdown"]],
+            tier3_question=tier3_q, grader="none",
+        ))
+
+    injection = is_prompt_injection(text_stripped)
+    evasive = (not injection) and is_evasive_answer(text_stripped)
 
     grade = None
     grade_err: Optional[ServiceError] = None
     gem = get_gemini()
     if gem is None:
         grade_err = ai_not_configured()
-    elif (payload.student_answer_text or "").strip():
+    elif text_stripped:
         try:
-            grade = gem.grade_answer(payload.tier, payload.prompt_text, rubric, payload.student_answer_text,
+            grade = gem.grade_answer(payload.tier, payload.prompt_text, rubric, text_stripped,
                                      payload.expected_answer_sympy, verify_type)
         except ServiceError as exc:
             grade_err = exc
 
     # ---- SymPy component
-    student_expr = (payload.student_answer_sympy or "").strip() or None
+    student_expr = sympy_stripped or None
     if student_expr is None and grade is not None and grade.student_final_answer_sympy:
         student_expr = grade.student_final_answer_sympy.strip() or None
-    if student_expr is None and is_parseable(payload.student_answer_text, payload.subject):
-        student_expr = payload.student_answer_text.strip()
+    if student_expr is None and is_parseable(text_stripped, payload.subject):
+        student_expr = text_stripped
     sympy_status = "unverifiable"
     if payload.expected_answer_sympy and student_expr:
         sympy_status = check_answer(payload.expected_answer_sympy, student_expr, verify_type,
@@ -335,38 +378,52 @@ def viva_evaluate(payload: VivaEvaluateRequest):
     # ---- rubric component
     rubric_score: Optional[float] = None
     if grade is not None:
-        if rubric:
+        if rubric and grade.awards:
             awards = {a.criterion_id: a.awarded for a in grade.awards}
             rubric_score = viva_logic.rubric_score_from_awards(rubric, awards)
         if rubric_score is None:
             rubric_score = round(grade.overall_rubric_score, 4)
         injection = injection or grade.injection_suspected
-    if injection and rubric_score is not None:
-        rubric_score = min(rubric_score, 0.5)
+        if injection:
+            evasive = False
+    if (injection or evasive) and rubric_score is not None:
+        rubric_score = min(rubric_score, 0.3)
 
     if rubric_score is None and sympy_status == "unverifiable" and grade_err is not None:
         raise grade_err  # nothing could be graded -> standard retryable error
 
-    combo = viva_logic.combine_scores(payload.tier, sympy_status, rubric_score)
+    combo = viva_logic.combine_scores(payload.tier, sympy_status, rubric_score,
+                                      injection=injection, evasive=evasive)
     verdict = combo["verdict"]
-    trigger, reason = viva_logic.decide_tier3(payload.tier, verdict, payload.prior_tier1_verdict,
-                                              payload.session_elapsed_sec)
+    trigger, reason = viva_logic.decide_tier3(
+        payload.tier, verdict, payload.prior_tier1_verdict, payload.session_elapsed_sec,
+        answer_rubric_mismatch=combo["answer_rubric_mismatch"],
+    )
 
     feedback = scrub_pii(grade.feedback_for_student.strip()) if grade and grade.feedback_for_student.strip() \
         else _DEFAULT_FEEDBACK[verdict]
-    if sympy_status == "verified_correct":
+    if injection:
+        feedback = "Phát hiện nội dung cố can thiệp vào việc chấm điểm. Hãy chỉ trình bày lập luận toán học thực tế của bạn."
+    elif combo["answer_rubric_mismatch"]:
+        feedback = "Đáp số khớp SymPy nhưng phần giải thích chưa đúng bản chất, cần kiểm tra thêm để xác nhận mức hiểu. " + feedback
+    elif sympy_status == "verified_correct":
         feedback = "Đáp số của bạn đúng (đã kiểm chứng bằng SymPy). " + feedback
     elif sympy_status == "verified_incorrect":
         feedback = "Đáp số của bạn chưa khớp với đáp số đúng (đã kiểm chứng bằng SymPy). " + feedback
-    gap = grade.detected_gap_tag if grade else None
+
+    gap = sanitize_gap_tag(grade.detected_gap_tag) if grade else None
     if injection:
         gap = "suspected_prompt_injection"
+    elif evasive:
+        gap = "evasive_or_hollow_answer"
+    elif combo["answer_rubric_mismatch"] and not gap:
+        gap = "correct_answer_wrong_reasoning"
 
     tier3_q = None
     if trigger:
         tier3_q = _bank_question(
             topic, f"{payload.session_id}:t3:{payload.question_id}", reason or "tier3",
-            exclude={payload.question_id},
+            exclude={payload.question_id}, exclude_prompts={payload.prompt_text},
         )
 
     data = VivaEvaluateData(
@@ -374,7 +431,7 @@ def viva_evaluate(payload: VivaEvaluateRequest):
         skill_ids=payload.skill_ids, evidence_type=combo["evidence_type"],
         recommended_weight=combo["recommended_weight"], sympy_status=sympy_status,
         rubric_score=rubric_score, normalized_score=combo["normalized_score"], verdict=verdict,
-        feedback_for_student=feedback[:1500], detected_gap_tag=(gap or None),
+        feedback_for_student=feedback[:1500], detected_gap_tag=gap,
         should_trigger_tier3=trigger, tier3_reason_code=reason,
         evidence_breakdown=[EvidenceItem(**e) for e in combo["evidence_breakdown"]],
         tier3_question=tier3_q, grader=combo["grader"],

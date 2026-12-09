@@ -76,17 +76,23 @@ def is_off_topic(topic: Optional[str], question: str, context: str) -> bool:
 
 # --------------------------------------------------------------------------- tier 3 rule
 def decide_tier3(tier: int, current_verdict: str, prior_tier1_verdict: Optional[str],
-                 session_elapsed_sec: int) -> tuple[bool, Optional[str]]:
+                 session_elapsed_sec: int, answer_rubric_mismatch: bool = False) -> tuple[bool, Optional[str]]:
     """Hard rule. Only evaluated after a Tier 2 answer.
 
-    Trigger when: T1/T2 contradict, borderline 'partial', or T2 'unverifiable'.
-    Blocked when the session already used >= 480 s.
+    Trigger when:
+    - T2 verdict is 'unverifiable' (including blank T2 answer)
+    - T2 answer matched SymPy but rubric explanation failed (rote memorization / lucky guess)
+    - T1 and T2 contradict (pass vs fail, or fail vs pass)
+    - T1 or T2 is borderline 'partial'
+    Always blocked when session_elapsed_sec >= 480. Never triggered on Tier 1 or Tier 3.
     """
     if tier != 2:
         return False, None
     reason: Optional[str] = None
     if current_verdict == "unverifiable":
         reason = "t2_unverifiable"
+    elif answer_rubric_mismatch:
+        reason = "answer_rubric_mismatch"
     elif prior_tier1_verdict == "pass" and current_verdict == "fail":
         reason = "contradiction_t1_pass_t2_fail"
     elif prior_tier1_verdict == "fail" and current_verdict == "pass":
@@ -122,20 +128,31 @@ def rubric_score_from_awards(rubric: list[dict[str, Any]], awards: dict[str, flo
     return round(got / total, 4)
 
 
-def combine_scores(tier: int, sympy_status: str, rubric_score: Optional[float]) -> dict[str, Any]:
-    """Return normalized score, verdict and evidence breakdown with recommended weights."""
+def combine_scores(tier: int, sympy_status: str, rubric_score: Optional[float],
+                   injection: bool = False, evasive: bool = False) -> dict[str, Any]:
+    """Return normalized score, verdict and evidence breakdown with recommended weights.
+
+    A04 safeguards:
+    - When Tier 2/3 answer matches SymPy (1.0) but rubric explanation fails (< 0.4),
+      downgrade from 'pass' to 'partial' (answer_rubric_mismatch=True) so rote memorization
+      cannot pass directly and triggers Tier 3.
+    - Prompt injection or clearly evasive answers can never receive verdict 'pass'.
+    """
     s: Optional[float] = None
     if sympy_status == "verified_correct":
         s = 1.0
     elif sympy_status == "verified_incorrect":
         s = 0.0
     r = None if rubric_score is None else max(0.0, min(1.0, float(rubric_score)))
+    mismatch = False
 
     if tier == 1:
         if r is not None and s is not None:
             norm = 0.7 * r + 0.3 * s
         else:
             norm = r if r is not None else s
+        if (injection or evasive) and norm is not None:
+            norm = min(norm, 0.3)
         breakdown = [{
             "evidence_type": "viva_tier1", "weight": RECOMMENDED_WEIGHTS["viva_tier1"],
             "score": None if norm is None else round(norm, 4),
@@ -146,9 +163,19 @@ def combine_scores(tier: int, sympy_status: str, rubric_score: Optional[float]) 
         ev = "variant_tier2" if tier == 2 else "variant_tier3"
         w_s, w_r = RECOMMENDED_WEIGHTS[ev], RECOMMENDED_WEIGHTS["rubric_explanation"]
         if s is not None and r is not None:
-            norm = (w_s * s + w_r * r) / (w_s + w_r)
+            if s == 1.0 and r < PARTIAL_THRESHOLD:
+                mismatch = True
+                norm = 0.5 * s + 0.5 * r  # [0.5, 0.7) -> 'partial', never 'pass'
+            else:
+                norm = (w_s * s + w_r * r) / (w_s + w_r)
         else:
             norm = s if s is not None else r
+        if (injection or evasive) and norm is not None:
+            if s == 1.0:
+                mismatch = True
+                norm = min(norm, 0.5)  # never 'pass', forces Tier 3 check on Tier 2
+            else:
+                norm = min(norm, 0.3)
         breakdown = [
             {"evidence_type": ev, "weight": w_s, "score": s,
              "status": "scored" if s is not None else "unverifiable"},
@@ -173,6 +200,7 @@ def combine_scores(tier: int, sympy_status: str, rubric_score: Optional[float]) 
         "verdict": verdict_from_score(norm),
         "evidence_breakdown": breakdown,
         "grader": grader,
+        "answer_rubric_mismatch": mismatch,
     }
 
 

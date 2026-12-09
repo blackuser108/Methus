@@ -97,10 +97,38 @@ _EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="sympy")
 
 
 # --------------------------------------------------------------------------- parsing
+_SIMPLE_LATEX_FUNCS = ("arcsin", "arccos", "arctan", "sin", "cos", "tan", "cot", "sinh", "cosh", "tanh", "exp", "ln", "log")
+_VN_DECIMAL = re.compile(r"^\s*[+-]?\d+,\d+\s*$")
+
+
+def _latex_scalar_to_expr(s: str) -> str:
+    s = s.replace("$", " ")
+    s = re.sub(r"\\(?:left|right|displaystyle|quad|qquad|,|;|!|:)(?![A-Za-z])", " ", s)
+    s = re.sub(r"\\[dt]frac", r"\\frac", s)
+    s = re.sub(r"\\frac\s*(\d)\s*(\d)", r"((\1)/(\2))", s)
+    for _ in range(6):
+        new = re.sub(r"\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"((\1)/(\2))", s)
+        new = re.sub(r"\\sqrt\s*\{([^{}]*)\}", r"sqrt(\1)", new)
+        new = re.sub(r"\^\s*\{([^{}]*)\}", r"**(\1)", new)
+        if new == s:
+            break
+        s = new
+    s = re.sub(r"\\(?:cdot|times)(?![A-Za-z])", "*", s)
+    s = re.sub(r"\\infty(?![A-Za-z])", "oo", s)
+    s = re.sub(r"\\pi(?![A-Za-z])", "pi", s)
+    for fn in _SIMPLE_LATEX_FUNCS:
+        s = re.sub(rf"\\{fn}(?![A-Za-z])", fn, s)
+    return s
+
+
 def _normalise(text: str) -> str:
     s = text.strip()
+    if "\\" in s or "$" in s:
+        s = _latex_scalar_to_expr(s)
     for k, v in _UNICODE_MAP.items():
         s = s.replace(k, v)
+    if _VN_DECIMAL.match(s):
+        s = s.replace(",", ".")
     s = s.replace("==", "=")
     return s
 
@@ -268,7 +296,7 @@ def equivalent(reference: sp.Expr, candidate: sp.Expr, var: Optional[sp.Symbol] 
     if not free:
         try:
             val = complex(sp.N(diff, 20))
-            scale = max(1.0, abs(complex(sp.N(a, 20))))
+            scale = max(1.0, abs(complex(sp.N(a, 20)))) if not a.free_symbols else 1.0
         except (TypeError, ValueError):
             raise UndecidableError("Không đánh giá số được") from None
         return abs(val) <= 1e-6 * scale
@@ -376,11 +404,23 @@ def _check_answer_impl(expected: Optional[str], student: Optional[str], verify_t
             ref = safe_parse(expected)
         except (ExpressionParseError, UnsafeExpressionError) as exc:
             ref_err = str(exc)
+    computed = None
+    try:
+        computed = compute_reference(verify_type, spec)
+    except (ExpressionParseError, UnsafeExpressionError, UndecidableError) as exc:
+        ref_err = ref_err or str(exc)
     if ref is None:
+        ref = computed
+    elif computed is not None:
         try:
-            ref = compute_reference(verify_type, spec)
-        except (ExpressionParseError, UnsafeExpressionError, UndecidableError) as exc:
-            ref_err = ref_err or str(exc)
+            same = equivalent(computed, ref, var=_guess_var(spec, computed),
+                              allow_constant=_is_indefinite(verify_type, spec))
+        except Exception:
+            same = True
+        if not same:
+            msg = "CẢNH BÁO: expected_answer KHÁC kết quả SymPy tính từ problem_spec, cần giảng viên rà soát"
+            return AnswerCheck("unverifiable", "Đáp án mẫu mâu thuẫn với đặc tả đề, cần giảng viên rà soát",
+                               canonical_expected=_canon(ref), parse_error=msg)
     if ref is None:
         return AnswerCheck("unverifiable", "Không có đáp án chuẩn kiểm được bằng SymPy",
                            parse_error=ref_err or "Thiếu đáp án chuẩn")
@@ -445,9 +485,22 @@ class VerifyResult:
     execution_ms: int = 0
 
 
+def _step_candidate(step: dict) -> Optional[str]:
+    cand = (step.get("sympy_candidate") or "").strip() or None
+    if step.get("was_edited_by_user") and (step.get("latex") or "").strip():
+        edited = str(step["latex"]).strip()
+        if is_parseable(edited):
+            return edited
+        # Preserve explicit sympy_candidate if edited LaTeX contains a full limit/integral expression
+        if cand and re.search(r"\\(?:lim|int|sum|frac\{d\})", edited):
+            return cand
+        return edited
+    return cand
+
+
 def _check_step(step: dict, ref: Optional[sp.Expr], is_last: bool, var: sp.Symbol, allow_c: bool) -> dict:
     sid = step["step_id"]
-    cand = step.get("sympy_candidate")
+    cand = _step_candidate(step)
     if not cand or not str(cand).strip():
         return {"step_id": sid, "status": "unverifiable",
                 "note": "Bước giải thích bằng lời, bỏ qua kiểm SymPy"}
@@ -501,27 +554,36 @@ def _verify_impl(verify_type: str, spec: dict, expected: str, student_final: Opt
         ref_note = f"Không tính được đáp án từ problem_spec: {exc}"
     except Exception as exc:
         ref_note = f"Không tính được đáp án từ problem_spec: {type(exc).__name__}"
+    ref_mismatch = False
     if ref is None and computed is not None:
         ref, ref_source = computed, "problem_spec"
     elif ref is not None and computed is not None:
         try:
             same = equivalent(computed, ref, var=_guess_var(spec, computed),
                               allow_constant=_is_indefinite(verify_type, spec))
-            ref_note = "expected_answer khớp kết quả SymPy tính từ problem_spec" if same else \
-                "CẢNH BÁO: expected_answer KHÁC kết quả SymPy tính từ problem_spec, cần giảng viên rà soát"
+            if same:
+                ref_note = "expected_answer khớp kết quả SymPy tính từ problem_spec"
+            else:
+                ref_mismatch = True
+                ref_note = "CẢNH BÁO: expected_answer KHÁC kết quả SymPy tính từ problem_spec, cần giảng viên rà soát"
         except Exception:
             ref_note = "Không đối chiếu được expected_answer với problem_spec"
 
     var = _guess_var(spec, ref)
     allow_c = _is_indefinite(verify_type, spec)
     ordered = sorted(steps, key=lambda s_: s_.get("order", 0))
+    if ref_mismatch:
+        checks = [{"step_id": s_["step_id"], "status": "unverifiable",
+                   "note": "Đáp án mẫu mâu thuẫn với đặc tả đề, cần giảng viên rà soát"} for s_ in ordered]
+        return VerifyResult("unverifiable", None, _canon(ref), None, ref_note,
+                            checks, [s_["step_id"] for s_ in ordered], ref_source, ref_note)
+
     checks = [_check_step(s_, ref, i == len(ordered) - 1, var, allow_c) for i, s_ in enumerate(ordered)]
     unverifiable_ids = [c["step_id"] for c in checks if c["status"] == "unverifiable"]
 
     final_text = student_final
     if not final_text and ordered:
-        last_cand = ordered[-1].get("sympy_candidate")
-        final_text = last_cand or None
+        final_text = _step_candidate(ordered[-1])
 
     if ref is None:
         return VerifyResult("unverifiable", None, None, None,
