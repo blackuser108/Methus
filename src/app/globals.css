@@ -2,6 +2,9 @@
 @import "katex/dist/katex.min.css";
 
 :root {
+  --font-plus-jakarta: "Plus Jakarta Sans Variable";
+  --font-jetbrains-mono: "JetBrains Mono Variable";
+
   /* Methus UI Kit (Figma 50:1033) */
   --methus-ink: #161514;
   --methus-ink-hover: #3a3834;
