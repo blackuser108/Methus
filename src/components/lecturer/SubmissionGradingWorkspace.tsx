@@ -44,6 +44,7 @@ import {
 import {
   type AssignmentExamConfig,
   type EssayGradeItem,
+  type EssaySubmissionItem,
   type SubmissionGradingDetails,
   applyEqualPointsToEssays,
   encodeQuizSubmissionContent,
@@ -60,7 +61,7 @@ import { classesService } from "@/lib/services/classes";
 import { assignmentsService } from "@/lib/services/assignments";
 import { submissionsService } from "@/lib/services/submissions";
 import { interviewAnswersService } from "@/lib/services/interview-answers";
-import { essaySubmissionsService } from "@/lib/services/essay-submissions";
+import { essaySubmissionsService, mergeEssayAnswers } from "@/lib/services/essay-submissions";
 import { extractErrorMessage, formatDateTimeVi } from "@/lib/utils/format";
 
 type ReviewFilter = "all" | "objective" | "viva" | "essay";
@@ -89,6 +90,7 @@ export function SubmissionGradingWorkspace({
     null
   );
   const [submission, setSubmission] = useState<SubmissionModel | null>(null);
+  const [storedEssays, setStoredEssays] = useState<EssaySubmissionItem[]>([]);
   const [vivaRecords, setVivaRecords] = useState<InterviewQuestionRecord[]>([]);
 
   const [filter, setFilter] = useState<ReviewFilter>(initialFilter);
@@ -149,6 +151,7 @@ export function SubmissionGradingWorkspace({
       sub: SubmissionModel;
       records: InterviewQuestionRecord[];
       preserveFeedback?: boolean;
+      essayAnswers?: EssaySubmissionItem[];
     }) => {
       const quizData = resolveQuizDataFromSubmission(params.sub);
       const resolvedEssays = resolveEssaysForSubmission(params.config, quizData);
@@ -173,7 +176,7 @@ export function SubmissionGradingWorkspace({
             essayMaxScore: params.essayMaxScore,
             objectiveQuestionCount: params.objectiveQuestionCount,
             essayQuestions: scaledEssays,
-            essayAnswers: quizData?.essayAnswers ?? [],
+            essayAnswers: params.essayAnswers ?? quizData?.essayAnswers ?? [],
             vivaRecords: params.records,
             vivaUnderstandingPct: quizData?.vivaUnderstandingPct ?? null,
           }),
@@ -219,16 +222,18 @@ export function SubmissionGradingWorkspace({
     if (!assignmentId || !submissionId) return;
     setIsLoading(true);
     try {
-      const [cls, a, sub, sqlRecords] = await Promise.all([
+      const [cls, a, sub, sqlRecords, storedEssays] = await Promise.all([
         classesService.getById(classId),
         assignmentsService.getById(assignmentId),
         submissionsService.getById(submissionId),
         interviewAnswersService.getBySubmission(submissionId),
+        essaySubmissionsService.getBySubmission(submissionId).catch(() => []),
       ]);
 
       setClassModel(cls);
       setAssignment(a);
       setSubmission(sub);
+      setStoredEssays(storedEssays);
 
       if (!a || !sub) {
         setIsLoading(false);
@@ -291,6 +296,7 @@ export function SubmissionGradingWorkspace({
           config: cfg,
           sub,
           records: mergedViva,
+          essayAnswers: mergeEssayAnswers(storedEssays, quizData?.essayAnswers ?? []),
           preserveFeedback: Boolean(sub.feedback && sub.feedback.trim()),
         });
       } else {
@@ -652,7 +658,7 @@ export function SubmissionGradingWorkspace({
           await essaySubmissionsService.saveLecturerGrades({
             submissionId: submission.id,
             essayQuestions: attemptEssays,
-            essayAnswers: quizData?.essayAnswers ?? [],
+            essayAnswers,
             gradeItems,
           });
         } catch {
@@ -739,7 +745,7 @@ export function SubmissionGradingWorkspace({
   const scCount = attemptQuestions.filter((q) => !isTrueFalseQuestion(q)).length;
   const tfCount = attemptQuestions.filter((q) => isTrueFalseQuestion(q)).length;
   const essayQuestions = attemptEssays;
-  const essayAnswers = quizData?.essayAnswers ?? [];
+  const essayAnswers = mergeEssayAnswers(storedEssays, quizData?.essayAnswers ?? []);
   const confirmedEssays = essayAnswers.filter(
     (e) => e.ocrStatus === "confirmed"
   ).length;
@@ -1406,6 +1412,7 @@ export function SubmissionGradingWorkspace({
                         config: examConfig,
                         sub: submission,
                         records: vivaRecords,
+                        essayAnswers,
                         preserveFeedback: false,
                       })
                     }
