@@ -20,9 +20,9 @@
   --methus-sun: #ffd43b;
   --methus-cyan: #35c8f4;
   --methus-blue: #2457d6;
-  --methus-muted: #555a50;
+  --methus-muted: #55585c;
   --methus-disabled: #8a8c86;
-  --methus-border: #daddd3;
+  --methus-border: #e9eae5;
   --methus-border-strong: #d5d7cf;
   --methus-track: #eceee8;
   --methus-red: #dc2626;
@@ -33,7 +33,7 @@
 @theme inline {
   --color-background: var(--methus-bg);
   --color-foreground: var(--methus-ink);
-  --font-sans: var(--font-methus), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-plus-jakarta), "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, Consolas, monospace;
 }
 
@@ -45,7 +45,7 @@ html,
 body {
   background-color: var(--methus-bg);
   color: var(--methus-ink);
-  font-family: var(--font-methus, "Segoe UI"), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-plus-jakarta), "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -59,20 +59,26 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--methus-olive);
+  outline: 2.5px solid #161514;
   outline-offset: 2px;
 }
 
-html {
-  scroll-padding-top: 6rem;
+.methus-dark-hero {
+  background: linear-gradient(135deg, #161514 0%, #262522 100%);
+}
+
+.methus-card {
+  background-color: #ffffff;
+  border: 1px solid #e9eae5;
+  border-radius: 24px;
 }
 
 @layer components {
   .methus-panel {
-    border: 1px solid var(--methus-border);
-    border-radius: 1rem;
-    background: var(--methus-surface);
     min-width: 0;
+    border: 1px solid var(--methus-border);
+    border-radius: 1.5rem;
+    background: var(--methus-surface);
   }
 
   .methus-button {
@@ -82,31 +88,31 @@ html {
     justify-content: center;
     gap: 0.5rem;
     border: 1px solid transparent;
-    border-radius: 0.625rem;
+    border-radius: 9999px;
     padding: 0.5rem 1rem;
     color: var(--methus-ink);
     font-size: 0.875rem;
     font-weight: 700;
     text-align: center;
-    line-height: 1.35;
-  }
-
-  .methus-button:hover {
-    background: var(--methus-track);
   }
 
   .methus-button-primary {
-    background: var(--methus-lime);
+    background: var(--methus-ink);
+    color: var(--methus-surface);
   }
 
   .methus-button-primary:hover {
-    background: var(--methus-lime-hover);
+    background: var(--methus-ink-hover);
   }
 
   .methus-button-outline,
   .methus-choice {
     border-color: var(--methus-border);
     background: var(--methus-surface);
+  }
+
+  .methus-button-outline:hover {
+    border-color: var(--methus-ink);
   }
 
   .methus-button:disabled {
@@ -118,7 +124,7 @@ html {
     min-height: 44px;
     align-items: center;
     border-width: 1px;
-    border-radius: 0.625rem;
+    border-radius: 1rem;
     padding: 0.5rem 0.75rem;
     cursor: pointer;
     font-size: 0.875rem;
@@ -129,40 +135,9 @@ html {
     outline-offset: 2px;
   }
 
-  .methus-choice:has(:checked) {
-    border-color: var(--methus-olive);
-    background: var(--methus-lime-pale);
-  }
-
-  .methus-choice[data-result="correct"] {
-    border-color: #73915e;
-    background: var(--methus-mint);
-    color: #245631;
-  }
-
-  .methus-choice[data-result="wrong"] {
-    border-color: #c9746b;
-    background: #ffeae6;
-    color: #982d24;
-  }
-
-  [data-tone="success"] {
-    color: #245631;
-  }
-
   [data-tone="error"] {
     color: #982d24;
   }
-}
-
-.methus-dark-hero {
-  background: linear-gradient(135deg, #161514 0%, #262522 100%);
-}
-
-.methus-card {
-  background-color: #ffffff;
-  border: 1px solid #e9eae5;
-  border-radius: 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {

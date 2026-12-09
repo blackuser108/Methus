@@ -24,6 +24,19 @@ import { extractErrorMessage } from "@/lib/utils/format";
 import { useToast } from "@/components/providers/ToastProvider";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { MethusLogo } from "@/components/ui/MethusLogo";
+import {
+  DoodleBolt,
+  DoodleSpark,
+  DoodleSpring,
+  MascotBeanYellow,
+  MascotClawBlack,
+  MascotBeanBlue,
+  MascotDomeLime,
+  MascotDropPink,
+  PuzzleLockBlue,
+  PuzzleLockPink,
+  PuzzleMixYellow,
+} from "@/components/ui/MethusMascots";
 
 const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -71,8 +84,8 @@ export default function AuthPage() {
   const headerSubtitle = isRecovering
     ? "Nhập email để nhận mã OTP đặt lại mật khẩu mới."
     : isSigningIn
-      ? "Chọn vai trò để vào không gian của bạn."
-      : "Chọn vai trò để tạo tài khoản Methus.";
+      ? "Chào bạn quay lại, mình học tiếp nhé!"
+      : "Thêm một mảnh ghép mới cho lớp học!";
 
   const selectedRoleLabel =
     selectedRole === "lecturer" ? "Giảng viên" : "Sinh viên";
@@ -318,11 +331,13 @@ export default function AuthPage() {
     }
   };
 
+  const canvasBg = isSigningIn || isRecovering ? "bg-[#F2FFC4]" : "bg-[#EEF9FE]";
+
   return (
-    <div className="min-h-dvh bg-[var(--methus-bg)]">
+    <div className={`min-h-screen text-[#161514] transition-colors duration-300 ${canvasBg}`}>
       {/* Navbar (Figma 51:3310 / 51:3476 — 76px white) */}
       <header className="border-b border-[#E9EAE5] bg-white">
-        <div className="mx-auto flex min-h-16 max-w-[1200px] items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex h-[76px] max-w-[1360px] items-center justify-between px-5 sm:px-8">
           <MethusLogo href="/" />
           <Link
             href="/"
@@ -334,11 +349,54 @@ export default function AuthPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-lg px-4 py-8 sm:px-6 sm:py-12">
-        <section className="methus-panel p-5 sm:p-8">
+      {/* 3-Column Stage matching Figma Login (51:3308) & Sign Up (51:3473) */}
+      <main className="mx-auto grid max-w-[1360px] items-center gap-8 px-4 py-8 sm:px-8 lg:min-h-[calc(100vh-76px)] lg:grid-cols-[1fr_480px_1fr] lg:py-12">
+        {/* Decor Left */}
+        <div
+          className="hidden flex-col items-center justify-between gap-14 py-8 select-none lg:flex"
+          aria-hidden="true"
+        >
+          {isSigningIn || isRecovering ? (
+            <>
+              <div className="self-end pr-8">
+                <DoodleBolt size={44} />
+              </div>
+              <div className="-rotate-12 transition-transform duration-300 hover:rotate-0">
+                <PuzzleLockBlue size={150} />
+              </div>
+              <div className="self-start pl-6 rotate-6">
+                <MascotDomeLime size={126} />
+              </div>
+              <div className="self-center">
+                <DoodleSpring size={46} />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="self-end pr-6">
+                <DoodleSpark size={44} />
+              </div>
+              <div className="-rotate-6">
+                <MascotClawBlack size={146} />
+              </div>
+              <div className="self-start pl-4 rotate-12">
+                <PuzzleMixYellow size={142} />
+              </div>
+              <div className="self-end pr-10">
+                <DoodleSpring size={44} />
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Center Auth Card (480px white rounded-[24px]) */}
+        <section className="mx-auto w-full max-w-[480px] rounded-[24px] border border-[#E9EAE5] bg-white p-6 shadow-[0_8px_30px_rgba(22,21,20,0.05)] sm:p-10">
           {/* Card Header */}
           <div className="flex flex-col items-center text-center">
-            <h1 className="text-[30px] font-bold leading-tight tracking-tight text-[#161514]">
+            <span className="inline-grid h-14 w-14 place-items-center rounded-[16px] bg-[#CBF71F] text-2xl font-extrabold leading-none text-[#161514]">
+              m
+            </span>
+            <h1 className="mt-3.5 text-[30px] font-extrabold leading-tight tracking-tight text-[#161514]">
               {headerTitle}
             </h1>
             <p className="mt-1.5 text-sm text-[#55585C]">{headerSubtitle}</p>
@@ -726,6 +784,43 @@ export default function AuthPage() {
           )}
         </section>
 
+        {/* Decor Right */}
+        <div
+          className="hidden flex-col items-center justify-between gap-14 py-8 select-none lg:flex"
+          aria-hidden="true"
+        >
+          {isSigningIn || isRecovering ? (
+            <>
+              <div className="rotate-6">
+                <MascotDropPink size={146} />
+              </div>
+              <div className="self-start pl-8">
+                <DoodleSpark size={44} />
+              </div>
+              <div className="-rotate-6 self-end pr-4">
+                <MascotBeanYellow size={136} />
+              </div>
+              <div className="self-center">
+                <DoodleBolt size={42} />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="rotate-12">
+                <PuzzleLockPink size={144} />
+              </div>
+              <div className="self-start pl-6">
+                <DoodleBolt size={44} />
+              </div>
+              <div className="-rotate-6 self-end pr-6">
+                <MascotBeanBlue size={136} />
+              </div>
+              <div className="self-start pl-10">
+                <DoodleSpark size={40} />
+              </div>
+            </>
+          )}
+        </div>
       </main>
 
       {/* Role Verification Overlay */}

@@ -4,10 +4,14 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
+  ClipboardCheck,
+  ClipboardList,
   Edit3,
   Loader2,
   Plus,
+  School,
   Trash2,
+  Users,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
@@ -204,8 +208,8 @@ export default function LecturerDashboardPage() {
     <LecturerShell onRefresh={() => void loadData()} isRefreshing={isLoading}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Tổng quan giảng viên
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#161514]">
+            Tổng quan Giảng viên
           </h1>
           <p className="mt-1 text-sm text-[#55585C]">
             Theo dõi lớp phụ trách, sĩ số sinh viên, bài tập và quản lý danh mục
@@ -213,12 +217,33 @@ export default function LecturerDashboardPage() {
           </p>
         </div>
 
-        <dl className="methus-panel grid grid-cols-2 gap-x-4 gap-y-5 p-5 lg:grid-cols-4">
-          <KpiCard label="Lớp phụ trách" value={isLoading ? "—" : String(classes.length)} />
-          <KpiCard label="Tổng sinh viên" value={isLoading ? "—" : String(totalActiveStudents)} />
-          <KpiCard label="Bài tập đã giao" value={isLoading ? "—" : String(totalAssignments)} />
-          <KpiCard label="Bài chờ chấm" value={isLoading ? "—" : String(ungradedSubmissions)} />
-        </dl>
+        {/* 4 KPI Cards */}
+        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+          <KpiCard
+            icon={<School className="h-5 w-5" />}
+            label="Lớp phụ trách"
+            value={String(classes.length)}
+            colorCls="bg-[#161514]/10 text-[#161514]"
+          />
+          <KpiCard
+            icon={<Users className="h-5 w-5" />}
+            label="Tổng sinh viên"
+            value={String(totalActiveStudents)}
+            colorCls="bg-[#16A34A]/12 text-[#16A34A]"
+          />
+          <KpiCard
+            icon={<ClipboardList className="h-5 w-5" />}
+            label="Bài tập đã giao"
+            value={String(totalAssignments)}
+            colorCls="bg-[#7C3AED]/12 text-[#7C3AED]"
+          />
+          <KpiCard
+            icon={<ClipboardCheck className="h-5 w-5" />}
+            label="Bài chờ chấm"
+            value={String(ungradedSubmissions)}
+            colorCls="bg-[#D97706]/12 text-[#D97706]"
+          />
+        </div>
 
         {isLoading ? (
           <div className="flex justify-center py-12">
@@ -447,11 +472,30 @@ export default function LecturerDashboardPage() {
   );
 }
 
-function KpiCard({ label, value }: { label: string; value: string }) {
+function KpiCard({
+  icon,
+  label,
+  value,
+  colorCls,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  colorCls: string;
+}) {
   return (
-    <div>
-      <dt className="text-sm text-[var(--methus-muted)]">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
+    <div className="flex items-center gap-3.5 rounded-[24px] border border-[#E9EAE5] bg-white p-4">
+      <div
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${colorCls}`}
+      >
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <p className="text-2xl font-extrabold leading-tight text-[#161514]">
+          {value}
+        </p>
+        <p className="truncate text-xs font-medium text-[#55585C]">{label}</p>
+      </div>
     </div>
   );
 }

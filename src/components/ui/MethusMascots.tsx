@@ -21,8 +21,8 @@ function Eyes({
 }) {
   return (
     <g aria-hidden="true">
-      <rect x={cx1 - 3.5} y={cy - 8} width="7" height="16" rx="3.5" fill={color} />
-      <rect x={cx2 - 3.5} y={cy - 8} width="7" height="16" rx="3.5" fill={color} />
+      <circle cx={cx1} cy={cy} r="3.75" fill={color} />
+      <circle cx={cx2} cy={cy} r="3.75" fill={color} />
     </g>
   );
 }
@@ -80,14 +80,22 @@ export function MascotDropPink({ className = "", size = 84, withEyes = true }: M
 }
 
 /** Shape Bean Yellow (50:1882) */
-export function MascotBeanYellow({ className = "", size = 84, withEyes = true }: MascotProps) {
+export function MascotBeanYellow(props: MascotProps) {
+  return <MascotBean {...props} color="#FFD43B" />;
+}
+
+export function MascotBeanBlue(props: MascotProps) {
+  return <MascotBean {...props} color="#0864EB" eyeColor="#FFFFFF" />;
+}
+
+function MascotBean({ className = "", size = 84, withEyes = true, color, eyeColor }: MascotProps & { color: string; eyeColor?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
       <path
         d="M46 14c17-3 34 11 36 31 2 22-8 41-29 43-19 2-36-11-36-29 0-15 8-22 12-30 4-8 7-13 17-15Z"
-        fill="#FFF04A"
+        fill={color}
       />
-      {withEyes && <Eyes color="#161514" cx1={43} cx2={59} cy={53} />}
+      {withEyes && <Eyes color={eyeColor} cx1={43} cx2={59} cy={53} />}
     </svg>
   );
 }
@@ -132,14 +140,22 @@ export function MascotCubeCyan({ className = "", size = 84, withEyes = true }: M
 }
 
 /** Puzzle Lock Blue (50:1882 & Login 51:3308 & Exam 51:2079) */
-export function PuzzleLockBlue({ className = "", size = 96, withEyes = true }: MascotProps) {
+export function PuzzleLockBlue(props: MascotProps) {
+  return <PuzzleLock {...props} color="#2457D6" eyeColor="#FFFFFF" />;
+}
+
+export function PuzzleLockPink(props: MascotProps) {
+  return <PuzzleLock {...props} color="#FF6BDD" />;
+}
+
+function PuzzleLock({ className = "", size = 96, withEyes = true, color, eyeColor }: MascotProps & { color: string; eyeColor?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
       <path
         d="M36 24a10 10 0 1 1 20 0h16a8 8 0 0 1 8 8v14a10 10 0 1 1 0 20v14a8 8 0 0 1-8 8H56a10 10 0 1 1-20 0H20a8 8 0 0 1-8-8V66a10 10 0 1 1 0-20V32a8 8 0 0 1 8-8h16Z"
-        fill="#2457D6"
+        fill={color}
       />
-      {withEyes && <Eyes color="#FFFFFF" cx1={40} cx2={56} cy={55} />}
+      {withEyes && <Eyes color={eyeColor} cx1={40} cx2={56} cy={55} />}
     </svg>
   );
 }
@@ -170,6 +186,17 @@ export function PuzzleCornerLime({ className = "", size = 84, withEyes = true }:
   );
 }
 
+const creamPuzzlePath = "M14 10h18a11 11 0 1 1 22 0h28a8 8 0 0 1 8 8v28a11 11 0 1 0 0 22v22a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V18a8 8 0 0 1 8-8Z";
+
+export function PuzzleCream({ className = "", size = 84, withEyes = true }: MascotProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 110 110" fill="none" className={className} aria-hidden="true">
+      <path d={creamPuzzlePath} fill="#FFF6E0" />
+      {withEyes && <Eyes cx1={40} cx2={56} cy={56} />}
+    </svg>
+  );
+}
+
 /** Puzzle 2x2 Cluster (50:8 Student Dashboard Hero Card) */
 export function PuzzleCluster2x2({ className = "", size = 210 }: { className?: string; size?: number }) {
   return (
@@ -182,25 +209,25 @@ export function PuzzleCluster2x2({ className = "", size = 210 }: { className?: s
       aria-hidden="true"
     >
       {/* TL Cyan */}
-      <g transform="translate(12, 12)">
+      <g transform="translate(14, 9) rotate(-14 48 52)">
         <path
           d="M14 14h68a8 8 0 0 1 8 8v18a11 11 0 1 1 0 22v28a8 8 0 0 1-8 8H54a11 11 0 1 0-22 0H14a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8Z"
           fill="#35C8F4"
         />
         <Eyes color="#161514" cx1={40} cx2={56} cy={54} />
       </g>
-      {/* TR Yellow */}
-      <g transform="translate(106, 12)">
+      {/* TR Lime */}
+      <g transform="translate(104, 18) rotate(11 48 52)">
         <path
           d="M12 14h72a8 8 0 0 1 8 8v68a8 8 0 0 1-8 8H62a11 11 0 1 1-22 0H12a8 8 0 0 1-8-8V62a11 11 0 1 0 0-22V22a8 8 0 0 1 8-8Z"
-          fill="#FFF04A"
+          fill="#CBF71F"
         />
         <Eyes color="#161514" cx1={44} cx2={60} cy={54} />
       </g>
       {/* BL Cream */}
       <g transform="translate(12, 108)">
         <path
-          d="M14 10h18a11 11 0 1 1 22 0h28a8 8 0 0 1 8 8v28a11 11 0 1 0 0 22v22a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V18a8 8 0 0 1 8-8Z"
+          d={creamPuzzlePath}
           fill="#FFF6E0"
         />
         <Eyes color="#161514" cx1={40} cx2={56} cy={56} />

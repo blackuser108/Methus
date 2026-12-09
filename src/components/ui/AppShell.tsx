@@ -48,7 +48,6 @@ export function AppShell({
   const { profile, warning, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const accountButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const onClickOutside = (e: MouseEvent) => {
@@ -66,17 +65,15 @@ export function AppShell({
   };
 
   return (
-    <div data-ui className="min-h-dvh bg-[#F8F9F4] text-[#161514]">
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-3 focus:z-50 focus:rounded-md focus:bg-white focus:p-3">
-        Đến nội dung chính
-      </a>
-      <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col lg:flex-row">
-        <aside className="hidden w-[220px] shrink-0 flex-col border-r border-[var(--methus-border)] bg-white px-4 py-5 lg:sticky lg:top-0 lg:flex lg:h-dvh">
+    <div className="min-h-screen bg-[#F8F9F4] text-[#161514]">
+      <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col lg:flex-row">
+        {/* Desktop Sidebar (Figma 50:8 / 50:507 / 51:2969 — 256px white) */}
+        <aside className="hidden w-[256px] shrink-0 flex-col border-r border-[#E9EAE5] bg-white px-6 py-7 lg:sticky lg:top-0 lg:flex lg:h-screen">
           <div className="pb-6">
             <MethusLogo href={navItems[0]?.href ?? "/"} subtitle={roleTitle} />
           </div>
 
-          <nav className="flex flex-col gap-1" aria-label="Điều hướng chính">
+          <nav className="flex flex-col gap-2" aria-label="Điều hướng chính">
             {navItems.map((item) => {
               const active = isActive(item);
               return (
@@ -84,9 +81,9 @@ export function AppShell({
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                  className={`flex min-h-[44px] items-center gap-3 rounded-[16px] px-4 py-2.5 text-sm font-semibold transition ${
                     active
-                      ? "bg-[#F2FFC4] font-bold text-[#161514]"
+                      ? "bg-[#CBF71F] font-bold text-[#161514]"
                       : "text-[#55585C] hover:bg-[#F8F9F4] hover:text-[#161514]"
                   }`}
                 >
@@ -98,6 +95,7 @@ export function AppShell({
           </nav>
 
           <div className="mt-auto border-t border-[#E9EAE5] pt-5 text-xs text-[#55585C]">
+            <p className="font-bold text-[#55585C]">Methus Platform</p>
             <p className="mt-1 text-xs leading-relaxed text-[#55585C]">
               {roleSubtitle}
             </p>
@@ -115,8 +113,8 @@ export function AppShell({
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top Bar */}
-          <header className="relative z-30 border-b border-[var(--methus-border)] bg-white">
-            <div className="flex min-h-16 items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
+          <header className="sticky top-0 z-30 border-b border-[#E9EAE5] bg-[#F8F9F4]/90 backdrop-blur-md">
+            <div className="flex min-h-[72px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-10">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="lg:hidden">
                   <MethusLogo href={navItems[0]?.href ?? "/"} size="sm" />
@@ -143,22 +141,11 @@ export function AppShell({
                   </button>
                 )}
 
-                <div
-                  className="relative"
-                  ref={menuRef}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape" && menuOpen) {
-                      setMenuOpen(false);
-                      accountButtonRef.current?.focus();
-                    }
-                  }}
-                >
+                <div className="relative" ref={menuRef}>
                   <button
                     type="button"
-                    ref={accountButtonRef}
                     aria-label="Tài khoản"
                     aria-expanded={menuOpen}
-                    aria-controls={menuOpen ? "account-actions" : undefined}
                     onClick={() => setMenuOpen((v) => !v)}
                     className="flex items-center gap-3 rounded-full border border-[#E9EAE5] bg-white py-1.5 pl-4 pr-2 text-right transition hover:border-[#161514]"
                   >
@@ -179,7 +166,7 @@ export function AppShell({
                   </button>
 
                   {menuOpen && (
-                    <div id="account-actions" className="absolute right-0 mt-2 w-60 rounded-xl border border-[var(--methus-border)] bg-white p-2 shadow-lg">
+                    <div className="absolute right-0 mt-2 w-60 rounded-[20px] border border-[#E9EAE5] bg-white p-2 shadow-xl">
                       <div className="border-b border-[#E9EAE5] px-3 py-2 sm:hidden">
                         <p className="truncate text-sm font-bold text-[#161514]">
                           {profile?.fullName}
@@ -224,7 +211,7 @@ export function AppShell({
 
             {/* Mobile Horizontal Pill Nav Bar */}
             <nav
-              className="flex flex-wrap border-t border-[var(--methus-border)] bg-white px-2 py-1 lg:hidden"
+              className="flex gap-2 overflow-x-auto border-t border-[#E9EAE5] bg-white px-4 py-2.5 lg:hidden"
               aria-label="Điều hướng di động"
             >
               {navItems.map((item) => {
@@ -234,10 +221,10 @@ export function AppShell({
                     key={item.href}
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={`inline-flex min-h-12 min-w-15 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 text-center text-[11px] font-semibold leading-tight transition ${
+                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition ${
                       active
-                        ? "bg-[#F2FFC4] text-[#161514]"
-                        : "text-[#55585C] hover:bg-[#F8F9F4]"
+                        ? "bg-[#CBF71F] text-[#161514]"
+                        : "border border-[#E9EAE5] bg-[#F8F9F4] text-[#55585C]"
                     }`}
                   >
                     {item.icon}
@@ -249,7 +236,7 @@ export function AppShell({
           </header>
 
           {/* Main Content */}
-          <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
             <div className="mx-auto max-w-[1120px]">
               {warning && (
                 <div className="mb-5 rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs font-medium text-[#991B1B]">

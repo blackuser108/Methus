@@ -1,9 +1,21 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, BookOpenText, Loader2 } from "lucide-react";
 import { authenticatedFetch } from "@/lib/services/ai-fetch";
 import { LatexText } from "@/components/ui/LatexText";
+import {
+  MascotBeanYellow,
+  MascotClawBlack,
+  MascotCubeCyan,
+  MascotDomeLime,
+  MascotDropPink,
+  MascotHandCyan,
+  PuzzleCornerLime,
+  PuzzleCream,
+  PuzzleLockBlue,
+  PuzzleLockPink,
+} from "@/components/ui/MethusMascots";
 type Scoring = { multiple_choice: number; true_false: number; written: number };
 type Exam = {
   id: string;
@@ -47,9 +59,8 @@ type Detail = {
 };
 
 const SUBJECTS = [
-  { id: "", title: "Tất cả môn" },
-  { id: "calculus_1", title: "Giải tích 1" },
-  { id: "linear_algebra", title: "Đại số tuyến tính" },
+  { id: "calculus_1", title: "Giải tích 1", description: "Giới hạn, đạo hàm và tích phân" },
+  { id: "linear_algebra", title: "Đại số tuyến tính", description: "Ma trận, định thức và không gian vectơ" },
 ];
 
 const card =
@@ -92,7 +103,8 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [subjectFilter, setSubjectFilter] = useState("");
+  const [subjectFilter, setSubjectFilter] = useState<string | null>(null);
+  const [examFilter, setExamFilter] = useState("");
   const [listFailed, setListFailed] = useState(false);
   const [scoringError, setScoringError] = useState("");
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -115,7 +127,9 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
     setListFailed(false);
     void execute(async () => {
       try {
-        setList(await examRequest("/api/exams"));
+        const next = await examRequest<{ exams: Exam[]; banks: Bank[] }>("/api/exams");
+        setList(next);
+        setSubjectFilter((current) => current ?? SUBJECTS.find((subject) => next.exams.some((item) => item.subject === subject.id))?.id ?? "");
       } catch (cause) {
         setListFailed(true);
         throw cause;
@@ -190,9 +204,12 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
     detail?.items.filter(
       (q) => (stage === "viva_completed") === (q.submission_type === "written")
     ) ?? [];
-  const shownExams = !lecturer && subjectFilter
+  const subjectExams = !lecturer && subjectFilter
     ? list.exams.filter((item) => item.subject === subjectFilter)
     : list.exams;
+  const shownExams = !lecturer && examFilter
+    ? subjectExams.filter((item) => item.id === examFilter)
+    : subjectExams;
   const answeredCount = questions.filter((item) => answers[item.id]?.trim()).length;
   const progressStep = stage === "draft" ? 0 : stage === "objective_submitted" ? 1 : stage === "viva_completed" ? 2 : 3;
 
@@ -200,7 +217,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-[#161514] sm:text-4xl">
-          {lecturer ? "Kíp thi" : "Kho đề"}
+          {lecturer ? "Quản lý đề & Kíp thi" : "Hôm nay mình luyện gì?"}
         </h1>
         <p className="mt-2 text-sm text-[#55585C] sm:text-base">
           {lecturer
@@ -228,19 +245,42 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
       )}
 
       {!lecturer && (
-        <div role="group" aria-label="Lọc kho đề theo môn" className="flex flex-wrap gap-2">
-          {SUBJECTS.map((subject) => (
-            <button
-              key={subject.id}
-              type="button"
-              aria-pressed={subjectFilter === subject.id}
-              onClick={() => setSubjectFilter(subject.id)}
-              className={`methus-button methus-button-outline ${subjectFilter === subject.id ? "border-[var(--methus-olive)] bg-[var(--methus-lime-pale)]" : ""}`}
-            >
-              {subject.title}
-            </button>
-          ))}
-        </div>
+        <>
+          <section className="space-y-3">
+            <h2 className="text-base font-bold">Bước 1 · Chọn môn học</h2>
+            <div role="group" aria-label="Lọc kho đề theo môn" className="grid gap-4 sm:grid-cols-2">
+              {SUBJECTS.map((subject) => {
+                const selected = subjectFilter === subject.id;
+                return (
+                  <button
+                    key={subject.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => { setSubjectFilter(subject.id); setExamFilter(""); }}
+                    className={`methus-panel flex min-h-36 items-center justify-between gap-3 p-5 text-left sm:p-6 ${selected ? "methus-dark-hero border-[#161514] text-white" : "hover:border-[#161514]"}`}
+                  >
+                    <span className="min-w-0">
+                      {selected && <span className="rounded-full bg-[#CBF71F] px-2.5 py-1 text-xs font-bold text-[#161514]">Đang chọn</span>}
+                      <span className="mt-2 block text-xl font-extrabold">{subject.title}</span>
+                      <span className={`mt-1 block text-sm ${selected ? "text-white/80" : "text-[var(--methus-muted)]"}`}>{subject.description}</span>
+                    </span>
+                    {selected && <PuzzleCornerLime className="h-14 w-14 shrink-0 rotate-12 sm:h-20 sm:w-20" />}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+          <section className="space-y-3">
+            <h2 className="text-base font-bold">Bước 2 · Chọn đề theo chuyên đề</h2>
+            <div role="group" aria-label="Các đề trong môn đang chọn" className="flex flex-wrap gap-2">
+              <button type="button" aria-pressed={examFilter === ""} onClick={() => setExamFilter("")} className={`methus-button methus-button-outline ${!examFilter ? "bg-[#CBF71F]" : ""}`}>Tất cả đề</button>
+              {subjectExams.map((item) => (
+                <button key={item.id} type="button" aria-pressed={examFilter === item.id} onClick={() => setExamFilter(item.id)} className={`methus-button methus-button-outline max-w-full ${examFilter === item.id ? "bg-[#CBF71F]" : ""}`}>{item.title}</button>
+              ))}
+              <button type="button" onClick={() => { setSubjectFilter(""); setExamFilter(""); }} className="methus-button">Tất cả môn</button>
+            </div>
+          </section>
+        </>
       )}
 
       <section className="space-y-4">
@@ -248,7 +288,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
           <h2 className="text-base font-extrabold text-[#161514]">
             {lecturer
               ? `Danh sách kíp thi (${list.exams.length})`
-              : `Kíp thi có thể mở (${shownExams.length})`}
+              : `Bước 3 · Danh sách đề (${shownExams.length})`}
           </h2>
         </div>
 
@@ -264,12 +304,13 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
           )
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {shownExams.map((item) => {
+            {shownExams.map((item, index) => {
               const isSelected = detail?.exam.id === item.id;
               const subject = SUBJECTS.find((entry) => entry.id === item.subject)?.title;
               return (
-                <article key={item.id} className="methus-panel flex flex-col justify-between gap-4 p-5">
+                <article key={item.id} className={`methus-panel flex flex-col justify-between gap-4 p-5 ${!lecturer && index === 0 ? "bg-[#F2FFC4]" : ""}`}>
                   <div>
+                    {!lecturer && <span className={`mb-3 inline-flex rounded-xl p-2.5 ${index % 3 === 0 ? "bg-[#CBF71F]" : index % 3 === 1 ? "bg-[#EEFBE8]" : "bg-[#FFD6F5]"}`}><BookOpenText size={18} aria-hidden="true" /></span>}
                     <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--methus-muted)]">
                       <span>{subject ?? item.code}</span>
                       <span className="rounded-md bg-[var(--methus-track)] px-2 py-1 font-semibold">
@@ -290,7 +331,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                       if (isSelected) detailHeadingRef.current?.focus();
                       else void execute(() => open(item.id));
                     }}
-                    className="methus-button methus-button-outline w-fit"
+                    className="methus-button methus-button-primary w-fit"
                   >
                     {lecturer ? "Xem kíp thi" : "Xem đề"} <ArrowRight size={16} aria-hidden="true" />
                   </button>
@@ -480,9 +521,13 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                   key={item.id}
                   className="min-w-0 space-y-3 rounded-xl border border-[var(--methus-border)] bg-[var(--methus-bg)] p-4 sm:p-5"
                 >
-                  <p className="text-sm font-bold text-[#161514]">
-                    {statusLabel[item.status] ?? item.status}
-                  </p>
+                  <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F2FFC4] p-4">
+                    <h3 className="font-extrabold">{statusLabel[item.status] ?? item.status}</h3>
+                    <div className="flex shrink-0" aria-hidden="true">
+                      <MascotDropPink size={42} />
+                      <MascotBeanYellow size={42} />
+                    </div>
+                  </div>
                   <Result attempt={item} />
                   {item.status === "written_submitted" &&
                     item.written_assessment && (
@@ -553,6 +598,17 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                 </button>
               )}
               {active && (
+                <div className={`flex items-center justify-between gap-3 rounded-[22px] p-5 sm:p-6 ${stage === "draft" ? "bg-[#FFD43B]" : stage === "viva_completed" ? "bg-[#35C8F4]" : "bg-[#F2FFC4]"}`}>
+                  <div>
+                    <h3 className="text-xl font-extrabold">{stage === "draft" ? "Làm từng câu nhé!" : stage === "viva_completed" ? "Chặng cuối rồi!" : "Giải thích theo cách của bạn"}</h3>
+                    <p className="mt-1 text-sm">{stage === "draft" ? "Trắc nghiệm và đúng/sai" : stage === "viva_completed" ? "Tự luận của kíp thi" : "Vấn đáp AI"}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center" aria-hidden="true">
+                    {stage === "draft" ? <><MascotClawBlack className="h-11 w-11 sm:h-16 sm:w-16" /><PuzzleLockBlue className="h-11 w-11 sm:h-16 sm:w-16" /></> : stage === "viva_completed" ? <><MascotDomeLime className="h-11 w-11 sm:h-16 sm:w-16" /><PuzzleCream className="h-11 w-11 sm:h-16 sm:w-16" /></> : <MascotHandCyan className="h-13 w-13 sm:h-20 sm:w-20" />}
+                  </div>
+                </div>
+              )}
+              {active && (
                 <p className="text-sm text-[var(--methus-muted)]" role="status">
                   {stage === "draft" ? "Đã chọn đáp án" : "Đã nhập câu trả lời"} {answeredCount}/{questions.length} câu
                   {stage === "objective_submitted" && " · Điểm khách quan đã khóa."}
@@ -586,7 +642,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                               key={o.label}
                               className={`methus-choice flex gap-3 ${
                                 picked
-                                  ? "border-[var(--methus-olive)] bg-[var(--methus-lime-pale)]"
+                                  ? "border-[#161514] bg-[#161514] text-white"
                                   : "hover:border-[var(--methus-olive)]"
                               }`}
                             >
@@ -677,6 +733,18 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
         </section>
       )}
 
+      {!lecturer && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] bg-[#F2FFC4] p-5 sm:p-6">
+          <div>
+            <h2 className="text-lg font-extrabold">Chưa biết chọn đề nào?</h2>
+            <p className="mt-1 text-sm text-[var(--methus-muted)]">Chọn môn bạn đang học và xem đề trước khi bắt đầu.</p>
+          </div>
+          <div className="flex shrink-0" aria-hidden="true">
+            <PuzzleLockPink size={62} />
+            <MascotCubeCyan size={62} />
+          </div>
+        </section>
+      )}
     </div>
   );
 }

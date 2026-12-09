@@ -17,6 +17,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { LatexText } from "@/components/ui/LatexText";
 import { Modal } from "@/components/ui/Modal";
+import { MascotClawBlack, PuzzleLockBlue } from "@/components/ui/MethusMascots";
 import type { AssignmentModel } from "@/lib/models/domain";
 import {
   type AssignmentExamConfig,
@@ -610,6 +611,10 @@ export default function StudentExamTakingPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F2FFC4] p-6">
         <div className="w-full max-w-[540px] rounded-[28px] border border-[#E9EAE5] bg-white p-7 text-center shadow-[0_24px_60px_rgba(22,21,20,0.08)] sm:p-8">
+          <div className="mx-auto flex items-center justify-center gap-3">
+            <MascotClawBlack className="h-14 w-14" />
+            <PuzzleLockBlue className="h-14 w-14" />
+          </div>
           <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#FFD43B] px-3 py-1 text-xs font-extrabold text-[#161514]">
             Chế độ Thi Tập trung
           </span>
@@ -697,17 +702,17 @@ export default function StudentExamTakingPage() {
   return (
     <div className="min-h-screen bg-[#F8F9F4] pb-16">
       {/* Sticky Exam Topbar */}
-      <header className="border-b border-[var(--methus-border)] bg-white sm:sticky sm:top-0 sm:z-40">
+      <header className="sticky top-0 z-40 border-b border-[#E9EAE5] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1220px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#CBF71F] text-lg font-extrabold text-[#161514]">
               m
             </span>
             <div className="min-w-0">
-              <h1 className="break-words text-base font-bold leading-snug sm:text-lg">
+              <h1 className="truncate text-sm font-extrabold text-[#161514] sm:text-base">
                 {assignment.title}
               </h1>
-              <p className="break-words text-xs font-medium text-[var(--methus-muted)]">
+              <p className="truncate text-xs font-medium text-[#55585C]">
                 Bước 1/3 · Trắc nghiệm
                 {essayCount > 0 ? ` và ${essayCount} câu Tự luận` : ""}
               </p>
@@ -743,28 +748,32 @@ export default function StudentExamTakingPage() {
       </header>
 
       {/* Main 2-Column Workspace */}
-      <div className="mx-auto mt-6 grid max-w-[1220px] gap-6 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="mx-auto mt-6 grid max-w-[1220px] gap-6 px-4 sm:px-6 lg:grid-cols-[1fr_320px]">
         {/* Left: Yellow Hero Banner + Sections & Question Cards */}
         <div className="space-y-6">
           {/* Figma [SV]: trắc nghiệm Yellow Hero Banner */}
-          <div className="flex flex-col justify-between gap-4 methus-panel p-4 sm:p-5 sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-4 rounded-[24px] bg-[#FFD43B] p-6 sm:flex-row sm:items-center">
             <div className="min-w-0">
               <span className="inline-flex rounded-full bg-[#161514] px-3 py-1 text-[11px] font-extrabold text-[#CBF71F]">
                 BƯỚC 1 · LÀM BÀI TRẮC NGHIỆM &amp; ĐÚNG/SAI
               </span>
               <h2 className="mt-2.5 text-xl font-extrabold tracking-tight text-[#161514] sm:text-2xl">
-                {assignment.title}
+                Bình tĩnh, làm từng câu nhé!
               </h2>
               <p className="mt-1 text-xs font-semibold text-[#161514]/80 sm:text-sm">
                 Chọn đáp án cẩn thận — bạn đã hoàn thành {answeredCount}/{questions.length} câu hỏi khách quan.
               </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+              <MascotClawBlack className="h-14 w-14 sm:h-16 sm:w-16" />
+              <PuzzleLockBlue className="h-14 w-14 sm:h-16 sm:w-16" />
             </div>
           </div>
 
           {/* Phần I · Trắc nghiệm khách quan */}
           {scEntries.length > 0 && (
             <section className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--methus-border)] bg-white px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#F2FFC4] px-5 py-3.5">
                 <h2 className="text-[15px] font-extrabold text-[#161514]">
                   Phần I · Trắc nghiệm khách quan (Câu{" "}
                   {scEntries[0].displayNumber} – Câu{" "}
@@ -783,7 +792,7 @@ export default function StudentExamTakingPage() {
                     key={`${q.number}-${displayNumber}`}
                     id={`exam-q-${displayNumber}`}
                     onClick={() => setActiveDisplayNumber(displayNumber)}
-                    className={`scroll-mt-24 rounded-xl border bg-white p-5 transition sm:p-6 ${isActive
+                    className={`scroll-mt-24 rounded-[24px] border bg-white p-5 transition sm:p-6 ${isActive
                       ? "border-[#161514] shadow-[0_8px_24px_rgba(22,21,20,0.06)]"
                       : "border-[#E9EAE5]"
                       }`}
@@ -874,7 +883,7 @@ export default function StudentExamTakingPage() {
                     key={`${q.number}-${displayNumber}`}
                     id={`exam-q-${displayNumber}`}
                     onClick={() => setActiveDisplayNumber(displayNumber)}
-                    className={`scroll-mt-24 rounded-xl border bg-white p-5 transition sm:p-6 ${isActive
+                    className={`scroll-mt-24 rounded-[24px] border bg-white p-5 transition sm:p-6 ${isActive
                       ? "border-[#161514] shadow-[0_8px_24px_rgba(22,21,20,0.06)]"
                       : "border-[#E9EAE5]"
                       }`}
@@ -986,7 +995,7 @@ export default function StudentExamTakingPage() {
 
         {/* Right: Sticky 3-Part Question Navigator */}
         <aside className="hidden lg:block">
-          <div className="sticky top-24 rounded-xl border border-[#E9EAE5] bg-white p-5">
+          <div className="sticky top-24 rounded-[24px] border border-[#E9EAE5] bg-white p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[15px] font-extrabold text-[#161514]">
                 Tổng quan ({totalExamQuestions} câu)
