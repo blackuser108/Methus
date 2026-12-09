@@ -17,6 +17,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { LatexText } from "@/components/ui/LatexText";
 import { Modal } from "@/components/ui/Modal";
+import { MascotClawBlack, PuzzleLockBlue } from "@/components/ui/MethusMascots";
 import type { AssignmentModel } from "@/lib/models/domain";
 import {
   type AssignmentExamConfig,
@@ -599,51 +600,55 @@ export default function StudentExamTakingPage() {
 
   if (isLoading || !assignment || !examConfig) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F7F8F7] text-[#50635D]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#1B3B2E]" />
-        <p className="text-sm font-medium">Đang chuẩn bị đề thi...</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F8F9F4] text-[#55585C]">
+        <Loader2 className="h-8 w-8 animate-spin text-[#161514]" />
+        <p className="text-sm font-semibold">Đang chuẩn bị đề thi...</p>
       </div>
     );
   }
 
   if (!sessionReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4F7F1] p-6">
-        <div className="w-full max-w-[520px] rounded-[22px] border border-[#E2E8E4] bg-white p-7 text-center shadow-sm">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EDF6ED] text-[#1B3B2E]">
-            <Maximize2 className="h-8 w-8" />
+      <div className="flex min-h-screen items-center justify-center bg-[#F2FFC4] p-6">
+        <div className="w-full max-w-[540px] rounded-[28px] border border-[#E9EAE5] bg-white p-7 text-center shadow-[0_24px_60px_rgba(22,21,20,0.08)] sm:p-8">
+          <div className="mx-auto flex items-center justify-center gap-3">
+            <MascotClawBlack className="h-14 w-14" />
+            <PuzzleLockBlue className="h-14 w-14" />
           </div>
-          <h1 className="mt-4 text-xl font-extrabold text-[#111827]">
-            Sẵn sàng vào kíp thi Tập trung
+          <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#FFD43B] px-3 py-1 text-xs font-extrabold text-[#161514]">
+            Chế độ Thi Tập trung
+          </span>
+          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#161514]">
+            Sẵn sàng vào kíp thi
           </h1>
-          <p className="mt-1 text-sm font-bold text-[#1B3B2E]">
+          <p className="mt-1 text-sm font-bold text-[#4D6300]">
             {assignment.title}
           </p>
 
-          <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl border border-[#E2E8E4] bg-[#F9FAF9] p-3 text-xs">
+          <div className="mt-5 grid grid-cols-3 gap-2 rounded-[20px] border border-[#E9EAE5] bg-[#F8F9F4] p-3.5 text-xs">
             <div>
-              <p className="font-extrabold text-[#1B3B2E]">Bước 1</p>
-              <p className="mt-0.5 text-[#6B7280]">
-                {scEntries.length} TN & {tfEntries.length} Đ/S
+              <p className="font-extrabold text-[#161514]">Bước 1</p>
+              <p className="mt-0.5 text-[#55585C]">
+                {scEntries.length} TN &amp; {tfEntries.length} Đ/S
               </p>
             </div>
-            <div className="border-x border-[#E2E8E4]">
-              <p className="font-extrabold text-[#1B3B2E]">Bước 2</p>
-              <p className="mt-0.5 text-[#6B7280]">
+            <div className="border-x border-[#E9EAE5]">
+              <p className="font-extrabold text-[#161514]">Bước 2</p>
+              <p className="mt-0.5 text-[#55585C]">
                 Vấn đáp AI ({questions.length} câu)
               </p>
             </div>
             <div>
-              <p className="font-extrabold text-[#1B3B2E]">Bước 3</p>
-              <p className="mt-0.5 text-[#6B7280]">
+              <p className="font-extrabold text-[#161514]">Bước 3</p>
+              <p className="mt-0.5 text-[#55585C]">
                 {essayCount > 0 ? `${essayCount} Tự luận OCR` : "Chấm điểm"}
               </p>
             </div>
           </div>
 
-          <p className="mt-3.5 text-sm leading-relaxed text-[#6B7280]">
+          <p className="mt-4 text-sm leading-relaxed text-[#55585C]">
             Hệ thống kích hoạt giám sát{" "}
-            <strong className="text-[#111827]">
+            <strong className="text-[#161514]">
               Thi Tập trung (0/{maxViolations} vi phạm)
             </strong>
             . Nếu bạn chuyển tab hoặc rời màn hình quá {maxViolations} lần, bài
@@ -651,7 +656,7 @@ export default function StudentExamTakingPage() {
           </p>
 
           {fullscreenError && (
-            <div className="mt-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
+            <div className="mt-4 rounded-[16px] border border-[#FFD43B] bg-[#FFF6E0] p-3 text-xs font-medium text-[#92400E]">
               {fullscreenError}
             </div>
           )}
@@ -659,16 +664,16 @@ export default function StudentExamTakingPage() {
           <button
             type="button"
             onClick={() => void startSession(true)}
-            className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1B3B2E] text-sm font-bold text-white transition hover:bg-[#142D23]"
+            className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#161514] text-sm font-extrabold text-white transition hover:bg-[#3A3834]"
           >
-            <Maximize2 className="h-4 w-4" />
-            Bật toàn màn hình & Bắt đầu làm bài
+            <Maximize2 className="h-4 w-4 text-[#CBF71F]" />
+            Bật toàn màn hình &amp; Bắt đầu làm bài
           </button>
 
           <button
             type="button"
             onClick={() => void startSession(false)}
-            className="mt-2.5 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8E4] bg-white text-xs font-bold text-[#1B3B2E] transition hover:bg-[#EDF6ED]"
+            className="mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#E9EAE5] bg-white text-xs font-bold text-[#161514] transition hover:bg-[#F2FFC4]"
           >
             Vào làm bài trực tiếp (Thi Tập trung)
           </button>
@@ -676,7 +681,7 @@ export default function StudentExamTakingPage() {
           <button
             type="button"
             onClick={() => router.replace(`/sv/lop/${classId}`)}
-            className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#50635D] hover:text-[#1B3B2E]"
+            className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#55585C] hover:text-[#161514]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Quay lại lớp học
@@ -695,19 +700,19 @@ export default function StudentExamTakingPage() {
       : "Nộp toàn bộ bài thi";
 
   return (
-    <div className="min-h-screen bg-[#F5F7F5] pb-16">
-      {/* Clean Sticky Exam Topbar */}
-      <header className="sticky top-0 z-40 border-b border-[#E2E8E4] bg-white/95 backdrop-blur-sm">
+    <div className="min-h-screen bg-[#F8F9F4] pb-16">
+      {/* Sticky Exam Topbar */}
+      <header className="sticky top-0 z-40 border-b border-[#E9EAE5] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1220px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#1B3B2E] font-serif text-lg font-extrabold text-white">
+            <span className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#CBF71F] text-lg font-extrabold text-[#161514]">
               m
             </span>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold text-[#111827] sm:text-base">
+              <h1 className="truncate text-sm font-extrabold text-[#161514] sm:text-base">
                 {assignment.title}
               </h1>
-              <p className="truncate text-xs text-[#6B7280]">
+              <p className="truncate text-xs font-medium text-[#55585C]">
                 Bước 1/3 · Trắc nghiệm
                 {essayCount > 0 ? ` và ${essayCount} câu Tự luận` : ""}
               </p>
@@ -716,9 +721,9 @@ export default function StudentExamTakingPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${focusViolations === 0
-                ? "border-[#FDE68A] bg-[#FEFCE8] text-[#92400E]"
-                : "border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C]"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${focusViolations === 0
+                ? "bg-[#FFF6E0] text-[#92400E]"
+                : "bg-[#FFD6F5] text-[#9D174D]"
                 }`}
             >
               {focusViolations === 0 ? (
@@ -730,32 +735,51 @@ export default function StudentExamTakingPage() {
             </span>
 
             <div
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-mono text-sm font-extrabold tabular-nums ${isUrgent
-                ? "bg-[#B91C1C] text-white"
-                : "bg-[#1B3B2E] text-white"
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mono text-sm font-extrabold tabular-nums ${isUrgent
+                ? "bg-[#DC2626] text-white"
+                : "bg-[#161514] text-white"
                 }`}
             >
-              <Clock className="h-4 w-4 text-[#D4F077]" />
+              <Clock className="h-4 w-4 text-[#CBF71F]" />
               <span>{formatCountdown(remainingSeconds)}</span>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Main 2-Column Workspace (Matches Mockup 1) */}
+      {/* Main 2-Column Workspace */}
       <div className="mx-auto mt-6 grid max-w-[1220px] gap-6 px-4 sm:px-6 lg:grid-cols-[1fr_320px]">
-        {/* Left: Sections & Question Cards */}
+        {/* Left: Yellow Hero Banner + Sections & Question Cards */}
         <div className="space-y-6">
+          {/* Figma [SV]: trắc nghiệm Yellow Hero Banner */}
+          <div className="flex flex-col justify-between gap-4 rounded-[24px] bg-[#FFD43B] p-6 sm:flex-row sm:items-center">
+            <div className="min-w-0">
+              <span className="inline-flex rounded-full bg-[#161514] px-3 py-1 text-[11px] font-extrabold text-[#CBF71F]">
+                BƯỚC 1 · LÀM BÀI TRẮC NGHIỆM &amp; ĐÚNG/SAI
+              </span>
+              <h2 className="mt-2.5 text-xl font-extrabold tracking-tight text-[#161514] sm:text-2xl">
+                {assignment.title}
+              </h2>
+              <p className="mt-1 text-xs font-semibold text-[#161514]/80 sm:text-sm">
+                Chọn đáp án cẩn thận — bạn đã hoàn thành {answeredCount}/{questions.length} câu hỏi khách quan.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+              <MascotClawBlack className="h-14 w-14 sm:h-16 sm:w-16" />
+              <PuzzleLockBlue className="h-14 w-14 sm:h-16 sm:w-16" />
+            </div>
+          </div>
+
           {/* Phần I · Trắc nghiệm khách quan */}
           {scEntries.length > 0 && (
             <section className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C8DEC1] bg-[#EDF6ED] px-5 py-3.5">
-                <h2 className="text-[15px] font-extrabold text-[#1B3B2E]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#F2FFC4] px-5 py-3.5">
+                <h2 className="text-[15px] font-extrabold text-[#161514]">
                   Phần I · Trắc nghiệm khách quan (Câu{" "}
                   {scEntries[0].displayNumber} – Câu{" "}
                   {scEntries[scEntries.length - 1].displayNumber})
                 </h2>
-                <span className="rounded-lg border border-[#B7D8BA] bg-white/80 px-3 py-1 text-xs font-bold text-[#1B3B2E]">
+                <span className="rounded-full bg-white px-3.5 py-1 text-xs font-extrabold text-[#161514]">
                   Đã làm {scAnswered}/{scEntries.length} câu
                 </span>
               </div>
@@ -768,30 +792,30 @@ export default function StudentExamTakingPage() {
                     key={`${q.number}-${displayNumber}`}
                     id={`exam-q-${displayNumber}`}
                     onClick={() => setActiveDisplayNumber(displayNumber)}
-                    className={`scroll-mt-24 rounded-2xl border bg-white p-5 transition sm:p-6 ${isActive
-                      ? "border-[#9FBFA5] shadow-[0_2px_10px_rgba(27,59,46,0.06)]"
-                      : "border-[#E2E8E4]"
+                    className={`scroll-mt-24 rounded-[24px] border bg-white p-5 transition sm:p-6 ${isActive
+                      ? "border-[#161514] shadow-[0_8px_24px_rgba(22,21,20,0.06)]"
+                      : "border-[#E9EAE5]"
                       }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11.5px] font-extrabold tracking-wider text-[#50635D] uppercase">
+                      <span className="rounded-full bg-[#F8F9F4] px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#161514] uppercase">
                         CÂU {displayNumber}
-                      </p>
+                      </span>
                       <span
-                        className={`rounded-lg px-2.5 py-1 text-xs font-bold ${picked
-                          ? "border border-[#C8DEC1] bg-[#EDF6ED] text-[#15803D]"
-                          : "bg-[#F3F4F6] text-[#6B7280]"
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${picked
+                          ? "bg-[#CBF71F] text-[#161514]"
+                          : "bg-[#F8F9F4] text-[#55585C]"
                           }`}
                       >
                         {picked ? `Đã chọn ${picked}` : "Chưa chọn"}
                       </span>
                     </div>
 
-                    <div className="mt-3 text-[15.5px] font-normal leading-relaxed text-[#111827]">
+                    <div className="mt-3.5 text-[15.5px] font-medium leading-relaxed text-[#161514]">
                       <LatexText text={q.question} />
                     </div>
 
-                    {/* 2x2 Options Grid */}
+                    {/* 2x2 Options Grid — Figma dark active fill */}
                     <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {q.options.map((opt) => {
                         const isSelected = picked === opt.label;
@@ -807,15 +831,15 @@ export default function StudentExamTakingPage() {
                                 [String(q.number)]: opt.label,
                               }));
                             }}
-                            className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm transition ${isSelected
-                              ? "border-[1.8px] border-[#1B3B2E] bg-[#EDF6ED] font-semibold text-[#111827]"
-                              : "border-[#E2E8E4] bg-white text-[#111827] hover:border-[#9FB0A2] hover:bg-[#FAFBF9]"
+                            className={`flex w-full items-center gap-3 rounded-[16px] border px-4 py-3 text-left text-sm transition ${isSelected
+                              ? "border-[#161514] bg-[#161514] font-bold text-white"
+                              : "border-[#E9EAE5] bg-[#F8F9F4] text-[#161514] hover:border-[#161514] hover:bg-white"
                               }`}
                           >
                             <span
-                              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold transition ${isSelected
-                                ? "bg-[#1B3B2E] text-white"
-                                : "bg-[#F3F4F6] text-[#374151]"
+                              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold transition ${isSelected
+                                ? "bg-[#CBF71F] text-[#161514]"
+                                : "border border-[#E9EAE5] bg-white text-[#161514]"
                                 }`}
                             >
                               {opt.label}
@@ -836,13 +860,13 @@ export default function StudentExamTakingPage() {
           {/* Phần II · Đúng / Sai */}
           {tfEntries.length > 0 && (
             <section className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C8DEC1] bg-[#EDF6ED] px-5 py-3.5">
-                <h2 className="text-[15px] font-extrabold text-[#1B3B2E]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#EEFBE8] px-5 py-3.5">
+                <h2 className="text-[15px] font-extrabold text-[#161514]">
                   Phần II · Câu hỏi Đúng / Sai (Câu{" "}
                   {tfEntries[0].displayNumber} – Câu{" "}
                   {tfEntries[tfEntries.length - 1].displayNumber})
                 </h2>
-                <span className="rounded-lg border border-[#B7D8BA] bg-white/80 px-3 py-1 text-xs font-bold text-[#1B3B2E]">
+                <span className="rounded-full bg-white px-3.5 py-1 text-xs font-extrabold text-[#161514]">
                   Đã làm {tfAnswered}/{tfEntries.length} câu
                 </span>
               </div>
@@ -859,21 +883,21 @@ export default function StudentExamTakingPage() {
                     key={`${q.number}-${displayNumber}`}
                     id={`exam-q-${displayNumber}`}
                     onClick={() => setActiveDisplayNumber(displayNumber)}
-                    className={`scroll-mt-24 rounded-2xl border bg-white p-5 transition sm:p-6 ${isActive
-                      ? "border-[#9FBFA5] shadow-[0_2px_10px_rgba(27,59,46,0.06)]"
-                      : "border-[#E2E8E4]"
+                    className={`scroll-mt-24 rounded-[24px] border bg-white p-5 transition sm:p-6 ${isActive
+                      ? "border-[#161514] shadow-[0_8px_24px_rgba(22,21,20,0.06)]"
+                      : "border-[#E9EAE5]"
                       }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11.5px] font-extrabold tracking-wider text-[#50635D] uppercase">
+                      <span className="rounded-full bg-[#F8F9F4] px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#161514] uppercase">
                         CÂU {displayNumber}
-                      </p>
+                      </span>
                       <span
-                        className={`rounded-lg px-2.5 py-1 text-xs font-bold ${allPicked
-                          ? "border border-[#C8DEC1] bg-[#EDF6ED] text-[#15803D]"
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${allPicked
+                          ? "bg-[#CBF71F] text-[#161514]"
                           : pickedCount > 0
-                            ? "border border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                            : "bg-[#F3F4F6] text-[#6B7280]"
+                            ? "bg-[#FFF6E0] text-[#92400E]"
+                            : "bg-[#F8F9F4] text-[#55585C]"
                           }`}
                       >
                         {pickedCount > 0
@@ -882,7 +906,7 @@ export default function StudentExamTakingPage() {
                       </span>
                     </div>
 
-                    <div className="mt-3 text-[15.5px] font-normal leading-relaxed text-[#111827]">
+                    <div className="mt-3.5 text-[15.5px] font-medium leading-relaxed text-[#161514]">
                       <LatexText text={q.question} />
                     </div>
 
@@ -904,13 +928,13 @@ export default function StudentExamTakingPage() {
                         return (
                           <div
                             key={opt.label}
-                            className={`flex flex-col gap-2.5 rounded-xl border px-4 py-3 sm:flex-row sm:items-center ${typeof val === "boolean"
-                              ? "border-[#C8DEC1] bg-[#F7FBF7]"
-                              : "border-[#E5E7EB] bg-[#FAFBF9]"
+                            className={`flex flex-col gap-2.5 rounded-[16px] border px-4 py-3 sm:flex-row sm:items-center ${typeof val === "boolean"
+                              ? "border-[#D9E8A5] bg-[#F2FFC4]/35"
+                              : "border-[#E9EAE5] bg-[#F8F9F4]"
                               }`}
                           >
-                            <div className="flex min-w-0 flex-1 items-start gap-2.5 text-sm text-[#111827]">
-                              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EDF6ED] text-xs font-extrabold text-[#1B3B2E]">
+                            <div className="flex min-w-0 flex-1 items-start gap-2.5 text-sm text-[#161514]">
+                              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#E9EAE5] bg-white text-xs font-extrabold text-[#161514]">
                                 {opt.label}
                               </span>
                               <div className="min-w-0 flex-1 pt-0.5 leading-snug">
@@ -921,9 +945,9 @@ export default function StudentExamTakingPage() {
                               <button
                                 type="button"
                                 onClick={() => pickTf(true)}
-                                className={`rounded-lg border px-3.5 py-1.5 text-xs font-bold transition ${val === true
-                                  ? "border-[#1B3B2E] bg-[#1B3B2E] text-white"
-                                  : "border-[#E2E8E4] bg-white text-[#374151] hover:border-[#1B3B2E]"
+                                className={`rounded-full border px-4 py-1.5 text-xs font-extrabold transition ${val === true
+                                  ? "border-[#161514] bg-[#CBF71F] text-[#161514]"
+                                  : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514] hover:text-[#161514]"
                                   }`}
                               >
                                 Đúng
@@ -931,9 +955,9 @@ export default function StudentExamTakingPage() {
                               <button
                                 type="button"
                                 onClick={() => pickTf(false)}
-                                className={`rounded-lg border px-3.5 py-1.5 text-xs font-bold transition ${val === false
-                                  ? "border-[#DC2626] bg-[#DC2626] text-white"
-                                  : "border-[#E2E8E4] bg-white text-[#374151] hover:border-[#DC2626]"
+                                className={`rounded-full border px-4 py-1.5 text-xs font-extrabold transition ${val === false
+                                  ? "border-[#161514] bg-[#FF6BDD] text-[#161514]"
+                                  : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514] hover:text-[#161514]"
                                   }`}
                               >
                                 Sai
@@ -955,44 +979,43 @@ export default function StudentExamTakingPage() {
               type="button"
               disabled={isTransitioning}
               onClick={() => setConfirmNextOpen(true)}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1B3B2E] text-sm font-extrabold text-white transition hover:bg-[#142D23] disabled:opacity-60"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#161514] text-sm font-extrabold text-white transition hover:bg-[#3A3834] disabled:opacity-60"
             >
               {isTransitioning ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <>
                   <span>{nextStepLabel}</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 text-[#CBF71F]" />
                 </>
               )}
             </button>
           </div>
         </div>
 
-        {/* Right: Sticky 3-Part Question Navigator (Matches Mockup 1) */}
+        {/* Right: Sticky 3-Part Question Navigator */}
         <aside className="hidden lg:block">
-          <div className="sticky top-24 rounded-2xl border border-[#E2E8E4] bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
+          <div className="sticky top-24 rounded-[24px] border border-[#E9EAE5] bg-white p-5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[15px] font-extrabold text-[#111827]">
+              <h2 className="text-[15px] font-extrabold text-[#161514]">
                 Tổng quan ({totalExamQuestions} câu)
               </h2>
-              <span className="shrink-0 rounded-lg border border-[#C8DEC1] bg-[#EDF6ED] px-2.5 py-1 text-xs font-bold text-[#15803D]">
-                {answeredCount} / {questions.length} đã xong
+              <span className="shrink-0 rounded-full bg-[#CBF71F] px-3 py-1 text-xs font-extrabold text-[#161514]">
+                {answeredCount}/{questions.length} xong
               </span>
             </div>
 
             <div className="mt-4 space-y-3.5">
-              {/* Group 1: Trắc nghiệm */}
               {scEntries.length > 0 && (
-                <div className="rounded-xl border border-[#E5EAE7] bg-[#FAFBF9] p-3.5">
+                <div className="rounded-[18px] border border-[#E9EAE5] bg-[#F8F9F4] p-3.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#111827]">
+                    <span className="font-extrabold text-[#161514]">
                       Phần I · Trắc nghiệm ({scEntries[0].displayNumber}–
                       {scEntries[scEntries.length - 1].displayNumber})
                     </span>
                     <span
                       className={`font-extrabold ${scAnswered === scEntries.length
-                        ? "text-[#15803D]"
+                        ? "text-[#4D6300]"
                         : "text-[#B45309]"
                         }`}
                     >
@@ -1008,11 +1031,11 @@ export default function StudentExamTakingPage() {
                           key={displayNumber}
                           type="button"
                           onClick={() => scrollToQuestion(displayNumber)}
-                          className={`flex h-9 items-center justify-center rounded-lg border text-xs font-extrabold transition ${isActive
-                            ? "border-[#1B3B2E] bg-[#1B3B2E] text-white"
+                          className={`flex h-9 items-center justify-center rounded-[12px] border text-xs font-extrabold transition ${isActive
+                            ? "border-[#161514] bg-[#161514] text-[#CBF71F]"
                             : done
-                              ? "border-[#B7D8BA] bg-[#EDF6ED] text-[#1B3B2E]"
-                              : "border-[#E2E8E4] bg-white text-[#4B5563] hover:border-[#1B3B2E]"
+                              ? "border-[#BCE39D] bg-[#CBF71F] text-[#161514]"
+                              : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514]"
                             }`}
                         >
                           {displayNumber}
@@ -1023,18 +1046,17 @@ export default function StudentExamTakingPage() {
                 </div>
               )}
 
-              {/* Group 2: Đúng / Sai */}
               {tfEntries.length > 0 && (
-                <div className="rounded-xl border border-[#E5EAE7] bg-[#FAFBF9] p-3.5">
+                <div className="rounded-[18px] border border-[#E9EAE5] bg-[#F8F9F4] p-3.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#111827]">
+                    <span className="font-extrabold text-[#161514]">
                       Phần II · Đúng / Sai ({tfEntries[0].displayNumber}–
                       {tfEntries[tfEntries.length - 1].displayNumber})
                     </span>
                     <span
                       className={`font-extrabold ${tfAnswered === tfEntries.length
-                        ? "text-[#15803D]"
-                        : "text-[#D97706]"
+                        ? "text-[#4D6300]"
+                        : "text-[#B45309]"
                         }`}
                     >
                       {tfAnswered}/{tfEntries.length}
@@ -1050,13 +1072,13 @@ export default function StudentExamTakingPage() {
                           key={displayNumber}
                           type="button"
                           onClick={() => scrollToQuestion(displayNumber)}
-                          className={`flex h-9 items-center justify-center rounded-lg border text-xs font-extrabold transition ${isActive
-                            ? "border-[#1B3B2E] bg-[#1B3B2E] text-white"
+                          className={`flex h-9 items-center justify-center rounded-[12px] border text-xs font-extrabold transition ${isActive
+                            ? "border-[#161514] bg-[#161514] text-[#CBF71F]"
                             : done
-                              ? "border-[#B7D8BA] bg-[#EDF6ED] text-[#1B3B2E]"
+                              ? "border-[#BCE39D] bg-[#CBF71F] text-[#161514]"
                               : partial
-                                ? "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]"
-                                : "border-[#E2E8E4] bg-white text-[#4B5563] hover:border-[#1B3B2E]"
+                                ? "border-[#FFD43B] bg-[#FFD43B] text-[#161514]"
+                                : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514]"
                             }`}
                         >
                           {displayNumber}
@@ -1067,15 +1089,14 @@ export default function StudentExamTakingPage() {
                 </div>
               )}
 
-              {/* Group 3: Tự luận (Đang khóa trước Vấn đáp AI) */}
               {essayCount > 0 && (
-                <div className="rounded-xl border border-[#E5EAE7] bg-[#F7F9F8] p-3.5">
+                <div className="rounded-[18px] border border-[#E9EAE5] bg-[#F8F9F4] p-3.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-[#374151]">
+                    <span className="font-extrabold text-[#161514]">
                       Phần III · Tự luận ({questions.length + 1}–
                       {totalExamQuestions})
                     </span>
-                    <span className="rounded-md border border-[#E2E8E4] bg-white px-2 py-0.5 text-[11px] font-bold text-[#6B7280]">
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#55585C]">
                       Đang khóa
                     </span>
                   </div>
@@ -1083,17 +1104,17 @@ export default function StudentExamTakingPage() {
                     {Array.from({ length: essayCount }).map((_, i) => (
                       <div
                         key={i}
-                        className="flex h-9 items-center justify-center gap-1 rounded-lg border border-dashed border-[#D1D5DB] bg-[#F3F4F6] text-xs font-bold text-[#9CA3AF]"
+                        className="flex h-9 items-center justify-center gap-1 rounded-[12px] border border-dashed border-[#D1D5DB] bg-white text-xs font-bold text-[#9CA3AF]"
                       >
                         <Lock className="h-3 w-3" />
                         <span>{questions.length + i + 1}</span>
                       </div>
                     ))}
                   </div>
-                  <p className="mt-2.5 text-[11.5px] leading-relaxed text-[#6B7280]">
+                  <p className="mt-2.5 text-[11.5px] leading-relaxed text-[#55585C]">
                     {essayCount} câu Tự luận sẽ mở khóa ngay sau khi bạn hoàn
                     thành bước{" "}
-                    <strong className="text-[#111827]">Vấn đáp AI</strong>.
+                    <strong className="text-[#161514]">Vấn đáp AI</strong>.
                   </p>
                 </div>
               )}
@@ -1103,14 +1124,14 @@ export default function StudentExamTakingPage() {
               type="button"
               disabled={isTransitioning}
               onClick={() => setConfirmNextOpen(true)}
-              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1B3B2E] text-sm font-extrabold text-white transition hover:bg-[#142D23] disabled:opacity-60"
+              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#161514] text-sm font-extrabold text-white transition hover:bg-[#3A3834] disabled:opacity-60"
             >
               {isTransitioning ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <>
                   <span>{nextStepLabel}</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 text-[#CBF71F]" />
                 </>
               )}
             </button>
@@ -1132,7 +1153,7 @@ export default function StudentExamTakingPage() {
             <button
               type="button"
               onClick={() => setConfirmNextOpen(false)}
-              className="rounded-xl px-4 py-2 text-sm font-semibold text-[#50635D] hover:bg-[#F3F6F4]"
+              className="rounded-full border border-[#E9EAE5] px-4 py-2 text-sm font-bold text-[#55585C] hover:bg-[#F8F9F4]"
             >
               Kiểm tra lại
             </button>
@@ -1140,7 +1161,7 @@ export default function StudentExamTakingPage() {
               type="button"
               disabled={isTransitioning}
               onClick={() => void handleProceedToNextStep()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-5 py-2 text-sm font-bold text-white hover:bg-[#142D23] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#161514] px-5 py-2 text-sm font-extrabold text-white hover:bg-[#3A3834] disabled:opacity-60"
             >
               {isTransitioning && <Loader2 className="h-4 w-4 animate-spin" />}
               {nextStepLabel}
@@ -1148,20 +1169,20 @@ export default function StudentExamTakingPage() {
           </>
         }
       >
-        <div className="space-y-2.5 text-sm leading-relaxed text-[#374151]">
+        <div className="space-y-2.5 text-sm leading-relaxed text-[#55585C]">
           <p>
             Bạn đã hoàn thành{" "}
-            <strong className="text-[#1B3B2E]">
+            <strong className="text-[#161514]">
               {answeredCount}/{questions.length} câu
             </strong>{" "}
-            Phần I & II
+            Phần I &amp; II
             {unansweredObjective > 0
               ? ` (còn ${unansweredObjective} câu chưa hoàn tất).`
               : "."}
           </p>
           {examConfig.vivaEnabled && (
-            <p className="rounded-xl border border-[#C8DEC1] bg-[#EDF6ED] p-3 text-xs text-[#1B3B2E]">
-              Sau khi chuyển sang <strong>Vấn đáp AI</strong>, đáp án Phần I &
+            <p className="rounded-[16px] bg-[#F2FFC4] p-3.5 text-xs font-medium text-[#161514]">
+              Sau khi chuyển sang <strong>Vấn đáp AI</strong>, đáp án Phần I &amp;
               II sẽ được khóa để hệ thống tạo bài kiểm tra gồm 2 phần (
               {questions.length} câu: câu làm đúng được hỏi lại/thay số, câu làm
               sai chuyển sang tự luận)
@@ -1182,15 +1203,15 @@ export default function StudentExamTakingPage() {
           <button
             type="button"
             onClick={() => setViolationModalMsg(null)}
-            className="rounded-xl bg-[#1B3B2E] px-5 py-2 text-sm font-bold text-white hover:bg-[#142D23]"
+            className="rounded-full bg-[#161514] px-5 py-2 text-sm font-extrabold text-white hover:bg-[#3A3834]"
           >
-            Đã hiểu & Tiếp tục làm bài
+            Đã hiểu &amp; Tiếp tục làm bài
           </button>
         }
       >
         <div className="flex items-start gap-3">
-          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[#B45309]" />
-          <p className="text-sm leading-relaxed text-[#374151]">
+          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[#D97706]" />
+          <p className="text-sm leading-relaxed text-[#161514]">
             {violationModalMsg}
           </p>
         </div>

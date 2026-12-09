@@ -137,7 +137,6 @@ export async function uploadMultipleImagesAndRunOcr(params: {
       });
     }
 
-    // Cập nhật danh sách ảnh ngay sau khi tải lên xong và chuyển sang trạng thái OCR
     onUpdate((prev) => {
       const mergedImages = [
         ...getEssayItemImages(prev),
@@ -158,7 +157,6 @@ export async function uploadMultipleImagesAndRunOcr(params: {
       };
     });
 
-    // Chạy AI OCR cho từng ảnh mới tải lên và ghép kết quả theo thứ tự trang
     const questionContext =
       subStatements && subStatements.length > 0
         ? `${questionText}\nCác ý cần giải tự luận:\n${subStatements.map((s) => `${s.label}. ${s.text}`).join("\n")}`
@@ -310,10 +308,6 @@ interface HandwrittenEssayUploaderProps {
   onPreviewImage: (preview: { url: string; title: string }) => void;
 }
 
-/**
- * Giao diện 2 cột chuẩn Phần III (1. Tải nhiều ảnh viết tay | 2. Bản đọc công thức OCR/LaTeX),
- * tái sử dụng cho cả Phần II Vấn đáp AI (câu sai chuyển tự luận) và Phần III Tự luận viết tay.
- */
 export function HandwrittenEssayUploader({
   displayNumber,
   item,
@@ -356,18 +350,18 @@ export function HandwrittenEssayUploader({
         {/* Column 1: Multi-Image Handwritten Upload */}
         <div className="flex flex-col">
           <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-extrabold tracking-wider uppercase">
-            <span className="text-[#50635D]">
+            <span className="text-[#55585C]">
               1. TẢI ẢNH BÀI LÀM VIẾT TAY (NHIỀU ẢNH)
             </span>
             <span
               className={
                 images.length > 0 && !isUploading
-                  ? "text-[#15803D]"
+                  ? "rounded-full bg-[#EEFBE8] px-2.5 py-0.5 text-[#2F6A19]"
                   : isUploadError
-                    ? "text-[#DC2626]"
+                    ? "rounded-full bg-[#FFD6F5] px-2.5 py-0.5 text-[#9D174D]"
                     : isUploading
-                      ? "text-[#1D4ED8]"
-                      : "text-[#6B7280]"
+                      ? "rounded-full bg-[#EEF9FE] px-2.5 py-0.5 text-[#2457D6]"
+                      : "rounded-full bg-[#F8F9F4] px-2.5 py-0.5 text-[#55585C]"
               }
             >
               {isUploading
@@ -381,12 +375,12 @@ export function HandwrittenEssayUploader({
           </div>
 
           {images.length > 0 ? (
-            <div className="flex flex-1 flex-col justify-between gap-3 rounded-xl border border-[#E2E8E4] bg-[#FAFBF9] p-3.5">
+            <div className="flex flex-1 flex-col justify-between gap-3 rounded-[18px] border border-[#E9EAE5] bg-[#F8F9F4] p-3.5">
               <div className="space-y-2.5">
                 {images.map((img, idx) => (
                   <div
                     key={img.id}
-                    className="flex items-center justify-between gap-2.5 rounded-lg border border-[#E2E8E4] bg-white p-2.5"
+                    className="flex items-center justify-between gap-2.5 rounded-[14px] border border-[#E9EAE5] bg-white p-2.5"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <button
@@ -397,7 +391,7 @@ export function HandwrittenEssayUploader({
                             title: `Ảnh ${idx + 1} · Câu ${displayNumber} — ${img.fileName ?? ""}`,
                           })
                         }
-                        className="group relative h-12 w-14 shrink-0 overflow-hidden rounded-lg border border-[#CFD8D3] bg-[#F9FAF9]"
+                        className="group relative h-12 w-14 shrink-0 overflow-hidden rounded-[10px] border border-[#E9EAE5] bg-[#F8F9F4]"
                         title="Bấm để phóng to ảnh"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -406,14 +400,14 @@ export function HandwrittenEssayUploader({
                           alt={`Bài làm Câu ${displayNumber} - Trang ${idx + 1}`}
                           className="h-full w-full object-cover transition group-hover:scale-105"
                         />
-                        <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100">
+                        <span className="absolute inset-0 flex items-center justify-center bg-[#161514]/0 text-white opacity-0 transition group-hover:bg-[#161514]/40 group-hover:opacity-100">
                           <Eye className="h-3.5 w-3.5" />
                         </span>
                       </button>
 
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-[#111827]">
-                          <span className="mr-1.5 rounded bg-[#EDF6ED] px-1.5 py-0.5 text-[10px] font-extrabold text-[#1B3B2E]">
+                        <p className="truncate text-xs font-bold text-[#161514]">
+                          <span className="mr-1.5 rounded-full bg-[#F2FFC4] px-2 py-0.5 text-[10px] font-extrabold text-[#161514]">
                             Ảnh {idx + 1}
                           </span>
                           {img.fileName ||
@@ -423,7 +417,7 @@ export function HandwrittenEssayUploader({
                           className={`mt-0.5 text-[11px] ${
                             isWarning
                               ? "font-semibold text-[#B45309]"
-                              : "text-[#6B7280]"
+                              : "text-[#55585C]"
                           }`}
                         >
                           {formatFileSize(img.fileSizeBytes)} ·{" "}
@@ -433,7 +427,7 @@ export function HandwrittenEssayUploader({
                               ? "Cần kiểm tra bản đọc"
                               : `Độ tin cậy OCR ${item.ocrConfidence ?? 95}%`}
                         </p>
-                        <span className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#1B3B2E]">
+                        <span className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#4D6300]">
                           <Cloud className="h-3 w-3" />
                           {img.storageProvider === "supabase"
                             ? "Supabase Cloud"
@@ -446,7 +440,7 @@ export function HandwrittenEssayUploader({
                       type="button"
                       disabled={disabled || isUploading}
                       onClick={() => onRemoveImage(img.id)}
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E5EAE7] text-[#6B7280] transition hover:border-[#FCA5A5] hover:bg-[#FEF2F2] hover:text-[#DC2626] disabled:opacity-50"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E9EAE5] text-[#55585C] transition hover:border-[#F9A8D4] hover:bg-[#FFF1FA] hover:text-[#BE185D] disabled:opacity-50"
                       title="Xóa ảnh này"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -456,27 +450,27 @@ export function HandwrittenEssayUploader({
               </div>
 
               {isUploading && (
-                <div className="flex items-center justify-center gap-2 rounded-lg border border-[#93C5FD] bg-[#EFF6FF] py-2 text-xs font-bold text-[#1D4ED8]">
+                <div className="flex items-center justify-center gap-2 rounded-full bg-[#EEF9FE] py-2 text-xs font-bold text-[#2457D6]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   Đang tải thêm ảnh lên Cloud Storage...
                 </div>
               )}
 
               {item.uploadError && (
-                <p className="text-[11px] font-semibold text-[#DC2626]">
+                <p className="text-[11px] font-semibold text-[#BE185D]">
                   Lỗi: {item.uploadError}
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EAE7] pt-2.5">
-                <span className="text-[11px] text-[#6B7280]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E9EAE5] pt-2.5">
+                <span className="text-[11px] text-[#55585C]">
                   Có thể tải thêm nhiều trang cho cùng 1 câu hỏi
                 </span>
                 <button
                   type="button"
                   disabled={disabled || isUploading}
                   onClick={() => inputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#1B3B2E] bg-white px-3 py-1.5 text-xs font-bold text-[#1B3B2E] transition hover:bg-[#EDF6ED] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#161514] bg-white px-3.5 py-1.5 text-xs font-bold text-[#161514] transition hover:bg-[#F2FFC4] disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Thêm ảnh
@@ -484,15 +478,15 @@ export function HandwrittenEssayUploader({
               </div>
             </div>
           ) : isUploading ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#93C5FD] bg-[#EFF6FF]/60 p-6 text-center">
-              <Loader2 className="h-6 w-6 animate-spin text-[#1D4ED8]" />
-              <p className="text-xs font-bold text-[#1D4ED8]">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[18px] border border-dashed border-[#35C8F4] bg-[#EEF9FE] p-6 text-center">
+              <Loader2 className="h-6 w-6 animate-spin text-[#2457D6]" />
+              <p className="text-xs font-bold text-[#2457D6]">
                 Đang nén ảnh &amp; tải lên Cloud Storage...
               </p>
             </div>
           ) : isUploadError ? (
-            <div className="flex flex-1 flex-col justify-between gap-3 rounded-xl border border-dashed border-[#FCA5A5] bg-[#FEF2F2]/70 p-4">
-              <div className="flex items-start gap-2.5 text-xs text-[#991B1B]">
+            <div className="flex flex-1 flex-col justify-between gap-3 rounded-[18px] border border-dashed border-[#FF6BDD] bg-[#FFF1FA] p-4">
+              <div className="flex items-start gap-2.5 text-xs text-[#9D174D]">
                 <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-bold">Không thể tải ảnh lên</p>
@@ -507,7 +501,7 @@ export function HandwrittenEssayUploader({
                   type="button"
                   disabled={disabled}
                   onClick={() => inputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#DC2626] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#B91C1C]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#161514] px-4 py-2 text-xs font-bold text-white hover:bg-[#3A3834]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Thử tải lại ảnh
@@ -515,15 +509,15 @@ export function HandwrittenEssayUploader({
               </div>
             </div>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#B7D8BA] bg-[#FAFBF9] p-5 text-center transition hover:border-[#1B3B2E] hover:bg-[#EDF6ED]/40">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EDF6ED] text-[#1B3B2E]">
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-[18px] border-2 border-dashed border-[#D7DDD1] bg-[#F8F9F4] p-5 text-center transition hover:border-[#161514] hover:bg-[#F2FFC4]/40">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF9FE] text-[#2457D6]">
                 <ImagePlus className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-xs font-bold text-[#111827]">
+                <p className="text-xs font-extrabold text-[#161514]">
                   Chụp hoặc tải ảnh bài làm tự luận viết tay
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                <p className="mt-0.5 text-[11px] text-[#55585C]">
                   Hỗ trợ chọn <strong>nhiều ảnh cùng lúc</strong> (JPG, PNG,
                   WebP · tối đa 10 MB/ảnh)
                 </p>
@@ -532,7 +526,7 @@ export function HandwrittenEssayUploader({
                 type="button"
                 disabled={disabled}
                 onClick={() => inputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-4 py-2 text-xs font-bold text-white hover:bg-[#142D23] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#161514] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#3A3834] disabled:opacity-50"
               >
                 <Upload className="h-3.5 w-3.5" />
                 Chọn ảnh bài làm
@@ -544,18 +538,18 @@ export function HandwrittenEssayUploader({
         {/* Column 2: OCR / LaTeX Formula Preview & Confirm */}
         <div className="flex flex-col">
           <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-extrabold tracking-wider uppercase">
-            <span className="text-[#50635D]">
+            <span className="text-[#55585C]">
               2. KHUNG BẢN ĐỌC CÔNG THỨC (OCR / LATEX)
             </span>
             <span
-              className={`rounded-md px-2 py-0.5 ${
+              className={`rounded-full px-2.5 py-0.5 ${
                 item.ocrStatus === "confirmed"
-                  ? "bg-[#EDF6ED] text-[#15803D]"
+                  ? "bg-[#CBF71F] text-[#161514]"
                   : item.ocrStatus === "needs_review"
-                    ? "bg-[#FEF3C7] text-[#B45309]"
+                    ? "bg-[#FFD43B] text-[#161514]"
                     : item.ocrStatus === "processing"
-                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                      : "bg-[#F3F4F6] text-[#6B7280]"
+                      ? "bg-[#EEF9FE] text-[#2457D6]"
+                      : "bg-[#F8F9F4] text-[#55585C]"
               }`}
             >
               {item.ocrStatus === "confirmed"
@@ -569,31 +563,31 @@ export function HandwrittenEssayUploader({
           </div>
 
           {item.ocrStatus === "waiting" ? (
-            <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[#E2E8E4] bg-[#F9FAF9] p-5 text-center text-xs text-[#6B7280]">
+            <div className="flex flex-1 items-center justify-center rounded-[18px] border border-dashed border-[#E9EAE5] bg-[#F8F9F4] p-5 text-center text-xs text-[#55585C]">
               Tải một hoặc nhiều ảnh bài làm ở cột bên trái để AI tự động trích
               xuất công thức toán sang bản đọc OCR/LaTeX.
             </div>
           ) : item.ocrStatus === "processing" ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/50 p-5 text-center">
-              <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8]" />
-              <p className="text-xs font-bold text-[#1D4ED8]">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[18px] border border-[#35C8F4]/50 bg-[#EEF9FE] p-5 text-center">
+              <Loader2 className="h-5 w-5 animate-spin text-[#2457D6]" />
+              <p className="text-xs font-bold text-[#2457D6]">
                 AI Vision đang đọc chữ viết tay &amp; biểu thức toán học...
               </p>
             </div>
           ) : (
             <div
-              className={`flex flex-1 flex-col justify-between rounded-xl border p-4 ${
+              className={`flex flex-1 flex-col justify-between rounded-[18px] border p-4 ${
                 item.ocrStatus === "needs_review"
-                  ? "border-[#F59E0B] bg-[#FFFBEB]/70"
-                  : "border-[#E2E8E4] bg-[#FAFBF9]"
+                  ? "border-[#FFD43B] bg-[#FFF6E0]"
+                  : "border-[#E9EAE5] bg-[#F8F9F4]"
               }`}
             >
               {item.ocrHighlightSnippet &&
                 item.ocrStatus === "needs_review" && (
-                  <div className="mb-2.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-[#FDE68A] bg-white px-3 py-2 text-xs text-[#92400E]">
+                  <div className="mb-2.5 flex flex-wrap items-center gap-1.5 rounded-[12px] border border-[#FFD43B] bg-white px-3 py-2 text-xs text-[#92400E]">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
                     <span>OCR nghi ngờ ký hiệu:</span>
-                    <mark className="rounded bg-[#FEF08A] px-1.5 py-0.5 font-mono font-extrabold text-[#92400E]">
+                    <mark className="rounded-md bg-[#FFF04A] px-1.5 py-0.5 font-mono font-extrabold text-[#161514]">
                       {item.ocrHighlightSnippet}
                     </mark>
                   </div>
@@ -605,21 +599,21 @@ export function HandwrittenEssayUploader({
                   disabled={disabled}
                   value={item.ocrText}
                   onChange={(e) => onOcrTextChange(e.target.value)}
-                  className="w-full rounded-lg border border-[#CFD8D3] bg-white p-3 font-mono text-xs leading-relaxed text-[#111827] outline-none focus:border-[#1B3B2E]"
+                  className="w-full rounded-[14px] border border-[#D7DDD1] bg-white p-3 font-mono text-xs leading-relaxed text-[#161514] outline-none focus:border-[#161514]"
                 />
               ) : (
-                <div className="rounded-lg border border-[#E5EAE7] bg-white p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#111827]">
+                <div className="rounded-[14px] border border-[#E9EAE5] bg-white p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#161514]">
                   {item.ocrText}
                 </div>
               )}
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 {item.ocrStatus === "needs_review" ? (
-                  <p className="text-xs font-semibold text-[#B45309]">
+                  <p className="text-xs font-semibold text-[#92400E]">
                     Vui lòng sửa lại ký hiệu bị nhận sai trước khi nộp bài.
                   </p>
                 ) : (
-                  <span className="text-[11px] font-medium text-[#6B7280]">
+                  <span className="text-[11px] font-medium text-[#55585C]">
                     {item.studentEditedOcr
                       ? "Đã chỉnh sửa & xác nhận bởi sinh viên"
                       : "Khớp với ảnh bài viết tay gốc"}
@@ -631,9 +625,9 @@ export function HandwrittenEssayUploader({
                     type="button"
                     disabled={disabled}
                     onClick={onConfirmOcr}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#142D23] disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#161514] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#3A3834] disabled:opacity-50"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#CBF71F]" />
                     Xác nhận bản đọc
                   </button>
                 ) : (
@@ -641,7 +635,7 @@ export function HandwrittenEssayUploader({
                     type="button"
                     disabled={disabled}
                     onClick={onStartEditOcr}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#D1D5DB] bg-white px-3.5 py-1.5 text-xs font-bold text-[#111827] transition hover:border-[#1B3B2E] hover:bg-[#EDF6ED] disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E9EAE5] bg-white px-3.5 py-1.5 text-xs font-bold text-[#161514] transition hover:border-[#161514] hover:bg-[#F2FFC4] disabled:opacity-50"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                     Chỉnh sửa lại

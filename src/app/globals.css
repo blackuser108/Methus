@@ -2,27 +2,38 @@
 @import "katex/dist/katex.min.css";
 
 :root {
-  --methus-bg: #f7f8f7;
+  /* Methus UI Kit (Figma 50:1033) */
+  --methus-ink: #161514;
+  --methus-ink-hover: #3a3834;
   --methus-surface: #ffffff;
-  --methus-mint: #edf6ed;
-  --methus-appbar: #dbeddb;
-  --methus-forest: #1b3b2e;
-  --methus-forest-hover: #142d23;
-  --methus-lime: #d4f077;
-  --methus-lime-hover: #c5e65e;
-  --methus-ink: #111827;
-  --methus-muted: #6b7280;
-  --methus-border: #e2e8e4;
-  --methus-input-border: #cfd8d3;
-  --methus-green: #16a34a;
+  --methus-bg: #f8f9f4;
+  --methus-lime: #cbf71f;
+  --methus-lime-hover: #b7e010;
+  --methus-lime-pale: #f2ffc4;
+  --methus-olive: #4d6300;
+  --methus-mint: #eefbe8;
+  --methus-sky-pale: #eef9fe;
+  --methus-cream: #fff6e0;
+  --methus-pink: #ff6bdd;
+  --methus-pink-soft: #ffd6f5;
+  --methus-yellow: #fff04a;
+  --methus-sun: #ffd43b;
+  --methus-cyan: #35c8f4;
+  --methus-blue: #2457d6;
+  --methus-muted: #55585c;
+  --methus-disabled: #8a8c86;
+  --methus-border: #e9eae5;
+  --methus-border-strong: #d5d7cf;
+  --methus-track: #eceee8;
   --methus-red: #dc2626;
+  --methus-green: #16a34a;
   --methus-amber: #b45309;
 }
 
 @theme inline {
   --color-background: var(--methus-bg);
   --color-foreground: var(--methus-ink);
-  --font-sans: var(--font-be-vietnam), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-plus-jakarta), "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, Consolas, monospace;
 }
 
@@ -34,7 +45,7 @@ html,
 body {
   background-color: var(--methus-bg);
   color: var(--methus-ink);
-  font-family: var(--font-be-vietnam), "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-plus-jakarta), "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -45,6 +56,32 @@ button,
 
 button:disabled {
   cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2.5px solid #161514;
+  outline-offset: 2px;
+}
+
+.methus-dark-hero {
+  background: linear-gradient(135deg, #161514 0%, #262522 100%);
+}
+
+.methus-card {
+  background-color: #ffffff;
+  border: 1px solid #e9eae5;
+  border-radius: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* KaTeX polish */

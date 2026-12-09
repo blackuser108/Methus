@@ -16,9 +16,9 @@ export function RoleGuard({ requiredRole, children }: RoleGuardProps) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F7F8F7] text-[#50635D]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#1B3B2E]" />
-        <p className="text-sm font-medium">Đang kiểm tra quyền truy cập...</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F8F9F4] text-[#55585C]">
+        <Loader2 className="h-8 w-8 animate-spin text-[#161514]" />
+        <p className="text-sm font-semibold">Đang kiểm tra quyền truy cập...</p>
       </div>
     );
   }

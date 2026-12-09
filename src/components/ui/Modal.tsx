@@ -37,7 +37,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-[150] flex items-center justify-center bg-[#10201D]/60 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[150] flex items-center justify-center bg-[#161514]/55 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
@@ -47,25 +47,25 @@ export function Modal({
       }}
     >
       <div
-        className={`flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl border border-[#E2E8E4] bg-white shadow-2xl ${maxWidthClass}`}
+        className={`flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[24px] border border-[#E9EAE5] bg-white shadow-2xl ${maxWidthClass}`}
       >
         {(title || (dismissible && onClose)) && (
-          <div className="flex items-start justify-between gap-3 border-b border-[#E2E8E4] px-5 py-4">
+          <div className="flex items-start justify-between gap-3 border-b border-[#E9EAE5] px-6 py-4">
             <div className="min-w-0">
               {title && (
-                <h2 className="text-[17px] font-extrabold text-[#111827]">
+                <h2 className="text-lg font-extrabold tracking-tight text-[#161514]">
                   {title}
                 </h2>
               )}
               {subtitle && (
-                <p className="mt-0.5 text-xs text-[#6B7280]">{subtitle}</p>
+                <p className="mt-0.5 text-xs text-[#55585C]">{subtitle}</p>
               )}
             </div>
             {dismissible && onClose && (
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-1 text-[#6B7280] hover:bg-[#F3F6F4] hover:text-[#111827]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#55585C] transition hover:bg-[#F8F9F4] hover:text-[#161514]"
                 aria-label="Đóng"
               >
                 <X className="h-5 w-5" />
@@ -73,9 +73,9 @@ export function Modal({
             )}
           </div>
         )}
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8E4] bg-[#F9FAF9] px-5 py-3.5">
+          <div className="flex items-center justify-end gap-2.5 border-t border-[#E9EAE5] bg-[#F8F9F4] px-6 py-4">
             {footer}
           </div>
         )}

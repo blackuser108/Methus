@@ -208,10 +208,10 @@ export default function LecturerDashboardPage() {
     <LecturerShell onRefresh={() => void loadData()} isRefreshing={isLoading}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#111827]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#161514]">
             Tổng quan Giảng viên
           </h1>
-          <p className="mt-1 text-sm text-[#6B7280]">
+          <p className="mt-1 text-sm text-[#55585C]">
             Theo dõi lớp phụ trách, sĩ số sinh viên, bài tập và quản lý danh mục
             học phần.
           </p>
@@ -223,7 +223,7 @@ export default function LecturerDashboardPage() {
             icon={<School className="h-5 w-5" />}
             label="Lớp phụ trách"
             value={String(classes.length)}
-            colorCls="bg-[#1B3B2E]/10 text-[#1B3B2E]"
+            colorCls="bg-[#161514]/10 text-[#161514]"
           />
           <KpiCard
             icon={<Users className="h-5 w-5" />}
@@ -247,27 +247,27 @@ export default function LecturerDashboardPage() {
 
         {isLoading ? (
           <div className="flex justify-center py-12">
-            <Loader2 className="h-7 w-7 animate-spin text-[#1B3B2E]" />
+            <Loader2 className="h-7 w-7 animate-spin text-[#161514]" />
           </div>
         ) : (
           <>
             {/* Lớp học của tôi */}
             <section>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-extrabold text-[#111827]">
+                <h2 className="text-base font-extrabold text-[#161514]">
                   Lớp học của tôi ({classes.length})
                 </h2>
                 <div className="flex items-center gap-2">
                   <Link
                     href="/gv/lop"
-                    className="text-sm font-semibold text-[#50635D] hover:text-[#1B3B2E]"
+                    className="text-sm font-semibold text-[#55585C] hover:text-[#161514]"
                   >
                     Xem tất cả
                   </Link>
                   <button
                     type="button"
                     onClick={openCreateClass}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#142D23]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#161514] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#3A3834]"
                   >
                     <Plus className="h-4 w-4" />
                     Tạo lớp
@@ -276,7 +276,7 @@ export default function LecturerDashboardPage() {
               </div>
 
               {classes.length === 0 ? (
-                <div className="rounded-2xl border border-[#E2E8E4] bg-white p-8 text-center text-sm text-[#6B7280]">
+                <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-8 text-center text-sm text-[#55585C]">
                   Chưa có lớp học nào. Nhấn &quot;Tạo lớp&quot; để bắt đầu.
                 </div>
               ) : (
@@ -287,12 +287,12 @@ export default function LecturerDashboardPage() {
                     return (
                       <div
                         key={cls.id}
-                        className="flex flex-col justify-between rounded-2xl border border-[#E2E8E4] bg-white p-4 transition hover:border-[#1B3B2E]"
+                        className="flex flex-col justify-between rounded-[24px] border border-[#E9EAE5] bg-white p-4 transition hover:border-[#161514]"
                       >
                         <div>
                           <Link
                             href={`/gv/lop/${cls.id}`}
-                            className="block text-sm font-bold text-[#111827] hover:text-[#1B3B2E]"
+                            className="block text-sm font-bold text-[#161514] hover:text-[#161514]"
                           >
                             Mã lớp: {getClassCodeLabel(cls)}
                             {courseName ? ` - Môn: ${courseName}` : ""}
@@ -309,10 +309,10 @@ export default function LecturerDashboardPage() {
                             </p>
                           </div>
                         </div>
-                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E2E8E4] pt-3">
+                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E9EAE5] pt-3">
                           <Link
                             href={`/gv/lop/${cls.id}`}
-                            className="rounded-lg bg-[#EDF6ED] px-3 py-1.5 text-xs font-bold text-[#1B3B2E] hover:bg-[#DBEDDB]"
+                            className="rounded-lg bg-[#F2FFC4] px-3 py-1.5 text-xs font-bold text-[#161514] hover:bg-[#DBEDDB]"
                           >
                             Mở lớp
                           </Link>
@@ -324,7 +324,7 @@ export default function LecturerDashboardPage() {
                                 setEditingClass(cls);
                                 setClassModalOpen(true);
                               }}
-                              className="rounded-lg p-1.5 text-[#50635D] hover:bg-[#F3F6F4] hover:text-[#1B3B2E]"
+                              className="rounded-lg p-1.5 text-[#55585C] hover:bg-[#F3F6F4] hover:text-[#161514]"
                             >
                               <Edit3 className="h-4 w-4" />
                             </button>
@@ -348,7 +348,7 @@ export default function LecturerDashboardPage() {
             {/* Quản lý học phần */}
             <section>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-extrabold text-[#111827]">
+                <h2 className="text-base font-extrabold text-[#161514]">
                   Quản lý học phần ({courses.length})
                 </h2>
                 <button
@@ -357,7 +357,7 @@ export default function LecturerDashboardPage() {
                     setEditingCourse(null);
                     setCourseModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1B3B2E] bg-white px-3.5 py-2 text-xs font-bold text-[#1B3B2E] transition hover:bg-[#EDF6ED]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#161514] bg-white px-3.5 py-2 text-xs font-bold text-[#161514] transition hover:bg-[#F2FFC4]"
                 >
                   <Plus className="h-4 w-4" />
                   Tạo học phần
@@ -365,25 +365,25 @@ export default function LecturerDashboardPage() {
               </div>
 
               {courses.length === 0 ? (
-                <div className="rounded-2xl border border-[#E2E8E4] bg-white p-8 text-center text-sm text-[#6B7280]">
+                <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-8 text-center text-sm text-[#55585C]">
                   Chưa có học phần nào. Nhấn &quot;Tạo học phần&quot; để tạo mới.
                 </div>
               ) : (
-                <div className="divide-y divide-[#E2E8E4] overflow-hidden rounded-2xl border border-[#E2E8E4] bg-white">
+                <div className="divide-y divide-[#E9EAE5] overflow-hidden rounded-[24px] border border-[#E9EAE5] bg-white">
                   {courses.map((course) => (
                     <div
                       key={course.id}
                       className="flex items-center justify-between gap-3 px-5 py-3.5"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EDF6ED] text-[#1B3B2E]">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F2FFC4] text-[#161514]">
                           <BookOpen className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-[#111827]">
+                          <p className="truncate text-sm font-bold text-[#161514]">
                             {getCourseCodeLabel(course)} - {course.name}
                           </p>
-                          <p className="truncate text-xs text-[#6B7280]">
+                          <p className="truncate text-xs text-[#55585C]">
                             {course.credits} tín chỉ
                             {course.description
                               ? ` • ${course.description}`
@@ -399,7 +399,7 @@ export default function LecturerDashboardPage() {
                             setEditingCourse(course);
                             setCourseModalOpen(true);
                           }}
-                          className="rounded-lg p-2 text-[#50635D] hover:bg-[#F3F6F4] hover:text-[#1B3B2E]"
+                          className="rounded-lg p-2 text-[#55585C] hover:bg-[#F3F6F4] hover:text-[#161514]"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
@@ -446,7 +446,7 @@ export default function LecturerDashboardPage() {
             <button
               type="button"
               onClick={() => setDeleteClassTarget(null)}
-              className="rounded-xl px-4 py-2 text-sm font-semibold text-[#50635D] hover:bg-[#F3F6F4]"
+              className="rounded-xl px-4 py-2 text-sm font-semibold text-[#55585C] hover:bg-[#F3F6F4]"
             >
               Huỷ
             </button>
@@ -484,17 +484,17 @@ function KpiCard({
   colorCls: string;
 }) {
   return (
-    <div className="flex items-center gap-3.5 rounded-2xl border border-[#E2E8E4] bg-white p-4">
+    <div className="flex items-center gap-3.5 rounded-[24px] border border-[#E9EAE5] bg-white p-4">
       <div
         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${colorCls}`}
       >
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-2xl font-extrabold leading-tight text-[#111827]">
+        <p className="text-2xl font-extrabold leading-tight text-[#161514]">
           {value}
         </p>
-        <p className="truncate text-xs font-medium text-[#6B7280]">{label}</p>
+        <p className="truncate text-xs font-medium text-[#55585C]">{label}</p>
       </div>
     </div>
   );

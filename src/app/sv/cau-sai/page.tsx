@@ -121,10 +121,10 @@ export default function StudentWrongQuestionsPage() {
     <StudentShell onRefresh={() => void loadData()} isRefreshing={isLoading}>
       <div className="space-y-5">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#111827]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#161514]">
             Câu sai theo lớp học
           </h1>
-          <p className="mt-1 text-sm text-[#6B7280]">
+          <p className="mt-1 text-sm text-[#55585C]">
             Tổng hợp câu trắc nghiệm và câu vấn đáp làm sai từ các bài đã hoàn
             thành.
           </p>
@@ -132,10 +132,10 @@ export default function StudentWrongQuestionsPage() {
 
         {isLoading ? (
           <div className="flex justify-center py-14">
-            <Loader2 className="h-7 w-7 animate-spin text-[#1B3B2E]" />
+            <Loader2 className="h-7 w-7 animate-spin text-[#161514]" />
           </div>
         ) : validEnrollments.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E8E4] bg-white p-10 text-center text-sm text-[#6B7280]">
+          <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-10 text-center text-sm text-[#55585C]">
             Bạn chưa tham gia lớp học nào nên chưa có dữ liệu câu sai.
           </div>
         ) : (
@@ -147,7 +147,7 @@ export default function StudentWrongQuestionsPage() {
               const summary = summaryByClass[cls.id];
 
               let wrongSummaryText = "Chưa có bài hoàn thành";
-              let wrongSummaryCls = "text-[#6B7280]";
+              let wrongSummaryCls = "text-[#55585C]";
               if (summary) {
                 const totalCombined =
                   summary.totalWrongQuestions +
@@ -168,13 +168,13 @@ export default function StudentWrongQuestionsPage() {
                 <Link
                   key={cls.id}
                   href={`/sv/cau-sai/${cls.id}`}
-                  className="group flex items-start gap-3.5 rounded-2xl border border-[#E2E8E4] bg-white p-5 transition hover:border-[#1B3B2E] hover:shadow-xs"
+                  className="group flex items-start gap-3.5 rounded-[24px] border border-[#E9EAE5] bg-white p-5 transition hover:border-[#161514] hover:shadow-xs"
                 >
                   <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#16A34A]/15 text-sm font-extrabold text-[#16A34A]">
                     {idx + 1}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-base font-bold text-[#111827] group-hover:text-[#1B3B2E]">
+                    <h2 className="truncate text-base font-bold text-[#161514] group-hover:text-[#161514]">
                       {titleText}
                     </h2>
                     <div className="mt-2 space-y-0.5 text-xs text-[#374151]">
@@ -200,7 +200,7 @@ export default function StudentWrongQuestionsPage() {
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-[#9CA3AF] transition group-hover:translate-x-0.5 group-hover:text-[#1B3B2E]" />
+                  <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-[#9CA3AF] transition group-hover:translate-x-0.5 group-hover:text-[#161514]" />
                 </Link>
               );
             })}

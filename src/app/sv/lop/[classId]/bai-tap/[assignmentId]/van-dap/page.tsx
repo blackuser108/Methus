@@ -19,6 +19,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { LatexText } from "@/components/ui/LatexText";
 import { Modal } from "@/components/ui/Modal";
+import { MascotHandCyan, MascotWaveBlack, PuzzleMixYellow } from "@/components/ui/MethusMascots";
 import {
   HandwrittenEssayUploader,
   createInitialEssayItem,
@@ -787,9 +788,9 @@ export default function StudentExamInterviewPage() {
 
   if (isLoading || !assignment || !examConfig) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F5F7F5] text-[#50635D]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#1B3B2E]" />
-        <p className="text-sm font-medium">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F8F9F4] text-[#55585C]">
+        <Loader2 className="h-8 w-8 animate-spin text-[#161514]" />
+        <p className="text-sm font-semibold">
           AI đang phân tách câu đúng (thay số) &amp; câu sai (tự luận viết tay)...
         </p>
       </div>
@@ -810,23 +811,23 @@ export default function StudentExamInterviewPage() {
   const maxViolations = examConfig.maxFocusViolations ?? 3;
   const ctaLabel =
     essayCount > 0
-      ? `Hoàn thành`
+      ? "Hoàn thành"
       : "Nộp bài thi";
 
   return (
-    <div className="min-h-screen bg-[#F5F7F5] pb-16">
-      {/* Sticky Top Header (Matches Step 1) */}
-      <header className="sticky top-0 z-40 border-b border-[#E2E8E4] bg-white/95 backdrop-blur-sm">
+    <div className="min-h-screen bg-[#F8F9F4] pb-16">
+      {/* Sticky Top Header */}
+      <header className="sticky top-0 z-40 border-b border-[#E9EAE5] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1220px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#1B3B2E] font-serif text-lg font-extrabold text-white">
+            <span className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#CBF71F] text-lg font-extrabold text-[#161514]">
               m
             </span>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold text-[#111827] sm:text-base">
+              <h1 className="truncate text-sm font-extrabold text-[#161514] sm:text-base">
                 Vấn đáp AI · {assignment.title}
               </h1>
-              <p className="truncate text-xs text-[#6B7280]">
+              <p className="truncate text-xs font-medium text-[#55585C]">
                 Bước 2/3 · Đã lưu {attemptQuestions.length} câu Phần I &amp; II ·
                 Phần 1: Câu đúng ({repeatItems.length}) · Phần 2: Câu sai (
                 {essayItems.length})
@@ -835,14 +836,14 @@ export default function StudentExamInterviewPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-xl border border-[#C8DEC1] bg-[#EDF6ED] px-3 py-1.5 text-xs font-bold text-[#15803D]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#EEFBE8] px-3 py-1.5 text-xs font-extrabold text-[#2F6A19]">
               Phần I &amp; II: Đã lưu
             </span>
 
             <span
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${focusViolations === 0
-                ? "border-[#FDE68A] bg-[#FEFCE8] text-[#92400E]"
-                : "border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C]"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${focusViolations === 0
+                ? "bg-[#FFF6E0] text-[#92400E]"
+                : "bg-[#FFD6F5] text-[#9D174D]"
                 }`}
             >
               {focusViolations === 0 ? (
@@ -855,12 +856,12 @@ export default function StudentExamInterviewPage() {
 
             {remainingSeconds != null && (
               <div
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-mono text-sm font-extrabold tabular-nums ${remainingSeconds <= 60
-                  ? "bg-[#B91C1C] text-white"
-                  : "bg-[#1B3B2E] text-white"
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mono text-sm font-extrabold tabular-nums ${remainingSeconds <= 60
+                  ? "bg-[#DC2626] text-white"
+                  : "bg-[#161514] text-white"
                   }`}
               >
-                <Clock className="h-4 w-4 text-[#D4F077]" />
+                <Clock className="h-4 w-4 text-[#CBF71F]" />
                 <span>{formatCountdown(remainingSeconds)}</span>
               </div>
             )}
@@ -868,12 +869,11 @@ export default function StudentExamInterviewPage() {
         </div>
       </header>
 
-      {/* Main 2-Column Exam Workspace (Identical Layout to Step 1!) */}
+      {/* Main 2-Column Exam Workspace */}
       <div className="mx-auto mt-6 grid max-w-[1220px] gap-6 px-4 sm:px-6 lg:grid-cols-[1fr_320px]">
-        {/* Left: 2 Sections (1. Câu làm đúng - Thay số | 2. Câu làm sai - Tự luận viết tay giống Phần III) */}
         <div className="space-y-6">
           {storageNotice && (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E40AF]">
+            <div className="flex items-start gap-2.5 rounded-[20px] bg-[#EEF9FE] px-4 py-3 text-xs text-[#2457D6]">
               <Cloud className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <p className="font-bold">Chế độ lưu ảnh dự phòng đang hoạt động</p>
@@ -888,23 +888,23 @@ export default function StudentExamInterviewPage() {
             </div>
           )}
 
-          {/* Phần I · Câu làm đúng (Kiểm tra thay số — Trắc nghiệm / Đúng-Sai) */}
+          {/* Phần 1 · Câu làm đúng */}
           {repeatItems.length > 0 && (
             <section className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C8DEC1] bg-[#EDF6ED] px-5 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#F2FFC4] px-5 py-3.5">
                 <div>
-                  <h2 className="text-[15px] font-extrabold text-[#1B3B2E]">
+                  <h2 className="text-[15px] font-extrabold text-[#161514]">
                     Phần 1: Câu đúng (
                     {repeatItems.length === 1
                       ? `Câu ${repeatItems[0].number}`
                       : `Câu ${repeatItems[0].number} – Câu ${repeatItems[repeatItems.length - 1].number}`}
                     )
                   </h2>
-                  <p className="mt-0.5 text-xs text-[#50635D]">
-                    Chọn lại đáp án để xác minh mức độ hiểu bài (tránh đoán mò).
+                  <p className="mt-0.5 text-xs font-medium text-[#55585C]">
+                    Chọn lại đáp án để xác minh mức độ hiểu bản chất (tránh đoán mò).
                   </p>
                 </div>
-                <span className="rounded-lg border border-[#B7D8BA] bg-white/80 px-3 py-1 text-xs font-bold text-[#1B3B2E]">
+                <span className="rounded-full bg-white px-3.5 py-1 text-xs font-extrabold text-[#161514]">
                   Đã làm {repeatAnswered}/{repeatItems.length} câu
                 </span>
               </div>
@@ -926,22 +926,22 @@ export default function StudentExamInterviewPage() {
                     key={item.number}
                     id={`viva-q-${item.number}`}
                     onClick={() => setActiveNumber(item.number)}
-                    className={`scroll-mt-24 rounded-2xl border bg-white p-5 transition sm:p-6 ${isActive
-                      ? "border-[#9FBFA5] shadow-[0_2px_10px_rgba(27,59,46,0.06)]"
-                      : "border-[#E2E8E4]"
+                    className={`scroll-mt-24 rounded-[24px] border bg-white p-5 transition sm:p-6 ${isActive
+                      ? "border-[#161514] shadow-[0_8px_24px_rgba(22,21,20,0.06)]"
+                      : "border-[#E9EAE5]"
                       }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11.5px] font-extrabold tracking-wider text-[#50635D] uppercase">
+                      <span className="rounded-full bg-[#F8F9F4] px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#161514] uppercase">
                         CÂU {item.number}
-                      </p>
+                      </span>
                       {isTf ? (
                         <span
-                          className={`rounded-lg px-2.5 py-1 text-xs font-bold ${tfAllPicked
-                            ? "border border-[#C8DEC1] bg-[#EDF6ED] text-[#15803D]"
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${tfAllPicked
+                            ? "bg-[#CBF71F] text-[#161514]"
                             : tfPickedCount > 0
-                              ? "border border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                              : "bg-[#F3F4F6] text-[#6B7280]"
+                              ? "bg-[#FFF6E0] text-[#92400E]"
+                              : "bg-[#F8F9F4] text-[#55585C]"
                             }`}
                         >
                           {tfPickedCount > 0
@@ -950,9 +950,9 @@ export default function StudentExamInterviewPage() {
                         </span>
                       ) : (
                         <span
-                          className={`rounded-lg px-2.5 py-1 text-xs font-bold ${picked
-                            ? "border border-[#C8DEC1] bg-[#EDF6ED] text-[#15803D]"
-                            : "bg-[#F3F4F6] text-[#6B7280]"
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${picked
+                            ? "bg-[#CBF71F] text-[#161514]"
+                            : "bg-[#F8F9F4] text-[#55585C]"
                             }`}
                         >
                           {picked ? `Đã chọn ${picked}` : "Chưa chọn"}
@@ -960,7 +960,7 @@ export default function StudentExamInterviewPage() {
                       )}
                     </div>
 
-                    <div className="mt-3 text-[15.5px] font-normal leading-relaxed text-[#111827]">
+                    <div className="mt-3.5 text-[15.5px] font-medium leading-relaxed text-[#161514]">
                       <LatexText text={item.question} />
                     </div>
 
@@ -983,13 +983,13 @@ export default function StudentExamInterviewPage() {
                           return (
                             <div
                               key={opt.label}
-                              className={`flex flex-col gap-2.5 rounded-xl border px-4 py-3 sm:flex-row sm:items-center ${typeof val === "boolean"
-                                ? "border-[#C8DEC1] bg-[#F7FBF7]"
-                                : "border-[#E5E7EB] bg-[#FAFBF9]"
+                              className={`flex flex-col gap-2.5 rounded-[16px] border px-4 py-3 sm:flex-row sm:items-center ${typeof val === "boolean"
+                                ? "border-[#D9E8A5] bg-[#F2FFC4]/35"
+                                : "border-[#E9EAE5] bg-[#F8F9F4]"
                                 }`}
                             >
-                              <div className="flex min-w-0 flex-1 items-start gap-2.5 text-sm text-[#111827]">
-                                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EDF6ED] text-xs font-extrabold text-[#1B3B2E]">
+                              <div className="flex min-w-0 flex-1 items-start gap-2.5 text-sm text-[#161514]">
+                                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#E9EAE5] bg-white text-xs font-extrabold text-[#161514]">
                                   {opt.label}
                                 </span>
                                 <div className="min-w-0 flex-1 pt-0.5 leading-snug">
@@ -1000,9 +1000,9 @@ export default function StudentExamInterviewPage() {
                                 <button
                                   type="button"
                                   onClick={() => pickTf(true)}
-                                  className={`rounded-lg border px-3.5 py-1.5 text-xs font-bold transition ${val === true
-                                    ? "border-[#1B3B2E] bg-[#1B3B2E] text-white"
-                                    : "border-[#E2E8E4] bg-white text-[#374151] hover:border-[#1B3B2E]"
+                                  className={`rounded-full border px-4 py-1.5 text-xs font-extrabold transition ${val === true
+                                    ? "border-[#161514] bg-[#CBF71F] text-[#161514]"
+                                    : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514]"
                                     }`}
                                 >
                                   Đúng
@@ -1010,9 +1010,9 @@ export default function StudentExamInterviewPage() {
                                 <button
                                   type="button"
                                   onClick={() => pickTf(false)}
-                                  className={`rounded-lg border px-3.5 py-1.5 text-xs font-bold transition ${val === false
-                                    ? "border-[#DC2626] bg-[#DC2626] text-white"
-                                    : "border-[#E2E8E4] bg-white text-[#374151] hover:border-[#DC2626]"
+                                  className={`rounded-full border px-4 py-1.5 text-xs font-extrabold transition ${val === false
+                                    ? "border-[#161514] bg-[#FF6BDD] text-[#161514]"
+                                    : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514]"
                                     }`}
                                 >
                                   Sai
@@ -1038,15 +1038,15 @@ export default function StudentExamInterviewPage() {
                                   [key]: opt.label,
                                 }));
                               }}
-                              className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm transition ${isSelected
-                                ? "border-[1.8px] border-[#1B3B2E] bg-[#EDF6ED] font-semibold text-[#111827]"
-                                : "border-[#E2E8E4] bg-white text-[#111827] hover:border-[#9FB0A2] hover:bg-[#FAFBF9]"
+                              className={`flex w-full items-center gap-3 rounded-[16px] border px-4 py-3 text-left text-sm transition ${isSelected
+                                ? "border-[#161514] bg-[#161514] font-bold text-white"
+                                : "border-[#E9EAE5] bg-[#F8F9F4] text-[#161514] hover:border-[#161514] hover:bg-white"
                                 }`}
                             >
                               <span
-                                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold transition ${isSelected
-                                  ? "bg-[#1B3B2E] text-white"
-                                  : "bg-[#F3F4F6] text-[#374151]"
+                                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold transition ${isSelected
+                                  ? "bg-[#CBF71F] text-[#161514]"
+                                  : "border border-[#E9EAE5] bg-white text-[#161514]"
                                   }`}
                               >
                                 {opt.label}
@@ -1065,25 +1065,25 @@ export default function StudentExamInterviewPage() {
             </section>
           )}
 
-          {/* Phần II · Câu làm sai (Chuyển sang Tự luận viết tay — Tải nhiều ảnh + OCR giống Phần III) */}
+          {/* Phần 2 · Câu làm sai */}
           {essayItems.length > 0 && (
             <section className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FCD34D] bg-[#FFFBEB] px-5 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#FFF6E0] px-5 py-3.5">
                 <div>
-                  <h2 className="text-[15px] font-extrabold text-[#92400E]">
+                  <h2 className="text-[15px] font-extrabold text-[#161514]">
                     Phần 2: Câu sai (
                     {essayItems.length === 1
                       ? `Câu ${essayItems[0].number}`
                       : `Câu ${essayItems[0].number} – Câu ${essayItems[essayItems.length - 1].number}`}
                     )
                   </h2>
-                  <p className="mt-0.5 text-xs text-[#92400E]/85">
+                  <p className="mt-0.5 text-xs font-medium text-[#92400E]">
                     Các câu làm chưa đúng ở Bước 1 chuyển sang Tự luận viết tay
                     (câu Đúng/Sai làm tự luận đầy đủ cả 4 ý). Chụp và tải một
                     hoặc nhiều ảnh bài làm, sau đó xác nhận bản đọc OCR.
                   </p>
                 </div>
-                <span className="rounded-lg border border-[#FCD34D] bg-white/90 px-3 py-1 text-xs font-bold text-[#92400E]">
+                <span className="rounded-full bg-white px-3.5 py-1 text-xs font-extrabold text-[#92400E]">
                   Đã xác nhận {essayAnswered}/{essayItems.length} câu
                 </span>
               </div>
@@ -1106,62 +1106,60 @@ export default function StudentExamInterviewPage() {
                   item.options.length > 0;
 
                 const cardBorderCls = isWarning
-                  ? "border-[1.8px] border-[#FCD34D] bg-[#FFFDF7]"
+                  ? "border-[2px] border-[#FFD43B] bg-[#FFFDF5]"
                   : isUploadError
-                    ? "border-[#FCA5A5] bg-white"
+                    ? "border-[#FF6BDD] bg-white"
                     : isActive
-                      ? "border-[#9FBFA5] bg-white shadow-[0_2px_10px_rgba(27,59,46,0.06)]"
-                      : "border-[#E2E8E4] bg-white";
+                      ? "border-[#161514] bg-white shadow-[0_8px_24px_rgba(22,21,20,0.06)]"
+                      : "border-[#E9EAE5] bg-white";
 
                 return (
                   <article
                     key={item.number}
                     id={`viva-q-${item.number}`}
                     onClick={() => setActiveNumber(item.number)}
-                    className={`scroll-mt-24 rounded-2xl border p-5 transition sm:p-6 ${cardBorderCls}`}
+                    className={`scroll-mt-24 rounded-[24px] border p-5 transition sm:p-6 ${cardBorderCls}`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-[11.5px] font-extrabold tracking-wider text-[#1B3B2E] uppercase">
+                        <span className="rounded-full bg-[#F8F9F4] px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#161514] uppercase">
                           CÂU {item.number}
-                        </p>
+                        </span>
                         {isTfEssay && (
-                          <span className="rounded-md border border-[#FCD34D] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-bold text-[#B45309]">
+                          <span className="rounded-full bg-[#FFF6E0] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
                             Đúng/Sai · Tự luận {item.options.length} ý
                           </span>
                         )}
                       </div>
 
                       {isConfirmed ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-[#B7D8BA] bg-[#EDF6ED] px-2.5 py-1 text-xs font-bold text-[#15803D]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#CBF71F] px-3 py-1 text-xs font-extrabold text-[#161514]">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Đã tải {imgs.length} ảnh &amp; Xác nhận bản đọc
                         </span>
                       ) : isWarning ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-[#FCD34D] bg-[#FEF3C7] px-2.5 py-1 text-xs font-bold text-[#92400E]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFD43B] px-3 py-1 text-xs font-extrabold text-[#161514]">
                           <AlertTriangle className="h-3.5 w-3.5" />
-                          Cảnh báo: Cần kiểm tra &amp; sửa bản đọc công thức
+                          Cần kiểm tra &amp; sửa bản đọc công thức
                         </span>
                       ) : isUploadError ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-xs font-bold text-[#B91C1C]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFD6F5] px-3 py-1 text-xs font-bold text-[#9D174D]">
                           <XCircle className="h-3.5 w-3.5" />
                           Lỗi tải ảnh — Cần tải lại
                         </span>
                       ) : (
-                        <span className="rounded-lg border border-[#E2E8E4] bg-[#F3F4F6] px-2.5 py-1 text-xs font-bold text-[#6B7280]">
+                        <span className="rounded-full bg-[#F8F9F4] px-3 py-1 text-xs font-bold text-[#55585C]">
                           Chưa tải ảnh bài làm
                         </span>
                       )}
                     </div>
 
-                    {/* Đề bài (không in đậm) */}
-                    <div className="mt-3 text-[15.5px] font-normal leading-relaxed text-[#111827]">
+                    <div className="mt-3.5 text-[15.5px] font-medium leading-relaxed text-[#161514]">
                       <LatexText text={item.question} />
                     </div>
 
-                    {/* Nếu câu Đúng/Sai làm sai -> hiển thị đầy đủ cả 4 ý yêu cầu làm tự luận */}
                     {isTfEssay && (
-                      <div className="mt-3.5 rounded-xl border border-[#FDE68A] bg-[#FFFDF5] p-3.5">
+                      <div className="mt-3.5 rounded-[18px] bg-[#FFF6E0] p-4">
                         <p className="mb-2.5 text-xs font-bold text-[#92400E]">
                           Yêu cầu trình bày tự luận, chứng minh / giải thích đầy
                           đủ cả {item.options.length} ý dưới đây trên giấy rồi
@@ -1171,9 +1169,9 @@ export default function StudentExamInterviewPage() {
                           {item.options.map((opt) => (
                             <div
                               key={opt.label}
-                              className="flex items-start gap-2.5 rounded-lg border border-[#F3E8C8] bg-white px-3 py-2 text-sm text-[#111827]"
+                              className="flex items-start gap-2.5 rounded-[12px] bg-white px-3 py-2 text-sm text-[#161514]"
                             >
-                              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#FEF3C7] text-xs font-extrabold text-[#92400E]">
+                              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FFD43B] text-xs font-extrabold text-[#161514]">
                                 {opt.label}
                               </span>
                               <div className="min-w-0 flex-1 pt-0.5 font-normal leading-snug">
@@ -1185,7 +1183,6 @@ export default function StudentExamInterviewPage() {
                       </div>
                     )}
 
-                    {/* Khung 2 cột tải nhiều ảnh + OCR giống hệt Phần III */}
                     <HandwrittenEssayUploader
                       displayNumber={item.number}
                       item={sub}
@@ -1219,177 +1216,204 @@ export default function StudentExamInterviewPage() {
             </section>
           )}
 
+          {/* Figma Section: vấn đáp AI — Bottom Yellow Reassurance Banner */}
+          <div className="flex flex-col justify-between gap-4 rounded-[24px] bg-[#FFD43B] p-5 sm:flex-row sm:items-center">
+            <div>
+              <h3 className="text-base font-extrabold text-[#161514]">
+                Giữ bình tĩnh — làm từng bước một nhé!
+              </h3>
+              <p className="mt-1 text-xs font-semibold text-[#161514]/80">
+                Vấn đáp AI giúp bạn xác minh tư duy và gỡ điểm ngay trên những câu làm chưa chắc.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <MascotWaveBlack className="h-12 w-12" />
+              <PuzzleMixYellow className="h-12 w-12" />
+            </div>
+          </div>
+
           {/* Mobile CTA */}
           <div className="lg:hidden">
             <button
               type="button"
               disabled={isFinishing}
               onClick={() => setConfirmOpen(true)}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1B3B2E] text-sm font-extrabold text-white transition hover:bg-[#142D23] disabled:opacity-60"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#161514] text-sm font-extrabold text-white transition hover:bg-[#3A3834] disabled:opacity-60"
             >
               {isFinishing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <>
                   <span>{ctaLabel}</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 text-[#CBF71F]" />
                 </>
               )}
             </button>
           </div>
         </div>
 
-        {/* Right: Sticky Navigator (Identical Style to Step 1!) */}
+        {/* Right: Sticky Companion Card + Navigator */}
         <aside className="hidden lg:block">
-          <div className="sticky top-24 rounded-2xl border border-[#E2E8E4] bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[15px] font-extrabold text-[#111827]">
-                Tổng quan ({vivaItems.length} câu)
-              </h2>
-              <span className="shrink-0 rounded-lg border border-[#C8DEC1] bg-[#EDF6ED] px-2.5 py-1 text-xs font-bold text-[#15803D]">
-                {totalAnswered} / {vivaItems.length} đã xong
-              </span>
+          <div className="sticky top-24 space-y-4">
+            <div className="rounded-[24px] bg-[#EEF9FE] p-5 text-center">
+              <div className="mx-auto flex justify-center">
+                <MascotHandCyan className="h-14 w-14" />
+              </div>
+              <p className="mt-2.5 text-sm font-extrabold text-[#161514]">
+                Trợ lý Vấn đáp AI
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#55585C]">
+                Câu đúng kiểm tra thay số nhanh; câu sai trình bày viết tay để giảng viên đánh giá đúng năng lực.
+              </p>
             </div>
 
-            <div className="mt-4 space-y-3.5">
-              {/* Group 1: Câu làm đúng — Thay số */}
-              {repeatItems.length > 0 && (
-                <div className="rounded-xl border border-[#E5EAE7] bg-[#FAFBF9] p-3.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#111827]">
-                      Phần 1: Câu đúng (
-                      {repeatItems.length === 1
-                        ? repeatItems[0].number
-                        : `${repeatItems[0].number}–${repeatItems[repeatItems.length - 1].number}`}
-                      )
-                    </span>
-                    <span
-                      className={`font-extrabold ${repeatAnswered === repeatItems.length
-                        ? "text-[#15803D]"
-                        : "text-[#B45309]"
-                        }`}
-                    >
-                      {repeatAnswered}/{repeatItems.length}
-                    </span>
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-5 gap-1.5">
-                    {repeatItems.map((item) => {
-                      const done = isItemAnswered(item);
-                      const partial = isItemPartial(item);
-                      const isActive = activeNumber === item.number;
-                      return (
-                        <button
-                          key={item.number}
-                          type="button"
-                          onClick={() => scrollToItem(item.number)}
-                          className={`flex h-9 items-center justify-center rounded-lg border text-xs font-extrabold transition ${isActive
-                            ? "border-[#1B3B2E] bg-[#1B3B2E] text-white"
-                            : done
-                              ? "border-[#B7D8BA] bg-[#EDF6ED] text-[#1B3B2E]"
-                              : partial
-                                ? "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]"
-                                : "border-[#E2E8E4] bg-white text-[#4B5563] hover:border-[#1B3B2E]"
-                            }`}
-                        >
-                          {item.number}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+            <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[15px] font-extrabold text-[#161514]">
+                  Tổng quan ({vivaItems.length} câu)
+                </h2>
+                <span className="shrink-0 rounded-full bg-[#CBF71F] px-3 py-1 text-xs font-extrabold text-[#161514]">
+                  {totalAnswered}/{vivaItems.length} xong
+                </span>
+              </div>
 
-              {/* Group 2: Câu làm sai — Chuyển Tự luận viết tay */}
-              {essayItems.length > 0 && (
-                <div className="rounded-xl border border-[#E5EAE7] bg-[#FAFBF9] p-3.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#111827]">
-                      Phần 2: Câu sai (
-                      {essayItems.length === 1
-                        ? essayItems[0].number
-                        : `${essayItems[0].number}–${essayItems[essayItems.length - 1].number}`}
-                      )
-                    </span>
-                    <span
-                      className={`font-extrabold ${essayAnswered === essayItems.length
-                        ? "text-[#15803D]"
-                        : "text-[#D97706]"
-                        }`}
-                    >
-                      {essayAnswered}/{essayItems.length}
-                    </span>
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-5 gap-1.5">
-                    {essayItems.map((item) => {
-                      const done = isItemAnswered(item);
-                      const partial = isItemPartial(item);
-                      const isActive = activeNumber === item.number;
-                      return (
-                        <button
-                          key={item.number}
-                          type="button"
-                          onClick={() => scrollToItem(item.number)}
-                          className={`flex h-9 items-center justify-center rounded-lg border text-xs font-extrabold transition ${isActive
-                            ? "border-[#1B3B2E] bg-[#1B3B2E] text-white"
-                            : done
-                              ? "border-[#B7D8BA] bg-[#EDF6ED] text-[#1B3B2E]"
-                              : partial
-                                ? "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]"
-                                : "border-[#E2E8E4] bg-white text-[#4B5563] hover:border-[#1B3B2E]"
-                            }`}
-                        >
-                          {item.number}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Group 3: Phần III Tự luận viết tay (đang khóa) */}
-              {essayCount > 0 && (
-                <div className="rounded-xl border border-[#E5EAE7] bg-[#F7F9F8] p-3.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-[#374151]">
-                      Phần III · Tự luận viết tay ({essayCount} câu)
-                    </span>
-                    <span className="rounded-md border border-[#E2E8E4] bg-white px-2 py-0.5 text-[11px] font-bold text-[#6B7280]">
-                      Đang khóa
-                    </span>
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-3 gap-2">
-                    {Array.from({ length: essayCount }).map((_, i) => (
-                      <div
-                        key={i}
-                        className="flex h-9 items-center justify-center gap-1 rounded-lg border border-dashed border-[#D1D5DB] bg-[#F3F4F6] text-xs font-bold text-[#9CA3AF]"
+              <div className="mt-4 space-y-3.5">
+                {repeatItems.length > 0 && (
+                  <div className="rounded-[18px] border border-[#E9EAE5] bg-[#F8F9F4] p-3.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-extrabold text-[#161514]">
+                        Phần 1: Câu đúng (
+                        {repeatItems.length === 1
+                          ? repeatItems[0].number
+                          : `${repeatItems[0].number}–${repeatItems[repeatItems.length - 1].number}`}
+                        )
+                      </span>
+                      <span
+                        className={`font-extrabold ${repeatAnswered === repeatItems.length
+                          ? "text-[#4D6300]"
+                          : "text-[#B45309]"
+                          }`}
                       >
-                        <Lock className="h-3 w-3" />
-                        <span>{attemptQuestions.length + i + 1}</span>
-                      </div>
-                    ))}
+                        {repeatAnswered}/{repeatItems.length}
+                      </span>
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+                      {repeatItems.map((item) => {
+                        const done = isItemAnswered(item);
+                        const partial = isItemPartial(item);
+                        const isActive = activeNumber === item.number;
+                        return (
+                          <button
+                            key={item.number}
+                            type="button"
+                            onClick={() => scrollToItem(item.number)}
+                            className={`flex h-9 items-center justify-center rounded-[12px] border text-xs font-extrabold transition ${isActive
+                              ? "border-[#161514] bg-[#161514] text-[#CBF71F]"
+                              : done
+                                ? "border-[#BCE39D] bg-[#CBF71F] text-[#161514]"
+                                : partial
+                                  ? "border-[#FFD43B] bg-[#FFD43B] text-[#161514]"
+                                  : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514]"
+                              }`}
+                          >
+                            {item.number}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <p className="mt-2 text-[11.5px] leading-relaxed text-[#6B7280]">
-                    Mở khóa ngay sau khi bạn hoàn thành Vấn đáp AI.
-                  </p>
-                </div>
-              )}
-            </div>
+                )}
 
-            <button
-              type="button"
-              disabled={isFinishing}
-              onClick={() => setConfirmOpen(true)}
-              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1B3B2E] px-4 text-xs font-extrabold text-white transition hover:bg-[#142D23] disabled:opacity-60 sm:text-sm"
-            >
-              {isFinishing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <span className="truncate">{ctaLabel}</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" />
-                </>
-              )}
-            </button>
+                {essayItems.length > 0 && (
+                  <div className="rounded-[18px] border border-[#E9EAE5] bg-[#F8F9F4] p-3.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-extrabold text-[#161514]">
+                        Phần 2: Câu sai (
+                        {essayItems.length === 1
+                          ? essayItems[0].number
+                          : `${essayItems[0].number}–${essayItems[essayItems.length - 1].number}`}
+                        )
+                      </span>
+                      <span
+                        className={`font-extrabold ${essayAnswered === essayItems.length
+                          ? "text-[#4D6300]"
+                          : "text-[#B45309]"
+                          }`}
+                      >
+                        {essayAnswered}/{essayItems.length}
+                      </span>
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+                      {essayItems.map((item) => {
+                        const done = isItemAnswered(item);
+                        const partial = isItemPartial(item);
+                        const isActive = activeNumber === item.number;
+                        return (
+                          <button
+                            key={item.number}
+                            type="button"
+                            onClick={() => scrollToItem(item.number)}
+                            className={`flex h-9 items-center justify-center rounded-[12px] border text-xs font-extrabold transition ${isActive
+                              ? "border-[#161514] bg-[#161514] text-[#CBF71F]"
+                              : done
+                                ? "border-[#BCE39D] bg-[#CBF71F] text-[#161514]"
+                                : partial
+                                  ? "border-[#FFD43B] bg-[#FFD43B] text-[#161514]"
+                                  : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514]"
+                              }`}
+                          >
+                            {item.number}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {essayCount > 0 && (
+                  <div className="rounded-[18px] border border-[#E9EAE5] bg-[#F8F9F4] p-3.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-extrabold text-[#161514]">
+                        Phần III · Tự luận ({essayCount} câu)
+                      </span>
+                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#55585C]">
+                        Đang khóa
+                      </span>
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-3 gap-2">
+                      {Array.from({ length: essayCount }).map((_, i) => (
+                        <div
+                          key={i}
+                          className="flex h-9 items-center justify-center gap-1 rounded-[12px] border border-dashed border-[#D1D5DB] bg-white text-xs font-bold text-[#9CA3AF]"
+                        >
+                          <Lock className="h-3 w-3" />
+                          <span>{attemptQuestions.length + i + 1}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[11.5px] leading-relaxed text-[#55585C]">
+                      Mở khóa ngay sau khi bạn hoàn thành Vấn đáp AI.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={isFinishing}
+                onClick={() => setConfirmOpen(true)}
+                className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#161514] px-4 text-xs font-extrabold text-white transition hover:bg-[#3A3834] disabled:opacity-60 sm:text-sm"
+              >
+                {isFinishing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <span className="truncate">{ctaLabel}</span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-[#CBF71F]" />
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </aside>
       </div>
@@ -1404,7 +1428,7 @@ export default function StudentExamInterviewPage() {
             <button
               type="button"
               onClick={() => setConfirmOpen(false)}
-              className="rounded-xl px-4 py-2 text-sm font-semibold text-[#50635D] hover:bg-[#F3F6F4]"
+              className="rounded-full border border-[#E9EAE5] px-4 py-2 text-sm font-bold text-[#55585C] hover:bg-[#F8F9F4]"
             >
               Kiểm tra lại
             </button>
@@ -1412,7 +1436,7 @@ export default function StudentExamInterviewPage() {
               type="button"
               disabled={isFinishing}
               onClick={() => void handleFinishViva()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1B3B2E] px-5 py-2 text-sm font-bold text-white hover:bg-[#142D23] disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-full bg-[#161514] px-5 py-2 text-sm font-extrabold text-white hover:bg-[#3A3834] disabled:opacity-60"
             >
               {isFinishing && <Loader2 className="h-4 w-4 animate-spin" />}
               {ctaLabel}
@@ -1420,10 +1444,10 @@ export default function StudentExamInterviewPage() {
           </>
         }
       >
-        <div className="space-y-2.5 text-sm leading-relaxed text-[#374151]">
+        <div className="space-y-2.5 text-sm leading-relaxed text-[#55585C]">
           <p>
             Bạn đã hoàn thành{" "}
-            <strong className="text-[#1B3B2E]">
+            <strong className="text-[#161514]">
               {totalAnswered}/{vivaItems.length} câu
             </strong>{" "}
             trong phần Vấn đáp AI
@@ -1432,12 +1456,12 @@ export default function StudentExamInterviewPage() {
               : "."}
           </p>
           {essayNeedsReview > 0 && (
-            <p className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs font-semibold text-[#92400E]">
+            <p className="rounded-[16px] bg-[#FFF6E0] p-3 text-xs font-semibold text-[#92400E]">
               Có {essayNeedsReview} câu tự luận vấn đáp đang có cảnh báo OCR
               chưa bấm &quot;Xác nhận bản đọc&quot;.
             </p>
           )}
-          <p className="rounded-xl border border-[#C8DEC1] bg-[#EDF6ED] p-3 text-xs text-[#1B3B2E]">
+          <p className="rounded-[16px] bg-[#F2FFC4] p-3 text-xs font-medium text-[#161514]">
             {essayCount > 0
               ? `Sau khi xác nhận, toàn bộ đáp án và ảnh bài làm tự luận Vấn đáp AI sẽ được lưu cho Giảng viên đối chiếu và mở khóa ngay ${essayCount} câu Tự luận viết tay.`
               : "Sau khi xác nhận, toàn bộ bài thi sẽ được nộp lên hệ thống."}
@@ -1453,7 +1477,7 @@ export default function StudentExamInterviewPage() {
         maxWidthClass="max-w-3xl"
       >
         {previewImage && (
-          <div className="overflow-hidden rounded-xl border border-[#E2E8E4] bg-[#F9FAF9]">
+          <div className="overflow-hidden rounded-[18px] border border-[#E9EAE5] bg-[#F8F9F4]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={previewImage.url}
@@ -1473,15 +1497,15 @@ export default function StudentExamInterviewPage() {
           <button
             type="button"
             onClick={() => setViolationModalMsg(null)}
-            className="rounded-xl bg-[#1B3B2E] px-5 py-2 text-sm font-bold text-white hover:bg-[#142D23]"
+            className="rounded-full bg-[#161514] px-5 py-2 text-sm font-extrabold text-white hover:bg-[#3A3834]"
           >
             Quay lại Vấn đáp AI
           </button>
         }
       >
         <div className="flex items-start gap-3">
-          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[#B45309]" />
-          <p className="text-sm leading-relaxed text-[#374151]">
+          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[#D97706]" />
+          <p className="text-sm leading-relaxed text-[#161514]">
             {violationModalMsg}
           </p>
         </div>
