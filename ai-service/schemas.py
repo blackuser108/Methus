@@ -114,6 +114,9 @@ class OcrParseData(BaseModel):
     # A02 additions
     overall_confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     model: Optional[str] = None
+    # A04 additions (backward compatible)
+    needs_manual_confirm: bool = False
+    final_answer_needs_check: bool = False
 
 
 # ---------------------------------------------------------------- SymPy verify

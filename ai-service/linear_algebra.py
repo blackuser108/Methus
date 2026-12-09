@@ -541,8 +541,8 @@ def _why(exc: Exception) -> str:
     return str(exc) if isinstance(exc, _EXPECTED_ERRORS) else type(exc).__name__
 
 
-def _reference(chk: _Checker, expected: Any, spec: Optional[dict[str, Any]]) -> tuple[Any, Optional[str], Optional[str]]:
-    """Return (reference, source, note or error). expected_answer wins, as for Calculus 1."""
+def _reference(chk: _Checker, expected: Any, spec: Optional[dict[str, Any]]) -> tuple[Any, Optional[str], Optional[str], bool]:
+    """Return (reference, source, note or error, mismatch). expected_answer vs spec mismatch -> unverifiable."""
     ref = computed = err = None
     try:
         computed = compute_reference(chk.vtype, spec)
@@ -554,15 +554,17 @@ def _reference(chk: _Checker, expected: Any, spec: Optional[dict[str, Any]]) -> 
         except Exception as exc:
             err = f"expected_answer: {_why(exc)}"
     if ref is None:
-        return computed, "problem_spec" if computed is not None else None, err
+        return computed, "problem_spec" if computed is not None else None, err, False
     if computed is None:
-        return ref, "expected_answer", err
+        return ref, "expected_answer", err, False
     try:
-        note = "expected_answer khớp kết quả SymPy tính từ problem_spec" if chk.same(computed, ref) else \
-            "CẢNH BÁO: expected_answer KHÁC kết quả SymPy tính từ problem_spec, cần giảng viên rà soát"
+        same = chk.same(computed, ref)
+        if same:
+            return ref, "expected_answer", "expected_answer khớp kết quả SymPy tính từ problem_spec", False
+        return ref, "expected_answer", \
+            "CẢNH BÁO: expected_answer KHÁC kết quả SymPy tính từ problem_spec, cần giảng viên rà soát", True
     except Exception:
-        note = "Không đối chiếu được expected_answer với problem_spec"
-    return ref, "expected_answer", note
+        return ref, "expected_answer", "Không đối chiếu được expected_answer với problem_spec", False
 
 
 def _compare(chk: _Checker, ref: Any, student: Any) -> AnswerCheck:
@@ -587,10 +589,13 @@ def _compare(chk: _Checker, ref: Any, student: Any) -> AnswerCheck:
 
 def check(expected: Any, student: Any, verify_type: str, spec: Optional[dict[str, Any]]) -> AnswerCheck:
     chk = _Checker(resolve_type(verify_type, spec, expected), spec)
-    ref, _, note = _reference(chk, expected, spec)
+    ref, _, note, mismatch = _reference(chk, expected, spec)
     if ref is None:
         return AnswerCheck("unverifiable", "Không có đáp án chuẩn kiểm được bằng SymPy",
                            parse_error=note or "Thiếu đáp án chuẩn")
+    if mismatch:
+        return AnswerCheck("unverifiable", "Đáp án mẫu mâu thuẫn với đặc tả đề, cần giảng viên rà soát",
+                           canonical_expected=chk.canon(ref), parse_error=note)
     return _compare(chk, ref, student)
 
 
@@ -625,8 +630,13 @@ def _check_step(step: dict, chk: _Checker, ref: Any, is_last: bool) -> dict:
 
 def verify(verify_type: str, spec: dict, expected: str, student_final: Optional[str], steps: list[dict]) -> VerifyResult:
     chk = _Checker(resolve_type(verify_type, spec, expected), spec)
-    ref, source, note = _reference(chk, expected, spec)
+    ref, source, note, mismatch = _reference(chk, expected, spec)
     ordered = sorted(steps, key=lambda s: s.get("order", 0))
+    if mismatch:
+        checks = [{"step_id": s["step_id"], "status": "unverifiable",
+                   "note": "Đáp án mẫu mâu thuẫn với đặc tả đề, cần giảng viên rà soát"} for s in ordered]
+        return VerifyResult("unverifiable", None, chk.canon(ref), None, note,
+                            checks, [s["step_id"] for s in ordered], source, note)
     checks = [_check_step(s, chk, ref, i == len(ordered) - 1) for i, s in enumerate(ordered)]
     ids = [c["step_id"] for c in checks if c["status"] == "unverifiable"]
     if ref is None:
