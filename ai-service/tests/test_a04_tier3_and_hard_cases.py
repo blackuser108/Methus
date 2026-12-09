@@ -15,7 +15,7 @@ from conftest import assert_error_envelope
 from errors import ai_rate_limited, ai_timeout, ai_upstream_error
 from fakes import FakeGemini, grade_out, ocr_ok
 from gemini_client import OcrOut, OcrStepOut
-from security import is_evasive_answer, is_prompt_injection, scrub_pii
+from security import is_evasive_answer, is_prompt_injection, sanitize_gap_tag, scrub_pii
 from sympy_verifier import check_answer, verify_submission
 from viva_logic import combine_scores, decide_tier3
 
@@ -100,8 +100,9 @@ def test_blank_answer_is_consistent_with_or_without_gemini(client, headers, use_
 ])
 def test_tier3_question_matches_subject_topic_and_does_not_repeat_tier2(client, headers, use_gemini,
                                                                        topic, subject, prefix):
-    use_gemini(FakeGemini(grade=grade_out(score=0.5)))
     item = question_bank.items_for_topic(topic)[0]
+    awards = {c["criterion_id"]: c["max_score"] / 2 for c in item.get("rubric", [])}
+    use_gemini(FakeGemini(grade=grade_out(score=0.5, awards=awards)))
     body = {
         "session_id": f"s-{topic}", "tier": 2, "question_id": item["question_id"],
         "subject": subject, "skill_ids": [], "prompt_text": item["prompt_latex"],
@@ -159,7 +160,9 @@ def test_ac3b_equivalent_forms_and_qualitative_proof_with_rubric(client, headers
     assert check_answer("oo", r"+\infty", "limit").status == "verified_correct"
     # Qualitative proof stays unverifiable in SymPy (HTTP 200) and is scored by rubric when available
     lim2 = question_bank.TWO_VARIABLE[1]
-    use_gemini(FakeGemini(grade=grade_out(score=0.9, feedback="Chặn trên toàn lân cận chính xác.")))
+    awards = {c["criterion_id"]: c["max_score"] * 0.9 for c in lim2["rubric"]}
+    use_gemini(FakeGemini(grade=grade_out(score=0.9, feedback="Chặn trên toàn lân cận chính xác.",
+                                         awards=awards)))
     r = client.post("/v1/viva/evaluate", headers=headers, json={
         "session_id": "s-qual", "tier": 1, "question_id": lim2["question_id"],
         "subject": "calculus_1", "skill_ids": ["calc1.limit2.squeeze"],
@@ -374,3 +377,78 @@ def test_ac6_offline_eval_script_passes_100_percent():
     scenarios = {x["scenario"] for x in summary["results"]}
     assert {"understand", "no_understand_guess", "borderline_contradiction",
             "rote_memorization", "hard_image", "verify_failure"} <= scenarios
+
+
+def test_authoritative_edit_never_reuses_stale_ocr_candidate():
+    result = verify_submission("limit", {}, "1", None, [{
+        "step_id": "s1", "order": 1, "latex": r"\lim_{x\to0}\frac{\sin x}{x}=2",
+        "sympy_candidate": "1", "was_edited_by_user": True,
+    }])
+    assert result.overall_status == "unverifiable"
+    assert result.is_final_equivalent is None
+    assert result.step_checks[0]["status"] == "unverifiable"
+
+
+def test_verification_keeps_valid_answer_when_optional_spec_is_invalid():
+    spec = {"expr": "x", "order": "bad"}
+    full = verify_submission("derivative", spec, "1", "1", [])
+    assert full.overall_status == "verified_correct"
+    assert full.reference_source == "expected_answer" and "Cấp đạo hàm" in full.reference_note
+    assert check_answer("1", "1", "derivative", spec).status == "verified_correct"
+
+
+def test_exact_reference_disagreement_is_not_decimal_tolerance():
+    result = verify_submission("derivative", {"expr": "x"}, "10000001/10000000", "1", [])
+    assert result.overall_status == "unverifiable"
+    assert result.is_final_equivalent is None
+    assert "KHÁC" in result.reference_note
+
+
+def test_missing_rubric_awards_do_not_inherit_overall_score(client, headers, use_gemini):
+    use_gemini(FakeGemini(grade=grade_out(score=1.0)))
+    response = client.post("/v1/viva/evaluate", headers=headers, json={
+        "session_id": "s-rubric", "tier": 1, "question_id": "q-rubric",
+        "subject": "calculus_1", "skill_ids": [], "prompt_text": "Giải thích.",
+        "student_answer_text": "Em chỉ xét một đường.",
+        "rubric": [{"criterion_id": "derive", "description": "Lập luận mọi đường", "max_score": 1}],
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["rubric_score"] == 0
+    assert response.json()["data"]["verdict"] == "fail"
+
+
+def test_textual_reasoning_and_safe_gap_tags():
+    assert not is_evasive_answer("Em không biết dùng L’Hôpital, nhưng vì hàm liên tục tại 0 nên giới hạn bằng 1.")
+    assert sanitize_gap_tag("98765432") is None
+    assert sanitize_gap_tag("student_98765432") is None
+    assert sanitize_gap_tag("wrong-rule") == "wrong_rule"
+
+
+def test_ocr_removes_numeric_identifiers_before_returning_candidates(client, headers, use_gemini, monkeypatch):
+    monkeypatch.setattr(main, "fetch_image", lambda url: (b"image", "image/jpeg"))
+    use_gemini(FakeGemini(ocr=OcrOut(
+        image_quality="ok", steps=[OcrStepOut(latex="x=98765432", sympy_candidate="98765432", confidence=0.99)],
+        final_answer_latex="98765432", final_answer_sympy="98765432",
+    )))
+    response = client.post("/v1/ocr/parse", headers=headers, json={
+        "submission_id": "s", "question_id": "q", "subject": "calculus_1",
+        "problem_latex": "x", "image_url": "https://storage.example/a.jpg",
+    })
+    assert response.status_code == 200, response.text
+    assert "98765432" not in response.text
+    data = response.json()["data"]
+    assert data["needs_manual_confirm"] and data["steps"][0]["needs_user_check"]
+    assert data["steps"][0]["sympy_candidate"] is None and data["final_answer_sympy"] is None
+
+
+def test_tier3_does_not_repeat_if_topic_has_no_distinct_item(client, headers):
+    bank = question_bank.items_for_topic("rank")
+    response = client.post("/v1/viva/evaluate", headers=headers, json={
+        "session_id": "s-duplicate", "tier": 2, "question_id": bank[0]["question_id"],
+        "subject": "linear_algebra", "skill_ids": [], "prompt_text": bank[1]["prompt_latex"],
+        "student_answer_text": "", "verify_type": "rank",
+    })
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert not data["should_trigger_tier3"] and data["tier3_question"] is None
+    assert data["tier3_reason_code"] == "no_distinct_question"

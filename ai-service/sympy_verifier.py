@@ -294,9 +294,11 @@ def equivalent(reference: sp.Expr, candidate: sp.Expr, var: Optional[sp.Symbol] 
 
     free = diff.free_symbols
     if not free:
+        if a.free_symbols or not (a.has(sp.Float) or b.has(sp.Float)):
+            return False
         try:
             val = complex(sp.N(diff, 20))
-            scale = max(1.0, abs(complex(sp.N(a, 20)))) if not a.free_symbols else 1.0
+            scale = max(1.0, abs(complex(sp.N(a, 20))))
         except (TypeError, ValueError):
             raise UndecidableError("Không đánh giá số được") from None
         return abs(val) <= 1e-6 * scale
@@ -332,7 +334,10 @@ def compute_reference(verify_type: str, spec: Optional[dict[str, Any]]) -> Optio
         except ValueError:
             raise UndecidableError("Giới hạn hai phía không tồn tại (hai giới hạn một phía khác nhau)") from None
     if verify_type == "derivative":
-        order = int(spec.get("order", 1) or 1)
+        try:
+            order = int(spec.get("order", 1) or 1)
+        except (TypeError, ValueError, OverflowError):
+            raise ExpressionParseError("Cấp đạo hàm không hợp lệ") from None
         if not 1 <= order <= 6:
             raise ExpressionParseError("Cấp đạo hàm không hợp lệ")
         out = sp.diff(f, var, order)
@@ -359,8 +364,9 @@ def _is_indefinite(verify_type: str, spec: Optional[dict[str, Any]]) -> bool:
 
 
 def _guess_var(spec: Optional[dict[str, Any]], *exprs: Optional[sp.Expr]) -> sp.Symbol:
-    if spec and spec.get("variable") in SYMBOLS:
-        return SYMBOLS[spec["variable"]]
+    variable = (spec or {}).get("variable")
+    if isinstance(variable, str) and variable in SYMBOLS:
+        return SYMBOLS[variable]
     for e in exprs:
         if e is None:
             continue
@@ -424,6 +430,11 @@ def _check_answer_impl(expected: Optional[str], student: Optional[str], verify_t
     if ref is None:
         return AnswerCheck("unverifiable", "Không có đáp án chuẩn kiểm được bằng SymPy",
                            parse_error=ref_err or "Thiếu đáp án chuẩn")
+    return _compare_student_answer(ref, student, verify_type, spec)
+
+
+def _compare_student_answer(ref: sp.Expr, student: Optional[str], verify_type: str,
+                            spec: Optional[dict[str, Any]]) -> AnswerCheck:
     if not student:
         return AnswerCheck("unverifiable", "Không có đáp số dạng biểu thức để kiểm",
                            canonical_expected=_canon(ref), parse_error="Thiếu đáp số của sinh viên")
@@ -486,16 +497,8 @@ class VerifyResult:
 
 
 def _step_candidate(step: dict) -> Optional[str]:
-    cand = (step.get("sympy_candidate") or "").strip() or None
-    if step.get("was_edited_by_user") and (step.get("latex") or "").strip():
-        edited = str(step["latex"]).strip()
-        if is_parseable(edited):
-            return edited
-        # Preserve explicit sympy_candidate if edited LaTeX contains a full limit/integral expression
-        if cand and re.search(r"\\(?:lim|int|sum|frac\{d\})", edited):
-            return cand
-        return edited
-    return cand
+    field = "latex" if step.get("was_edited_by_user") else "sympy_candidate"
+    return (step.get(field) or "").strip() or None
 
 
 def _check_step(step: dict, ref: Optional[sp.Expr], is_last: bool, var: sp.Symbol, allow_c: bool) -> dict:
@@ -590,7 +593,7 @@ def _verify_impl(verify_type: str, spec: dict, expected: str, student_final: Opt
                             ref_err or ref_note or "Không có đáp án chuẩn kiểm được bằng SymPy",
                             checks, unverifiable_ids, None, ref_note)
 
-    ans = _check_answer_impl(sp.sstr(ref), final_text, verify_type, spec)
+    ans = _compare_student_answer(ref, final_text, verify_type, spec)
     is_eq = None
     if ans.status == "verified_correct":
         is_eq = True

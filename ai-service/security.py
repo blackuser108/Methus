@@ -47,7 +47,7 @@ def scrub_pii(text: Optional[str]) -> Optional[str]:
     return out
 
 
-_GAP_TAG = re.compile(r"^[a-z0-9_]{1,80}$")
+_GAP_TAG = re.compile(r"[a-z][a-z0-9_]{0,79}")
 
 
 def sanitize_gap_tag(tag: Optional[str]) -> Optional[str]:
@@ -55,7 +55,7 @@ def sanitize_gap_tag(tag: Optional[str]) -> Optional[str]:
     if not tag:
         return None
     cleaned = tag.strip().lower().replace("-", "_").replace(" ", "_")
-    return cleaned if _GAP_TAG.match(cleaned) else None
+    return cleaned if _GAP_TAG.fullmatch(cleaned) and not _LONG_ID.search(cleaned) else None
 
 
 _FENCE_TAG = re.compile(r"</?\s*untrusted[^>]*>", re.IGNORECASE)
@@ -93,6 +93,9 @@ _PURE_FILLER = re.compile(r"^[\s.,?!~…\-_]+$|^(ok|okay|dạ|vâng|ừ|uh|yes|n
 _MATH_SUBSTANCE = re.compile(r"(=|<=|>=|≤|≥|\\frac|\\lim|\\int|\\det|\\begin|\[\[|->|→|\|.+?\|)")
 
 
+_REASONING = re.compile(r"\b(?:suy ra|vì .+ nên|do .+ nên|hàm liên tục|độc lập tuyến tính)\b", re.IGNORECASE)
+
+
 def is_prompt_injection(text: Optional[str]) -> bool:
     return bool(text and _INJECTION.search(text))
 
@@ -104,6 +107,5 @@ def is_evasive_answer(text: Optional[str]) -> bool:
         return False
     if _PURE_FILLER.match(s):
         return True
-    if len(s) <= 140 and _EVASIVE_PHRASE.search(s) and not _MATH_SUBSTANCE.search(s):
-        return True
-    return False
+    return bool(len(s) <= 140 and _EVASIVE_PHRASE.search(s)
+                and not (_MATH_SUBSTANCE.search(s) or _REASONING.search(s)))

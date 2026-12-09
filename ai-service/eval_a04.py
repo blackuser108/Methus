@@ -59,7 +59,15 @@ class _OfflineGemini:
     def grade_answer(self, tier, prompt_text, rubric, student_answer, expected, verify_type):
         if self._exc:
             raise self._exc
-        return self._grade
+        if self._grade is None or not rubric:
+            return self._grade
+        return self._grade.model_copy(update={
+            "awards": [
+                CriterionAward(criterion_id=item["criterion_id"],
+                               awarded=item["max_score"] * self._grade.overall_rubric_score)
+                for item in rubric
+            ],
+        })
 
 
 def _grade(score: float, extracted: str | None = None, feedback: str = "Nhận xét mẫu.",

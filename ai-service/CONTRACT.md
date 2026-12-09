@@ -57,6 +57,8 @@ Chỉ bổ sung tương thích ngược, giữ nguyên toàn bộ trường từ
   - **Đáp số Tầng 2/3 khớp SymPy nhưng giải thích theo rubric sai bản chất (`rubric_score < 0.4`):** không kết luận `"pass"` ngay mà hạ xuống `"partial"`, đặt `detected_gap_tag: "correct_answer_wrong_reasoning"` (nếu chưa có tag cụ thể), giữ nguyên trọng số thô trong `evidence_breakdown` (`variant_tier2: 1.5`, `rubric_explanation: 0.3`), và kích hoạt Tầng 3 ở Tầng 2 với `tier3_reason_code: "answer_rubric_mismatch"` (trừ khi `session_elapsed_sec >= 480`).
   - **Câu trả lời bỏ trống** (cả `student_answer_text` và `student_answer_sympy` đều rỗng/khoảng trắng): xử lý nhất quán dù có hay không có Gemini — trả HTTP `200`, `verdict: "unverifiable"`, `normalized_score: null`, `rubric_score: null`, `grader: "none"`, `detected_gap_tag: "blank_answer"` (không tính 0 điểm); ở Tầng 2 kích hoạt Tầng 3 với `t2_unverifiable` nếu `< 480` giây.
   - **Câu trả lời né tránh/sáo rỗng hoặc thao túng chấm điểm (prompt injection):** gắn cờ `detected_gap_tag` (`"evasive_or_hollow_answer"` / `"suspected_prompt_injection"`), giới hạn điểm rubric và không thể đạt `"pass"`.
+  - Khi có rubric, điểm dựa trên `awards` theo tiêu chí. Thiếu điểm của một tiêu chí thì tính 0 cho tiêu chí đó.
+  - Nếu kho cùng chủ đề không còn câu Tầng 3 khác câu đã làm, trả `should_trigger_tier3: false` và `tier3_reason_code: "no_distinct_question"`.
   - **Bảo mật dữ liệu & log:** tự động ẩn PII (họ tên, email, SĐT, MSSV, CCCD) và tham số truy vấn/token trong URL ảnh (`?token=...`) khỏi phản hồi và log.
 
 Chi tiết bảng quy tắc Tầng 3, kết quả đánh giá offline trên tập phát triển và bảng phương án dự phòng: [A04_REPORT.md](A04_REPORT.md).

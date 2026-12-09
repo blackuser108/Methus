@@ -145,24 +145,24 @@ def ocr_parse(payload: OcrParseRequest):
     threshold = get_settings().ocr_confidence_threshold
     steps: list[MathStep] = []
     for i, st in enumerate(out.steps[:40], start=1):
-        cand = (st.sympy_candidate or "").strip() or None
-        cand_ok = cand is None or is_parseable(cand, payload.subject)
-        if cand and not cand_ok:
-            cand = (scrub_pii(cand) or "").strip() or None
+        raw_candidate = (st.sympy_candidate or "").strip() or None
+        cand = scrub_pii(raw_candidate)
+        cand_ok = raw_candidate is None or (cand == raw_candidate and is_parseable(cand, payload.subject))
         conf = round(max(0.0, min(1.0, st.confidence)), 3)
         steps.append(MathStep(
             step_id=f"s{i}", order=i,
             latex=(scrub_pii(st.latex) or "")[:4000],
-            sympy_candidate=cand[:1000] if cand else None,
+            sympy_candidate=cand[:1000] if cand_ok and cand else None,
             text_note=(scrub_pii(st.text_note) or None) if st.text_note else None,
             confidence=conf,
             needs_user_check=(conf < threshold) or not cand_ok,
         ))
     final_latex = scrub_pii(out.final_answer_latex) if out.final_answer_latex else None
-    final_sympy = (out.final_answer_sympy or "").strip() or None
-    final_sympy_ok = final_sympy is None or is_parseable(final_sympy, payload.subject)
-    if final_sympy and not final_sympy_ok:
-        final_sympy = (scrub_pii(final_sympy) or "").strip() or None
+    raw_final_sympy = (out.final_answer_sympy or "").strip() or None
+    final_sympy = scrub_pii(raw_final_sympy)
+    final_sympy_ok = raw_final_sympy is None or (
+        final_sympy == raw_final_sympy and is_parseable(final_sympy, payload.subject)
+    )
     final_needs_check = (not final_sympy_ok) or (bool(final_latex) and final_sympy is None)
     if final_needs_check and steps:
         steps[-1].needs_user_check = True
@@ -182,7 +182,7 @@ def ocr_parse(payload: OcrParseRequest):
         quality_warning=warning,
         steps=steps,
         final_answer_latex=final_latex,
-        final_answer_sympy=final_sympy,
+        final_answer_sympy=final_sympy if final_sympy_ok else None,
         overall_confidence=min(s.confidence for s in steps),
         model=gem.model,
         needs_manual_confirm=needs_manual_confirm,
@@ -218,8 +218,10 @@ def verify_sympy(payload: SympyVerifyRequest):
 # --------------------------------------------------------------------------- viva generate
 def _bank_question(topic: Optional[str], seed: str, reason: str, exclude: Optional[set[str]] = None,
                    prefer_mutation: Optional[str] = None,
-                   exclude_prompts: Optional[set[str]] = None) -> Tier2Question:
+                   exclude_prompts: Optional[set[str]] = None) -> Optional[Tier2Question]:
     item = question_bank.select_item(topic, seed, exclude, prefer_mutation, exclude_prompts)
+    if item is None:
+        return None
     return Tier2Question(
         question_id=item["question_id"], source="verified_bank_fallback",
         mutation_type=item["mutation_type"], prompt_latex=item["prompt_latex"],
@@ -293,12 +295,15 @@ def viva_generate(payload: VivaGenerateRequest):
         else:
             fallback_reason = "sympy_precheck_unverifiable"
         if tier2 is None:
-            log.info("tier2 fallback: %s (%s)", fallback_reason, chk.parse_error)
+            log.info("tier2 fallback: %s (%s)", fallback_reason, scrub_pii(chk.parse_error))
 
     if tier1 is None:
         tier1 = Tier1Question(**viva_logic.template_tier1(topic, steps))
     if tier2 is None:
         tier2 = _bank_question(topic, seed, fallback_reason or "fallback")
+        if tier2 is None:
+            raise ServiceError("QUESTION_BANK_EMPTY", "Chưa có câu hỏi cho chủ đề này.",
+                               http_status=503, retryable=False, fallback_action="contact_admin")
 
     return ApiResponse(ok=True, data=VivaGenerateData(
         session_id=payload.session_id, submission_id=payload.submission_id,
@@ -316,6 +321,21 @@ _DEFAULT_FEEDBACK = {
 _BLANK_FEEDBACK = "Bạn chưa nhập câu trả lời. Hãy trình bày ngắn gọn cách làm hoặc lý do cho bước giải để hệ thống đánh giá."
 
 
+def _tier3_followup(payload: VivaEvaluateRequest, topic: Optional[str], verdict: str,
+                    answer_rubric_mismatch: bool = False) -> tuple[Optional[Tier2Question], Optional[str]]:
+    trigger, reason = viva_logic.decide_tier3(
+        payload.tier, verdict, payload.prior_tier1_verdict, payload.session_elapsed_sec,
+        answer_rubric_mismatch=answer_rubric_mismatch,
+    )
+    if not trigger:
+        return None, reason
+    question = _bank_question(
+        topic, f"{payload.session_id}:t3:{payload.question_id}", reason or "tier3",
+        exclude={payload.question_id}, exclude_prompts={payload.prompt_text},
+    )
+    return question, reason if question is not None else "no_distinct_question"
+
+
 @app.post("/v1/viva/evaluate", response_model=ApiResponse[VivaEvaluateData], dependencies=[Depends(auth)])
 def viva_evaluate(payload: VivaEvaluateRequest):
     item = question_bank.get_item(payload.question_id) or {}
@@ -331,20 +351,14 @@ def viva_evaluate(payload: VivaEvaluateRequest):
 
     if is_blank:
         combo = viva_logic.combine_scores(payload.tier, "unverifiable", None)
-        trigger, reason = viva_logic.decide_tier3(
-            payload.tier, combo["verdict"], payload.prior_tier1_verdict, payload.session_elapsed_sec
-        )
-        tier3_q = _bank_question(
-            topic, f"{payload.session_id}:t3:{payload.question_id}", reason or "tier3",
-            exclude={payload.question_id}, exclude_prompts={payload.prompt_text},
-        ) if trigger else None
+        tier3_q, reason = _tier3_followup(payload, topic, combo["verdict"])
         return ApiResponse(ok=True, data=VivaEvaluateData(
             session_id=payload.session_id, tier=payload.tier, question_id=payload.question_id,
             skill_ids=payload.skill_ids, evidence_type=combo["evidence_type"],
             recommended_weight=combo["recommended_weight"], sympy_status="unverifiable",
             rubric_score=None, normalized_score=None, verdict="unverifiable",
             feedback_for_student=_BLANK_FEEDBACK, detected_gap_tag="blank_answer",
-            should_trigger_tier3=trigger, tier3_reason_code=reason,
+            should_trigger_tier3=tier3_q is not None, tier3_reason_code=reason,
             evidence_breakdown=[EvidenceItem(**e) for e in combo["evidence_breakdown"]],
             tier3_question=tier3_q, grader="none",
         ))
@@ -378,10 +392,10 @@ def viva_evaluate(payload: VivaEvaluateRequest):
     # ---- rubric component
     rubric_score: Optional[float] = None
     if grade is not None:
-        if rubric and grade.awards:
+        if rubric:
             awards = {a.criterion_id: a.awarded for a in grade.awards}
             rubric_score = viva_logic.rubric_score_from_awards(rubric, awards)
-        if rubric_score is None:
+        else:
             rubric_score = round(grade.overall_rubric_score, 4)
         injection = injection or grade.injection_suspected
         if injection:
@@ -395,10 +409,7 @@ def viva_evaluate(payload: VivaEvaluateRequest):
     combo = viva_logic.combine_scores(payload.tier, sympy_status, rubric_score,
                                       injection=injection, evasive=evasive)
     verdict = combo["verdict"]
-    trigger, reason = viva_logic.decide_tier3(
-        payload.tier, verdict, payload.prior_tier1_verdict, payload.session_elapsed_sec,
-        answer_rubric_mismatch=combo["answer_rubric_mismatch"],
-    )
+    tier3_q, reason = _tier3_followup(payload, topic, verdict, combo["answer_rubric_mismatch"])
 
     feedback = scrub_pii(grade.feedback_for_student.strip()) if grade and grade.feedback_for_student.strip() \
         else _DEFAULT_FEEDBACK[verdict]
@@ -419,20 +430,13 @@ def viva_evaluate(payload: VivaEvaluateRequest):
     elif combo["answer_rubric_mismatch"] and not gap:
         gap = "correct_answer_wrong_reasoning"
 
-    tier3_q = None
-    if trigger:
-        tier3_q = _bank_question(
-            topic, f"{payload.session_id}:t3:{payload.question_id}", reason or "tier3",
-            exclude={payload.question_id}, exclude_prompts={payload.prompt_text},
-        )
-
     data = VivaEvaluateData(
         session_id=payload.session_id, tier=payload.tier, question_id=payload.question_id,
         skill_ids=payload.skill_ids, evidence_type=combo["evidence_type"],
         recommended_weight=combo["recommended_weight"], sympy_status=sympy_status,
         rubric_score=rubric_score, normalized_score=combo["normalized_score"], verdict=verdict,
         feedback_for_student=feedback[:1500], detected_gap_tag=gap,
-        should_trigger_tier3=trigger, tier3_reason_code=reason,
+        should_trigger_tier3=tier3_q is not None, tier3_reason_code=reason,
         evidence_breakdown=[EvidenceItem(**e) for e in combo["evidence_breakdown"]],
         tier3_question=tier3_q, grader=combo["grader"],
     )
