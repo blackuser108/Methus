@@ -19,12 +19,12 @@ const STUDENT_NAV: ShellNavItem[] = [
   },
   {
     href: "/sv/kip-thi",
-    label: "Ngân hàng đề / Chẩn đoán",
+    label: "Kho đề",
     icon: <BookOpenCheck className="h-4 w-4" />,
   },
   {
     href: "/sv/lop",
-    label: "Lớp học",
+    label: "Lớp của tôi",
     icon: <GraduationCap className="h-4 w-4" />,
   },
   {

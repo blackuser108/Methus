@@ -30,7 +30,6 @@ import { LecturerShell } from "@/components/lecturer/LecturerShell";
 import { ExamQuestionReviewCard } from "@/components/exam/ExamQuestionReviewCard";
 import { LatexText } from "@/components/ui/LatexText";
 import { Modal } from "@/components/ui/Modal";
-import { MascotDropPink, MascotBeanYellow } from "@/components/ui/MethusMascots";
 import {
   type AssignmentModel,
   type ClassModel,
@@ -783,7 +782,7 @@ export function SubmissionGradingWorkspace({
     >
       <div className="space-y-6">
         {/* Figma [GV]: Soft Lime Hero Header Banner */}
-        <div className="rounded-[24px] bg-[#F2FFC4] p-6">
+        <div className="methus-panel p-4 sm:p-5">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -795,16 +794,16 @@ export function SubmissionGradingWorkspace({
                   Danh sách bài nộp
                 </Link>
                 <span className="rounded-full bg-[#161514] px-3 py-1 text-[11px] font-extrabold text-[#CBF71F]">
-                  AI chỉ đề xuất, giảng viên quyết định
+                  Giảng viên duyệt điểm
                 </span>
               </div>
 
               <h1 className="mt-3 text-xl font-extrabold tracking-tight text-[#161514] sm:text-2xl">
-                Review bài làm &amp; Chốt điểm — {studentName} (MSSV: {studentCode})
+                Chốt điểm bài làm
               </h1>
 
               <p className="mt-1 text-xs font-medium text-[#55585C] sm:text-sm">
-                {assignment.title} · Nộp bài lúc{" "}
+                {studentName} · MSSV {studentCode} · {assignment.title} · Nộp lúc{" "}
                 {formatDateTimeVi(submission.submittedAt)} · Trạng thái:{" "}
                 <strong
                   className={isFinalized ? "text-[#2F6A19]" : "text-[#B45309]"}
@@ -814,10 +813,6 @@ export function SubmissionGradingWorkspace({
               </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
-              <MascotDropPink className="h-14 w-14 sm:h-16 sm:w-16" />
-              <MascotBeanYellow className="h-14 w-14 sm:h-16 sm:w-16" />
-            </div>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -849,12 +844,12 @@ export function SubmissionGradingWorkspace({
         </div>
 
         {/* Main 2-Column Workspace */}
-        <div className="grid items-start gap-6 xl:grid-cols-[1fr_400px]">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-5">
             {showObjective && attemptQuestions.length > 0 && detailedEval && (
               <section
                 id="left-sec-objective"
-                className="scroll-mt-24 rounded-[24px] border border-[#E9EAE5] bg-white p-6"
+                className="scroll-mt-24 rounded-xl border border-[#E9EAE5] bg-white p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-extrabold text-[#161514]">
@@ -980,7 +975,7 @@ export function SubmissionGradingWorkspace({
             {showViva && (
               <section
                 id="left-sec-viva"
-                className="scroll-mt-24 rounded-[24px] border border-[#E9EAE5] bg-white p-6"
+                className="scroll-mt-24 rounded-xl border border-[#E9EAE5] bg-white p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-extrabold text-[#161514]">
@@ -1199,7 +1194,7 @@ export function SubmissionGradingWorkspace({
             {showEssay && (
               <section
                 id="left-sec-essay"
-                className="scroll-mt-24 rounded-[24px] border border-[#E9EAE5] bg-white p-6"
+                className="scroll-mt-24 rounded-xl border border-[#E9EAE5] bg-white p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-extrabold text-[#161514]">
@@ -1388,7 +1383,7 @@ export function SubmissionGradingWorkspace({
               }
             }}
           >
-            <div className="flex flex-col overflow-hidden rounded-[24px] border border-[#E9EAE5] bg-white shadow-[0_8px_30px_rgba(22,21,20,0.06)] xl:max-h-[calc(100vh-6rem)]">
+            <div className="flex flex-col overflow-hidden rounded-xl border border-[#E9EAE5] bg-white shadow-[0_8px_30px_rgba(22,21,20,0.06)] xl:max-h-[calc(100vh-6rem)]">
               <div className="shrink-0 border-b border-[#E9EAE5] bg-white px-4 pt-4 pb-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-[15px] font-extrabold text-[#161514]">
@@ -1915,6 +1910,7 @@ function FilterPill({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`rounded-full border px-4 py-1.5 text-xs font-extrabold transition ${
         active

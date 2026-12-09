@@ -19,7 +19,6 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { LatexText } from "@/components/ui/LatexText";
 import { Modal } from "@/components/ui/Modal";
-import { MascotHandCyan, MascotWaveBlack, PuzzleMixYellow } from "@/components/ui/MethusMascots";
 import {
   HandwrittenEssayUploader,
   createInitialEssayItem,
@@ -811,23 +810,23 @@ export default function StudentExamInterviewPage() {
   const maxViolations = examConfig.maxFocusViolations ?? 3;
   const ctaLabel =
     essayCount > 0
-      ? "Hoàn thành"
+      ? "Sang phần tự luận"
       : "Nộp bài thi";
 
   return (
     <div className="min-h-screen bg-[#F8F9F4] pb-16">
       {/* Sticky Top Header */}
-      <header className="sticky top-0 z-40 border-b border-[#E9EAE5] bg-white/95 backdrop-blur-sm">
+      <header className="border-b border-[var(--methus-border)] bg-white sm:sticky sm:top-0 sm:z-40">
         <div className="mx-auto flex max-w-[1220px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#CBF71F] text-lg font-extrabold text-[#161514]">
               m
             </span>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold text-[#161514] sm:text-base">
+              <h1 className="break-words text-base font-bold leading-snug sm:text-lg">
                 Vấn đáp AI · {assignment.title}
               </h1>
-              <p className="truncate text-xs font-medium text-[#55585C]">
+              <p className="break-words text-xs font-medium text-[var(--methus-muted)]">
                 Bước 2/3 · Đã lưu {attemptQuestions.length} câu Phần I &amp; II ·
                 Phần 1: Câu đúng ({repeatItems.length}) · Phần 2: Câu sai (
                 {essayItems.length})
@@ -870,7 +869,7 @@ export default function StudentExamInterviewPage() {
       </header>
 
       {/* Main 2-Column Exam Workspace */}
-      <div className="mx-auto mt-6 grid max-w-[1220px] gap-6 px-4 sm:px-6 lg:grid-cols-[1fr_320px]">
+      <div className="mx-auto mt-6 grid max-w-[1220px] gap-6 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-6">
           {storageNotice && (
             <div className="flex items-start gap-2.5 rounded-[20px] bg-[#EEF9FE] px-4 py-3 text-xs text-[#2457D6]">
@@ -891,7 +890,7 @@ export default function StudentExamInterviewPage() {
           {/* Phần 1 · Câu làm đúng */}
           {repeatItems.length > 0 && (
             <section className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#F2FFC4] px-5 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--methus-border)] bg-white px-4 py-3">
                 <div>
                   <h2 className="text-[15px] font-extrabold text-[#161514]">
                     Phần 1: Câu đúng (
@@ -926,7 +925,7 @@ export default function StudentExamInterviewPage() {
                     key={item.number}
                     id={`viva-q-${item.number}`}
                     onClick={() => setActiveNumber(item.number)}
-                    className={`scroll-mt-24 rounded-[24px] border bg-white p-5 transition sm:p-6 ${isActive
+                    className={`scroll-mt-24 rounded-xl border bg-white p-5 transition sm:p-6 ${isActive
                       ? "border-[#161514] shadow-[0_8px_24px_rgba(22,21,20,0.06)]"
                       : "border-[#E9EAE5]"
                       }`}
@@ -1118,7 +1117,7 @@ export default function StudentExamInterviewPage() {
                     key={item.number}
                     id={`viva-q-${item.number}`}
                     onClick={() => setActiveNumber(item.number)}
-                    className={`scroll-mt-24 rounded-[24px] border p-5 transition sm:p-6 ${cardBorderCls}`}
+                    className={`scroll-mt-24 rounded-xl border p-5 transition sm:p-6 ${cardBorderCls}`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1216,22 +1215,6 @@ export default function StudentExamInterviewPage() {
             </section>
           )}
 
-          {/* Figma Section: vấn đáp AI — Bottom Yellow Reassurance Banner */}
-          <div className="flex flex-col justify-between gap-4 rounded-[24px] bg-[#FFD43B] p-5 sm:flex-row sm:items-center">
-            <div>
-              <h3 className="text-base font-extrabold text-[#161514]">
-                Giữ bình tĩnh — làm từng bước một nhé!
-              </h3>
-              <p className="mt-1 text-xs font-semibold text-[#161514]/80">
-                Vấn đáp AI giúp bạn xác minh tư duy và gỡ điểm ngay trên những câu làm chưa chắc.
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <MascotWaveBlack className="h-12 w-12" />
-              <PuzzleMixYellow className="h-12 w-12" />
-            </div>
-          </div>
-
           {/* Mobile CTA */}
           <div className="lg:hidden">
             <button
@@ -1255,19 +1238,16 @@ export default function StudentExamInterviewPage() {
         {/* Right: Sticky Companion Card + Navigator */}
         <aside className="hidden lg:block">
           <div className="sticky top-24 space-y-4">
-            <div className="rounded-[24px] bg-[#EEF9FE] p-5 text-center">
-              <div className="mx-auto flex justify-center">
-                <MascotHandCyan className="h-14 w-14" />
-              </div>
+            <div className="methus-panel p-4">
               <p className="mt-2.5 text-sm font-extrabold text-[#161514]">
-                Trợ lý Vấn đáp AI
+                Cách trả lời vấn đáp
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[#55585C]">
-                Câu đúng kiểm tra thay số nhanh; câu sai trình bày viết tay để giảng viên đánh giá đúng năng lực.
+                Câu đã chọn đúng: giải thích bước quan trọng. Câu đã chọn sai: trình bày cách làm để tìm chỗ vướng.
               </p>
             </div>
 
-            <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-5">
+            <div className="rounded-xl border border-[#E9EAE5] bg-white p-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[15px] font-extrabold text-[#161514]">
                   Tổng quan ({vivaItems.length} câu)

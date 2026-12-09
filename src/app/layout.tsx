@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/providers/ToastProvider";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+const methusFont = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-plus-jakarta",
+  variable: "--font-methus",
   display: "swap",
 });
 
@@ -32,7 +32,7 @@ export default function RootLayout({
   return (
     <html lang="vi">
       <body
-        className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} min-h-screen antialiased`}
+        className={`${methusFont.variable} ${jetbrainsMono.variable} min-h-dvh antialiased`}
       >
         <ToastProvider>
           <AuthProvider>{children}</AuthProvider>

@@ -16,7 +16,6 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { LatexText } from "@/components/ui/LatexText";
 import { Modal } from "@/components/ui/Modal";
-import { MascotDomeLime, MascotCubeCyan } from "@/components/ui/MethusMascots";
 import {
   HandwrittenEssayUploader,
   createInitialEssayItem,
@@ -519,21 +518,21 @@ export default function StudentExamEssayPage() {
   return (
     <div className="min-h-screen bg-[#F8F9F4] pb-16">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-[#E9EAE5] bg-white/95 backdrop-blur-sm">
+      <header className="border-b border-[var(--methus-border)] bg-white sm:sticky sm:top-0 sm:z-40">
         <div className="mx-auto flex max-w-[1160px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#CBF71F] text-lg font-extrabold text-[#161514]">
               m
             </span>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold text-[#161514] sm:text-base">
+              <h1 className="break-words text-base font-bold leading-snug sm:text-lg">
                 Phần III · Tự luận (
                 {firstDisplayNum === lastDisplayNum
                   ? `Câu ${firstDisplayNum}`
                   : `Câu ${firstDisplayNum} – Câu ${lastDisplayNum}`}
                 )
               </h1>
-              <p className="truncate text-xs font-medium text-[#55585C]">
+              <p className="break-words text-xs font-medium text-[var(--methus-muted)]">
                 {assignment.title} · Vấn đáp AI đã hoàn tất ({vivaTotal}/
                 {vivaTotal})
               </p>
@@ -558,40 +557,23 @@ export default function StudentExamEssayPage() {
               <span>{formatCountdown(remainingSeconds)}</span>
             </div>
 
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => setConfirmSubmitOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#161514] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#3A3834] disabled:opacity-60 sm:text-sm"
-            >
-              {isSubmitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4 text-[#CBF71F]" />
-              )}
-              Nộp toàn bộ bài thi
-            </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto mt-6 max-w-[1160px] space-y-5 px-4 sm:px-6">
         {/* Figma Section: tự luận — Bright Cyan Hero Banner */}
-        <div className="flex flex-col justify-between gap-4 rounded-[24px] bg-[#35C8F4] p-6 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-4 methus-panel p-4 sm:p-5 sm:flex-row sm:items-center">
           <div>
             <span className="inline-flex rounded-full bg-[#161514] px-3 py-1 text-[11px] font-extrabold text-[#CBF71F]">
-              BƯỚC 3/3 · TỰ LUẬN VIẾT TAY + AI OCR
+              Bước 3/3 · Tự luận
             </span>
             <h2 className="mt-2.5 text-xl font-extrabold tracking-tight text-[#161514] sm:text-2xl">
-              Trình bày tự luận &amp; Xác nhận bản đọc công thức
+              Xác nhận nội dung bài tự luận
             </h2>
             <p className="mt-1 text-xs font-semibold text-[#161514]/80 sm:text-sm">
               Chụp ảnh bài viết tay rõ nét, kiểm tra công thức OCR và bấm Xác nhận trước khi nộp bài.
             </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
-            <MascotDomeLime className="h-14 w-14 sm:h-16 sm:w-16" />
-            <MascotCubeCyan className="h-14 w-14 sm:h-16 sm:w-16" />
           </div>
         </div>
 
@@ -635,7 +617,7 @@ export default function StudentExamEssayPage() {
           return (
             <section
               key={eq.number}
-              className={`rounded-[24px] border p-5 transition sm:p-6 ${cardBorderCls}`}
+              className={`rounded-xl border p-5 transition sm:p-6 ${cardBorderCls}`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="rounded-full bg-[#F8F9F4] px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#161514] uppercase">
@@ -645,17 +627,17 @@ export default function StudentExamEssayPage() {
                 {isConfirmed ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#CBF71F] px-3 py-1 text-xs font-extrabold text-[#161514]">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Đã tải {imgs.length} ảnh &amp; Xác nhận bản đọc
+                    Đã xác nhận · {imgs.length} ảnh
                   </span>
                 ) : isWarning ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#FFD43B] px-3 py-1 text-xs font-extrabold text-[#161514]">
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    Cần kiểm tra &amp; sửa bản đọc công thức
+                    Cần xác nhận bản đọc
                   </span>
                 ) : isUploadError ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#FFD6F5] px-3 py-1 text-xs font-bold text-[#9D174D]">
                     <XCircle className="h-3.5 w-3.5" />
-                    Lỗi tải ảnh — Cần tải lại
+                    Tải ảnh thất bại
                   </span>
                 ) : (
                   <span className="rounded-full bg-[#F8F9F4] px-3 py-1 text-xs font-bold text-[#55585C]">
@@ -695,7 +677,7 @@ export default function StudentExamEssayPage() {
         })}
 
         {/* Bottom Summary & Submit Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] bg-[#F2FFC4] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 methus-panel p-4 sm:p-5">
           <div>
             <p className="text-base font-extrabold text-[#161514]">
               Tiến độ Phần III · Tự luận: Đã xác nhận {confirmedCount}/
@@ -714,12 +696,12 @@ export default function StudentExamEssayPage() {
             type="button"
             disabled={isSubmitting}
             onClick={() => setConfirmSubmitOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#161514] px-6 py-3 text-sm font-extrabold text-white transition hover:bg-[#3A3834] disabled:opacity-60"
+            className="methus-button methus-button-primary w-full sm:w-auto"
           >
             {isSubmitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <Send className="h-4 w-4 text-[#CBF71F]" />
+              <Send className="h-4 w-4" aria-hidden="true" />
             )}
             Nộp toàn bộ bài thi
           </button>

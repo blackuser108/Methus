@@ -346,12 +346,12 @@ export function HandwrittenEssayUploader({
         className="hidden"
       />
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-2">
         {/* Column 1: Multi-Image Handwritten Upload */}
         <div className="flex flex-col">
-          <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-extrabold tracking-wider uppercase">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
             <span className="text-[#55585C]">
-              1. TẢI ẢNH BÀI LÀM VIẾT TAY (NHIỀU ẢNH)
+              1. Tải ảnh bài viết tay
             </span>
             <span
               className={
@@ -486,7 +486,7 @@ export function HandwrittenEssayUploader({
             </div>
           ) : isUploadError ? (
             <div className="flex flex-1 flex-col justify-between gap-3 rounded-[18px] border border-dashed border-[#FF6BDD] bg-[#FFF1FA] p-4">
-              <div className="flex items-start gap-2.5 text-xs text-[#9D174D]">
+              <div role="alert" className="flex items-start gap-2.5 text-sm text-[#982d24]">
                 <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-bold">Không thể tải ảnh lên</p>
@@ -501,10 +501,10 @@ export function HandwrittenEssayUploader({
                   type="button"
                   disabled={disabled}
                   onClick={() => inputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#161514] px-4 py-2 text-xs font-bold text-white hover:bg-[#3A3834]"
+                  className="methus-button methus-button-outline"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  Thử tải lại ảnh
+                  Thử tải lại
                 </button>
               </div>
             </div>
@@ -537,7 +537,7 @@ export function HandwrittenEssayUploader({
 
         {/* Column 2: OCR / LaTeX Formula Preview & Confirm */}
         <div className="flex flex-col">
-          <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-extrabold tracking-wider uppercase">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
             <span className="text-[#55585C]">
               2. KHUNG BẢN ĐỌC CÔNG THỨC (OCR / LATEX)
             </span>
@@ -599,7 +599,8 @@ export function HandwrittenEssayUploader({
                   disabled={disabled}
                   value={item.ocrText}
                   onChange={(e) => onOcrTextChange(e.target.value)}
-                  className="w-full rounded-[14px] border border-[#D7DDD1] bg-white p-3 font-mono text-xs leading-relaxed text-[#161514] outline-none focus:border-[#161514]"
+                  aria-label="Văn bản nhận dạng từ ảnh"
+                  className="w-full rounded-lg border border-[var(--methus-border)] bg-white p-3 font-mono text-base leading-relaxed sm:text-sm"
                 />
               ) : (
                 <div className="rounded-[14px] border border-[#E9EAE5] bg-white p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#161514]">
@@ -625,7 +626,7 @@ export function HandwrittenEssayUploader({
                     type="button"
                     disabled={disabled}
                     onClick={onConfirmOcr}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#161514] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#3A3834] disabled:opacity-50"
+                    className="methus-button methus-button-primary"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#CBF71F]" />
                     Xác nhận bản đọc

@@ -18,7 +18,7 @@ const LECTURER_NAV: ShellNavItem[] = [
   },
   {
     href: "/gv/kip-thi",
-    label: "Quản lý đề",
+    label: "Kíp thi",
     icon: <BookOpenCheck className="h-4 w-4" />,
   },
   {
