@@ -17,6 +17,7 @@ from typing import Any, Optional, Union
 
 import sympy as sp
 
+from real_conditions import parse_condition, same_condition
 from sympy_verifier import (
     LINEAR_ALGEBRA_TYPES,
     SYMBOLS,
@@ -33,7 +34,7 @@ from sympy_verifier import (
 _KIND_TO_TYPE = {
     "matrix_rank": "rank", "rank": "rank", "determinant": "determinant", "matrix_op": "matrix_op",
     "linear_system": "linear_system", "kernel": "subspace_basis", "image": "subspace_basis",
-    "span": "subspace_basis",
+    "span": "subspace_basis", "condition": "condition",
 }
 MAX_TEXT = 1500
 MAX_DIM = 6
@@ -395,6 +396,8 @@ def compute_reference(vtype: str, spec: Optional[dict[str, Any]]) -> Any:
     """Compute the true answer from problem_spec. Returns None when it has no data."""
     if not spec:
         return None
+    if vtype == "condition":
+        return parse_condition(spec["condition"], spec) if "condition" in spec else None
     if vtype == "matrix_op":
         if not spec.get("expr") or not isinstance(spec.get("matrices"), dict):
             return None
@@ -493,10 +496,13 @@ class _Checker:
 
     def __init__(self, vtype: str, spec: Optional[dict[str, Any]]):
         self.vtype = vtype
+        self.spec = spec or {}
         names = (spec or {}).get("variables") if vtype == "linear_system" else None
         self.order: Optional[list[str]] = [_name(str(n)) for n in names] if names else None
 
     def parse(self, text: Any, is_expected: bool = False) -> Any:
+        if self.vtype == "condition":
+            return parse_condition(text, self.spec)
         if self.vtype == "linear_system":
             value, order = parse_solution(text, self.order)
             if is_expected:
@@ -514,6 +520,8 @@ class _Checker:
         raise ExpressionParseError("Cần một số hoặc một biểu thức")
 
     def same(self, ref: Any, stu: Any, student_text: str = "") -> bool:
+        if self.vtype == "condition":
+            return same_condition(ref, stu)
         if self.vtype == "linear_system":
             ok = _same_solution(ref, stu)
         elif self.vtype == "subspace_basis":
@@ -602,7 +610,7 @@ def check(expected: Any, student: Any, verify_type: str, spec: Optional[dict[str
 # --------------------------------------------------------------------------- full submission
 def _step_text(step: dict) -> Any:
     """After a manual edit the OCR candidate may be stale, so only the edited LaTeX counts."""
-    return step.get("latex") if step.get("was_edited_by_user") and step.get("latex") else step.get("sympy_candidate")
+    return step.get("latex") if step.get("was_edited_by_user") else step.get("sympy_candidate")
 
 
 def _check_step(step: dict, chk: _Checker, ref: Any, is_last: bool) -> dict:

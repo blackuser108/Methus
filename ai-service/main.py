@@ -272,6 +272,8 @@ def viva_generate(payload: VivaGenerateRequest):
         )
     if out is not None and topic == "limit2":
         fallback_reason = "two_variable_limit_not_sympy_checkable"
+    elif out is not None and topic == "condition":
+        fallback_reason = "parameter_condition_reviewed_bank"
     elif out is not None:
         t2 = out.tier2
         if hasattr(t2.problem_spec, "to_spec"):
@@ -380,13 +382,18 @@ def viva_evaluate(payload: VivaEvaluateRequest):
 
     # ---- SymPy component
     student_expr = sympy_stripped or None
+    if student_expr is None and verify_type == "condition":
+        student_expr = text_stripped or None
     if student_expr is None and grade is not None and grade.student_final_answer_sympy:
         student_expr = grade.student_final_answer_sympy.strip() or None
     if student_expr is None and is_parseable(text_stripped, payload.subject):
         student_expr = text_stripped
     sympy_status = "unverifiable"
-    if payload.expected_answer_sympy and student_expr:
-        sympy_status = check_answer(payload.expected_answer_sympy, student_expr, verify_type,
+    expected_answer = payload.expected_answer_sympy
+    if verify_type == "condition":
+        expected_answer = item.get("expected_answer_sympy") or expected_answer
+    if expected_answer and student_expr:
+        sympy_status = check_answer(expected_answer, student_expr, verify_type,
                                     item.get("problem_spec"), payload.subject).status
 
     # ---- rubric component

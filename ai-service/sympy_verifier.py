@@ -47,7 +47,7 @@ class UndecidableError(ValueError):
     """SymPy could not decide equivalence."""
 
 
-LINEAR_ALGEBRA_TYPES = ("matrix_op", "determinant", "rank", "linear_system", "subspace_basis")
+LINEAR_ALGEBRA_TYPES = ("matrix_op", "determinant", "rank", "linear_system", "subspace_basis", "condition")
 
 MAX_EXPR_LEN = 500
 MAX_TREE_NODES = 600

@@ -1,11 +1,18 @@
 import { requireSession } from "@/lib/supabase/server";
+import { ESSAY_STORAGE_BUCKET } from "@/lib/services/essay-storage";
+import { decodeFastApiOcr, ocrSubject, ownedEssayObjectKey, type FastApiOcrEnvelope } from "@/lib/services/handwriting-ocr";
 import { NextResponse } from "next/server";
+
+export const maxDuration = 60;
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 interface OcrRequestBody {
   imageBase64?: string;
+  storagePath?: string;
+  imageId?: string;
+  subject?: string;
   questionNumber: number;
   questionText: string;
   topic?: string;
@@ -82,8 +89,42 @@ export async function POST(request: Request) {
   if (session.error) return session.error;
   try {
     const body = (await request.json()) as OcrRequestBody;
+    if (!body || typeof body.questionText !== "string" || !body.questionText.trim() ||
+        !Number.isSafeInteger(body.questionNumber) || body.questionNumber < 1) {
+      return NextResponse.json({ error: "Thiếu mã câu hoặc nội dung đề bài." }, { status: 400 });
+    }
 
-    if (GEMINI_API_KEY && body.imageBase64) {
+    const objectKey = ownedEssayObjectKey(body.storagePath, session.user.id);
+    if (body.storagePath && !objectKey) {
+      return NextResponse.json({ error: "Không thể đọc ảnh ở vị trí này." }, { status: 403 });
+    }
+    const serviceUrl = process.env.AI_SERVICE_URL?.trim();
+    const serviceKey = process.env.AI_SERVICE_KEY?.trim();
+    if (objectKey && serviceUrl && serviceKey) {
+      try {
+        const { data } = await session.client.storage.from(ESSAY_STORAGE_BUCKET).createSignedUrl(objectKey, 600);
+        if (data?.signedUrl) {
+          const response = await fetch(`${serviceUrl.replace(/\/+$/, "")}/v1/ocr/parse`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-AI-Service-Key": serviceKey },
+            signal: AbortSignal.timeout(18000),
+            body: JSON.stringify({
+              submission_id: typeof body.imageId === "string" ? body.imageId.slice(0, 64) : crypto.randomUUID(),
+              question_id: `question-${body.questionNumber}`,
+              subject: ocrSubject(body.subject, typeof body.topic === "string" ? body.topic : "", body.questionText),
+              problem_latex: body.questionText.slice(0, 4000),
+              image_url: data.signedUrl,
+            }),
+          });
+          const result = decodeFastApiOcr(await response.json() as FastApiOcrEnvelope);
+          if (result) return NextResponse.json(result);
+        }
+      } catch {
+        // A failed Storage or OCR service call can use the existing inline/manual path.
+      }
+    }
+
+    if (GEMINI_API_KEY && typeof body.imageBase64 === "string" && body.imageBase64) {
       const match = /^data:([^;]+);base64,(.+)$/.exec(body.imageBase64);
       const mimeType = match?.[1] || "image/jpeg";
       const rawBase64 = match?.[2] || body.imageBase64;
@@ -108,6 +149,7 @@ Trả về JSON:
           `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
           {
             method: "POST",
+            signal: AbortSignal.timeout(18000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contents: [

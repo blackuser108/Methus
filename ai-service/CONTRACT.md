@@ -62,3 +62,9 @@ Chỉ bổ sung tương thích ngược, giữ nguyên toàn bộ trường từ
   - **Bảo mật dữ liệu & log:** tự động ẩn PII (họ tên, email, SĐT, MSSV, CCCD) và tham số truy vấn/token trong URL ảnh (`?token=...`) khỏi phản hồi và log.
 
 Chi tiết bảng quy tắc Tầng 3, kết quả đánh giá offline trên tập phát triển và bảng phương án dự phòng: [A04_REPORT.md](A04_REPORT.md).
+
+## 6. Điều kiện một tham số thực
+
+Gửi `verify_type: "condition"` để đối chiếu tập nghiệm thực bằng SymPy. `problem_spec.variable` là tên tham số (mặc định `m`) và `problem_spec.condition` là điều kiện đối chiếu nếu có. Ví dụ `m^2 - 4 != 0`, `m ≠ -2 và m ≠ 2` và `m ∈ ℝ \ {-2,2}` mô tả cùng một tập. Khi đáp số chuẩn và điều kiện đối chiếu mâu thuẫn, kết quả là `unverifiable`.
+
+Tự động kiểm phương trình và bất đẳng thức đa thức một tham số, tối đa bậc bốn, khoảng thực, tập điểm hữu hạn và phần bù trong tập số thực. Với phân thức theo tham số, nhiều tham số hoặc nội dung không đọc được, dịch vụ trả `unverifiable`. Kho vấn đáp dùng các câu điều kiện đã đối chiếu trước cho Tầng 2–3 của chủ đề này.

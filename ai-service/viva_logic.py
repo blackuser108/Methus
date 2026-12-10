@@ -12,9 +12,10 @@ PARTIAL_THRESHOLD = 0.4
 
 # --------------------------------------------------------------------------- topic
 CALCULUS_TOPICS = ("limit", "derivative", "integral")
-LINEAR_ALGEBRA_TOPICS = ("matrix_op", "determinant", "rank", "linear_system", "subspace_basis")
+LINEAR_ALGEBRA_TOPICS = ("matrix_op", "determinant", "rank", "linear_system", "subspace_basis", "condition")
 _LA_KIND = {"matrix_rank": "rank", "kernel": "subspace_basis", "image": "subspace_basis", "span": "subspace_basis"}
 _LA_HINTS = (
+    ("condition", r"điều kiện.*(?:tham số|khả nghịch)|giá trị(?: thực)? của.*khả nghịch|parameter condition"),
     ("subspace_basis", r"cơ sở|basis|kernel|\bker\b|\bim\b|không gian con|số chiều|subspace"),
     ("linear_system", r"hệ phương trình|giải hệ|nghiệm|linear_?system|\bsystem|\{cases\}"),
     ("determinant", r"định thức|\bdet|determinant|vmatrix"),

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { evaluateEvidence, mapAssessment, type GradingContext } from "@/lib/services/exam-assessment";
+import { assessVivaTurn, readVivaInput, vivaView, VivaUnavailable, type VivaState } from "@/lib/services/exam-viva";
 import { getServiceClient, requireSession } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
@@ -14,7 +15,16 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const examId = params.get("exam");
   const bankId = params.get("bank");
-  if (examId && !uuid.test(examId) || bankId && !uuid.test(bankId)) return reply("Mã không hợp lệ.", 400);
+  const history = params.get("history");
+  if (examId && !uuid.test(examId) || bankId && !uuid.test(bankId) || history && !uuid.test(history)) return reply("Mã không hợp lệ.", 400);
+  const service = getServiceClient();
+  if (history) {
+    if (!service) return reply("Máy chủ chưa cấu hình kết nối vấn đáp.", 503);
+    const saved = await service.rpc("methus_exam_viva_read", { p_actor_id: user.id, p_attempt_id: history });
+    if (saved.error) return saved.error.code === "42501" ? reply("Không có quyền xem lượt vấn đáp.", 403) : reply("Không thể tải các lượt vấn đáp.", 503);
+    const state = saved.data as VivaState | null;
+    return NextResponse.json({ turns: state?.turns ?? [] }, { headers: { "Cache-Control": "private, no-store" } });
+  }
   if (bankId) {
     const { data, error } = await client.from("methus_q03_bank_items").select("id,code,position,topic,title,problem_text,submission_type,source_group,source_part").eq("bank_id", bankId).eq("review_status", "verified").order("position");
     return error ? reply("Không thể đọc ngân hàng đề.", 503) : NextResponse.json({ bankItems: data });
@@ -34,15 +44,20 @@ export async function GET(request: Request) {
   ]);
   if (exam.error || items.error || attempts.error) return reply("Không thể đọc kíp thi.", 503);
   if (!exam.data) return reply("Kíp thi không có trong phạm vi truy cập.", 404);
-  let prompts: Record<string, string> = {};
+  let progress = null;
   const current = attempts.data.find((attempt) => attempt.student_id === user.id);
-  const service = getServiceClient();
   if (service && current?.status === "objective_submitted") {
-    const context = await service.rpc("methus_exam_get_grading_context", { p_actor_id: user.id, p_attempt_id: current.id });
-    if (context.error) return reply("Không thể tải câu hỏi vấn đáp.", 503);
-    prompts = Object.fromEntries(Object.entries(context.data as GradingContext).map(([key, value]) => [key, value.viva?.prompt_text ?? "Trình bày các bước lập luận của em."]));
+    const identity = { p_actor_id: user.id, p_attempt_id: current.id };
+    const [context, saved] = await Promise.all([
+      service.rpc("methus_exam_get_grading_context", identity),
+      service.rpc("methus_exam_viva_read", identity),
+    ]);
+    if (context.error || saved.error) return reply("Không thể tải câu hỏi vấn đáp. Hãy tải lại kíp thi.", 503);
+    progress = vivaView(items.data.filter((item) => item.submission_type !== "written"), context.data as GradingContext, saved.data as VivaState | null);
   }
-  return NextResponse.json({ exam: exam.data, items: items.data, attempts: attempts.data, prompts, canWrite: Boolean(service) });
+  return NextResponse.json({ exam: exam.data, items: items.data, attempts: attempts.data, vivaProgress: progress, canWrite: Boolean(service) }, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }
 
 export async function POST(request: Request) {
@@ -74,17 +89,48 @@ export async function POST(request: Request) {
   if (typeof attemptId !== "string" || !uuid.test(attemptId)) return reply("Mã lượt thi không hợp lệ.", 400);
   if (action === "start") return rpc("methus_exam_start", { ...exam, p_attempt_id: attemptId });
 
-  const existing = await session.client.from("methus_exam_attempts").select("id,status,written_assessment").eq("exam_id", examId).eq("id", attemptId).maybeSingle();
+  const existing = await session.client.from("methus_exam_attempts").select("id,student_id,status,written_assessment").eq("exam_id", examId).eq("id", attemptId).maybeSingle();
   if (existing.error || !existing.data) return reply("Không có quyền truy cập lượt thi.", 403);
   if (action === "objective") return rpc("methus_exam_submit_objective", { ...attempt, p_answers: answers });
   if (action === "finalize") return rpc("methus_exam_finalize", { ...attempt, p_score: score, p_feedback: body.feedback ?? null });
-  if (action === "viva" && existing.data.status !== "objective_submitted") return reply("Lượt thi đã qua bước vấn đáp.", 409);
+  if (action === "viva") return reply("Vấn đáp đã chuyển sang nộp từng lượt. Hãy tải lại trang để tiếp tục.", 409);
+  if (action === "viva_turn") {
+    if (existing.data.student_id !== session.user.id) return reply("Chỉ sinh viên làm bài mới có thể nộp lượt vấn đáp.", 403);
+    if (existing.data.status !== "objective_submitted") return reply("Lượt thi đã qua bước vấn đáp. Hãy tải lại kíp thi.", 409);
+    const input = readVivaInput(body);
+    if (!input || !uuid.test(input.itemId)) return reply("Câu trả lời hoặc mã lượt không hợp lệ.", 400);
+    const [grading, saved, info, questions] = await Promise.all([
+      service.rpc("methus_exam_get_grading_context", attempt),
+      service.rpc("methus_exam_viva_read", attempt),
+      session.client.from("methus_exam_sessions").select("subject").eq("id", examId).single(),
+      session.client.from("methus_exam_items").select("id,problem_text,problem_latex").eq("exam_id", examId).neq("submission_type", "written").order("position"),
+    ]);
+    if (grading.error || saved.error || info.error || questions.error) return reply("Không thể đọc ngữ cảnh vấn đáp. Hãy tải lại kíp thi.", 503);
+    const state = saved.data as VivaState | null;
+    const context = grading.data as GradingContext;
+    const items = questions.data;
+    const view = vivaView(items, context, state);
+    if (input.revision !== view.revision || !view.current || input.itemId !== view.current.itemId || input.tier !== view.current.tier) {
+      return reply("Lượt vấn đáp đã thay đổi. Hãy tải lại kíp thi.", 409);
+    }
+    try {
+      const { turn, pending, results } = await assessVivaTurn({
+        attemptId, subject: info.data.subject, items, context, state, current: view.current, answer: input.answer,
+      });
+      return await rpc("methus_exam_viva_advance", {
+        ...attempt, p_revision: input.revision, p_turn: turn, p_pending: pending, p_results: results,
+      });
+    } catch (cause) {
+      if (cause instanceof VivaUnavailable) return reply(cause.message, 503);
+      throw cause;
+    }
+  }
   if (action === "written" && existing.data.written_assessment) return NextResponse.json({ data: existing.data });
 
   if (action === "written" && existing.data.status === "viva_completed") {
     const saved = await rpc("methus_exam_submit_written", { ...attempt, p_answers: answers });
     if (!saved.ok) return saved;
-  } else if (!(action === "written" && existing.data.status === "written_submitted") && action !== "viva") {
+  } else if (!(action === "written" && existing.data.status === "written_submitted")) {
     return reply("Thao tác không phù hợp với bước hiện tại.", 409);
   }
   const [grading, info, questions] = await Promise.all([
@@ -94,29 +140,22 @@ export async function POST(request: Request) {
   ]);
   if (grading.error || info.error || questions.error) return reply("Không thể đọc ngữ cảnh đánh giá.", 409);
   const context = grading.data as GradingContext;
-  const objective = action === "viva";
   const results = await mapAssessment(Object.keys(context), async (id) => {
     const item = context[id];
-    const answer = objective && typeof answers?.[id] === "string" ? answers[id].slice(0, 4000) : (item.answer_text ?? "");
     const outcome = await evaluateEvidence({
       attemptId,
-      questionId: objective ? item.viva?.question_id ?? id : id,
+      questionId: id,
       subject: info.data.subject,
-      prompt: objective ? item.viva?.prompt_text ?? "Trình bày lập luận." : questions.data.find((row) => row.id === id)?.problem_text ?? "Giải bài toán.",
-      answer,
-      rubric: (objective ? item.viva?.rubric : item.reference?.rubric) ?? [],
+      prompt: questions.data.find((row) => row.id === id)?.problem_text ?? "Giải bài toán.",
+      answer: item.answer_text ?? "",
+      rubric: item.reference?.rubric ?? [],
       skills: item.reference?.skill_ids,
     });
-    if (objective) return {
-      verdict: outcome.score == null ? "unverified" : outcome.score >= 0.8 ? "pass" : outcome.score > 0 ? "partial" : "fail",
-      rubric_score: outcome.score, feedback: outcome.feedback, student_response: answer,
-    };
     return {
       status: outcome.score == null ? "unverified" : "assessed",
       score: outcome.score == null ? null : Number((outcome.score * (item.max_score ?? 0)).toFixed(2)),
       feedback: outcome.feedback,
     };
   });
-  const payload = objective ? { p_results: results } : { p_assessments: results };
-  return rpc(objective ? "methus_exam_record_viva" : "methus_exam_record_written", { ...attempt, ...payload });
+  return rpc("methus_exam_record_written", { ...attempt, p_assessments: results });
 }

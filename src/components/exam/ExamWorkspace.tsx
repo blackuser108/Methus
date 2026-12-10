@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpenText, Loader2 } from "lucide-react";
 import { authenticatedFetch } from "@/lib/services/ai-fetch";
+import type { VivaTurn, VivaView } from "@/lib/services/exam-viva";
 import { LatexText } from "@/components/ui/LatexText";
 import {
   MascotBeanYellow,
@@ -45,7 +46,7 @@ type Attempt = {
   status: string;
   final_score: number | null;
   final_feedback: string | null;
-  objective_result: { points_earned: number; points_possible: number } | null;
+  objective_result: { points_earned: number; points_possible: number; items?: Record<string, { selected: string | null }> } | null;
   viva_result: Record<string, Viva> | null;
   written_answers: Record<string, string> | null;
   written_assessment: Record<string, Written> | null;
@@ -54,7 +55,7 @@ type Detail = {
   exam: Exam;
   items: Question[];
   attempts: Attempt[];
-  prompts: Record<string, string>;
+  vivaProgress: VivaView | null;
   canWrite: boolean;
 };
 
@@ -212,6 +213,8 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
     : subjectExams;
   const answeredCount = questions.filter((item) => answers[item.id]?.trim()).length;
   const progressStep = stage === "draft" ? 0 : stage === "objective_submitted" ? 1 : stage === "viva_completed" ? 2 : 3;
+  const viva = detail?.vivaProgress;
+  const vivaQuestion = viva?.current && questions.find((question) => question.id === viva.current?.itemId);
 
   return (
     <div className="space-y-8">
@@ -608,14 +611,29 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                   </div>
                 </div>
               )}
-              {active && (
+              {active && stage !== "objective_submitted" && (
                 <p className="text-sm text-[var(--methus-muted)]" role="status">
                   {stage === "draft" ? "Đã chọn đáp án" : "Đã nhập câu trả lời"} {answeredCount}/{questions.length} câu
-                  {stage === "objective_submitted" && " · Điểm khách quan đã khóa."}
                   {stage === "viva_completed" && " · Cần nhập nội dung cho đủ số câu để nộp."}
                 </p>
               )}
-              {active &&
+              {stage === "objective_submitted" && viva?.current && vivaQuestion && (
+                <VivaQuestion
+                  key={viva.revision}
+                  progress={viva}
+                  question={vivaQuestion}
+                  selected={attempt?.objective_result?.items?.[vivaQuestion.id]?.selected}
+                  disabled={busy || !detail.canWrite}
+                  reload={() => void execute(() => open(exam.id))}
+                  submit={(answer, skip) => change("viva_turn", {
+                    revision: viva.revision, itemId: vivaQuestion.id, tier: viva.current?.tier, answer, skip,
+                  })}
+                />
+              )}
+              {stage === "objective_submitted" && !viva?.current && (
+                <p role="status">Chưa tải được lượt vấn đáp. Mở lại kíp thi để tiếp tục.</p>
+              )}
+              {active && stage !== "objective_submitted" &&
                 questions.map((q) => (
                   <fieldset
                     key={q.id}
@@ -625,13 +643,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                       Câu {q.position}
                     </legend>
                     <div className="text-sm leading-relaxed text-[#161514]">
-                      <LatexText
-                        text={
-                          stage === "objective_submitted"
-                            ? (detail.prompts[q.id] ?? q.problem_text)
-                            : q.problem_text
-                        }
-                      />
+                      <LatexText text={q.problem_text} />
                     </div>
                     {stage === "draft" ? (
                       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -685,7 +697,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                     )}
                   </fieldset>
                 ))}
-              {active && (
+              {active && stage !== "objective_submitted" && (
                 <button
                   className={primaryBtn}
                   disabled={
@@ -696,11 +708,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                   }
                   onClick={() =>
                     change(
-                      stage === "draft"
-                        ? "objective"
-                        : stage === "objective_submitted"
-                          ? "viva"
-                          : "written",
+                      stage === "draft" ? "objective" : "written",
                       {
                         answers: Object.fromEntries(
                           questions.map((q) => [q.id, answers[q.id] ?? null])
@@ -711,9 +719,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                 >
                   {stage === "draft"
                     ? "Khóa câu trả lời và sang Vấn đáp AI"
-                    : stage === "objective_submitted"
-                      ? "Nộp phần Vấn đáp AI"
-                      : "Nộp bài Tự luận"}
+                    : "Nộp bài Tự luận"}
                   <ArrowRight className="h-4 w-4" />
                 </button>
               )}
@@ -749,6 +755,101 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
   );
 }
 
+function VivaQuestion({ progress, question, selected, disabled, reload, submit }: {
+  progress: VivaView;
+  question: Question;
+  selected?: string | null;
+  disabled: boolean;
+  reload: () => void;
+  submit: (answer: string, skip: boolean) => void;
+}) {
+  const [answer, setAnswer] = useState("");
+  const [confirmSkip, setConfirmSkip] = useState(false);
+  const current = progress.current;
+  if (!current) return null;
+  const title = { 1: "Giải thích cách làm", 2: "Giải câu biến thể", 3: "Kiểm tra lại mức hiểu" };
+  return (
+    <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); if (!disabled && answer.trim()) submit(answer, false); }}>
+      <p className="text-sm text-[var(--methus-muted)]" role="status">
+        Đã hoàn thành {progress.completedItems}/{progress.totalItems} câu · {progress.revision} lượt đã lưu
+      </p>
+      <fieldset className="min-w-0 space-y-3 rounded-xl border border-[var(--methus-border)] bg-[var(--methus-bg)] p-4 sm:p-5">
+        <legend className="rounded-full bg-[#161514] px-3 py-1 text-xs font-bold text-[#CBF71F]">
+          Câu {question.position} · Tầng {current.tier}
+        </legend>
+        <h4 className="font-extrabold">{title[current.tier]}</h4>
+        {current.tier === 1 && (
+          <div className="rounded-lg bg-white p-3 text-sm">
+            <LatexText text={question.problem_text} />
+            {selected && (
+              <p className="mt-2">
+                Đã chọn {selected}. <LatexText text={question.options?.find((option) => option.label === selected)?.text ?? ""} />
+              </p>
+            )}
+          </div>
+        )}
+        <p id="exam-viva-prompt"><LatexText text={current.prompt} /></p>
+        {current.hint && <p className="text-sm text-[var(--methus-muted)]"><LatexText text={current.hint} /></p>}
+        <label className="block text-sm font-semibold">
+          Câu trả lời
+          <textarea
+            className={`mt-2 ${field}`} aria-describedby="exam-viva-prompt"
+            disabled={disabled} maxLength={4000} rows={4} value={answer}
+            onChange={(event) => { setAnswer(event.target.value); setConfirmSkip(false); }}
+          />
+        </label>
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className={primaryBtn} disabled={disabled || !answer.trim()}>
+          Gửi câu trả lời <ArrowRight className="h-4 w-4" />
+        </button>
+        {!answer.trim() && (
+          <button type="button" className="methus-button" disabled={disabled} onClick={() => confirmSkip ? submit("", true) : setConfirmSkip(true)}>
+            {confirmSkip ? "Xác nhận bỏ qua" : "Bỏ qua lượt này"}
+          </button>
+        )}
+        <button type="button" className="methus-button" disabled={disabled} onClick={reload}>Tải lại lượt</button>
+      </div>
+    </form>
+  );
+}
+
+function VivaHistory({ attemptId }: { attemptId: string }) {
+  const [turns, setTurns] = useState<VivaTurn[]>();
+  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  async function load() {
+    setState("loading");
+    try {
+      setTurns((await examRequest<{ turns: VivaTurn[] }>(`/api/exams?history=${attemptId}`)).turns);
+      setState("idle");
+    } catch {
+      setState("error");
+    }
+  }
+  if (!turns) return (
+    <button type="button" className="methus-button" disabled={state === "loading"} onClick={() => void load()}>
+      {state === "loading" ? "Đang tải…" : state === "error" ? "Thử tải lại vấn đáp" : "Xem từng lượt vấn đáp"}
+    </button>
+  );
+  const items = [...new Set(turns.map((turn) => turn.itemId))];
+  return (
+    <details open>
+      <summary className="cursor-pointer font-semibold">Các lượt vấn đáp đã lưu ({turns.length})</summary>
+      <ol className="mt-2 space-y-2">
+        {turns.map((turn) => (
+          <li key={`${turn.itemId}-${turn.tier}`} className="space-y-1 rounded-xl bg-[#F8F9F4] p-3 text-xs">
+            <p className="font-bold">Câu {items.indexOf(turn.itemId) + 1} · Tầng {turn.tier} · {turn.score === null ? "Chưa xác minh" : `${Math.round(turn.score * 100)}%`}</p>
+            <p><LatexText text={turn.prompt} /></p>
+            <p><LatexText text={turn.answer || "Đã bỏ qua"} /></p>
+            <p><LatexText text={turn.feedback} /></p>
+          </li>
+        ))}
+      </ol>
+      {turns.length === 0 && <p>Kíp thi này chưa có lịch sử vấn đáp từng lượt.</p>}
+    </details>
+  );
+}
+
 function Result({ attempt }: { attempt: Attempt }) {
   const verdicts = Object.values(attempt.viva_result ?? {});
   const scored = verdicts.flatMap((item) =>
@@ -781,6 +882,7 @@ function Result({ attempt }: { attempt: Attempt }) {
           {item.feedback}
         </p>
       ))}
+      {attempt.viva_result && <VivaHistory attemptId={attempt.id} />}
       {Object.entries(attempt.written_answers ?? {}).map(([id, answer]) => (
         <div key={id} className="rounded-xl bg-[#F8F9F4] p-3 text-xs">
           <p className="font-semibold text-[#161514]">{answer}</p>

@@ -94,6 +94,7 @@ export async function uploadMultipleImagesAndRunOcr(params: {
   if (files.length === 0) return;
 
   const existingImages = getEssayItemImages(currentItem);
+  const previousNeedsReview = existingImages.length > 0 && currentItem.ocrStatus !== "confirmed";
   onUpdate((prev) => ({
     ...prev,
     uploadStatus: "uploading",
@@ -175,44 +176,52 @@ export async function uploadMultipleImagesAndRunOcr(params: {
     for (let i = 0; i < newlyUploaded.length; i++) {
       const entry = newlyUploaded[i];
       const pageNum = existingImages.length + i + 1;
-      const ocrRes = await authenticatedFetch("/api/ai/ocr", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          imageBase64: entry.previewBase64,
-          questionNumber,
-          questionText: questionContext,
-          topic: topic ?? "",
-          rubricHint: rubricHint ?? null,
-          fileName: entry.img.fileName ?? undefined,
-          pageIndex: pageNum,
-          totalPages: existingImages.length + newlyUploaded.length,
-        }),
-      });
-      const ocrData = (await ocrRes.json()) as {
-        error?: string;
-        ocrText?: string;
-        confidence?: number;
-        needsReview?: boolean;
-        warning?: string | null;
-        highlightSnippet?: string | null;
-      };
-      ocrChunks.push({
-        pageNum,
-        imgId: entry.img.id,
-        ocrText: (ocrData.ocrText ?? "").trim(),
-        confidence: ocrData.confidence ?? 0,
-        needsReview: !ocrRes.ok || Boolean(ocrData.needsReview),
-        warning: ocrData.warning ?? ocrData.error ?? null,
-        highlightSnippet: ocrData.highlightSnippet ?? null,
-      });
+      try {
+        const ocrRes = await authenticatedFetch("/api/ai/ocr", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            imageBase64: entry.previewBase64,
+            storagePath: entry.img.storagePath,
+            imageId: entry.img.id,
+            questionNumber,
+            questionText: questionContext,
+            topic: topic ?? "",
+            rubricHint: rubricHint ?? null,
+            fileName: entry.img.fileName ?? undefined,
+            pageIndex: pageNum,
+            totalPages: existingImages.length + newlyUploaded.length,
+          }),
+        });
+        const ocrData = (await ocrRes.json()) as {
+          error?: string;
+          ocrText?: string;
+          confidence?: number;
+          needsReview?: boolean;
+          warning?: string | null;
+          highlightSnippet?: string | null;
+        };
+        const ocrText = (ocrData.ocrText ?? "").trim();
+        ocrChunks.push({
+          pageNum, imgId: entry.img.id, ocrText,
+          confidence: ocrData.confidence ?? 0,
+          needsReview: !ocrRes.ok || !ocrText || Boolean(ocrData.needsReview),
+          warning: ocrData.warning ?? ocrData.error ?? null,
+          highlightSnippet: ocrData.highlightSnippet ?? null,
+        });
+      } catch {
+        ocrChunks.push({ pageNum, imgId: entry.img.id, ocrText: "", confidence: 0, needsReview: true,
+          warning: `Chưa đọc được trang ${pageNum}. Hãy kiểm tra ảnh hoặc nhập bản gõ thủ công.`,
+          highlightSnippet: null });
+      }
     }
 
-    const anyNeedsReview = ocrChunks.some((c) => c.needsReview);
+    const anyNeedsReview = previousNeedsReview || ocrChunks.some((c) => c.needsReview);
     const firstWarning =
-      ocrChunks.find((c) => c.warning)?.warning ?? null;
+      (previousNeedsReview ? currentItem.ocrWarning : null) ?? ocrChunks.find((c) => c.warning)?.warning ?? null;
     const firstHighlight =
-      ocrChunks.find((c) => c.highlightSnippet)?.highlightSnippet ?? null;
+      (previousNeedsReview ? currentItem.ocrHighlightSnippet : null) ??
+        ocrChunks.find((c) => c.highlightSnippet)?.highlightSnippet ?? null;
     const avgConfidence = Math.round(
       ocrChunks.reduce((sum, c) => sum + c.confidence, 0) /
         Math.max(1, ocrChunks.length)
@@ -231,10 +240,10 @@ export async function uploadMultipleImagesAndRunOcr(params: {
       const prevText = (prev.ocrText ?? "").trim();
 
       const newTextBlock = ocrChunks
+        .filter((c) => c.ocrText)
         .map((c) =>
           totalImgs > 1 ? `[Trang ${c.pageNum}]\n${c.ocrText}` : c.ocrText
         )
-        .filter(Boolean)
         .join("\n\n");
 
       let combinedOcr = newTextBlock;
