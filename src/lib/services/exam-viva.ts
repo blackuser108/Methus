@@ -49,7 +49,7 @@ function focusedSkill(topic: string, skills: string[], source: string): string |
     [/logic mệnh đề/, "q03.logic"],
     [/số phức/, "q03.complex"],
     [/nghịch ảnh/, "q03.mapping"],
-    [/định thức/, /tham số|giá trị.+khả nghịch|không khả nghịch/i.test(source) ? "la.condition" : "la.determinant"],
+    [/định thức/, /tham số|giá trị.+khả nghịch|không khả nghịch|tìm.{0,18}để.{0,60}khả nghịch/i.test(source) ? "la.condition" : "la.determinant"],
     [/hệ phương trình/, "la.linear_system"],
     [/không gian vectơ|ánh xạ tuyến tính/, "la.subspace_basis"],
     [/hạng ma trận/, "la.rank"],

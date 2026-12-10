@@ -31,6 +31,9 @@ def _infer_linear_algebra(verify_type: Optional[str], skill_ids: list[str], text
     for candidate in (verify_type, _LA_KIND.get(str(kind), kind)):
         if candidate in LINEAR_ALGEBRA_TOPICS:
             return str(candidate)
+    for skill in skill_ids:
+        if skill.startswith("la.") and skill[3:] in LINEAR_ALGEBRA_TOPICS:
+            return skill[3:]
     for source in (re.sub(r"[._-]", " ", " ".join(skill_ids)), text or ""):
         for topic, pattern in _LA_HINTS:
             if re.search(pattern, source, re.I):

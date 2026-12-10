@@ -36,3 +36,4 @@ def test_q03_variant_and_followup_are_distinct_and_have_a_rubric(client, headers
 def test_hint_is_scoped_to_the_correct_subject():
     assert viva_logic.infer_topic(None, ["q03.complex"], "Tính đạo hàm", "calculus_1") == "derivative"
     assert viva_logic.infer_topic(None, ["q03.domain"], "Tính định thức", "linear_algebra") == "determinant"
+    assert viva_logic.infer_topic(None, ["la.condition"], "Tìm m để A khả nghịch", "linear_algebra") == "condition"
