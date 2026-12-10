@@ -97,6 +97,15 @@ _RAW_LINEAR_ALGEBRA: list[dict[str, Any]] = [
      "prompt_latex": r"\text{Tính định thức của } \begin{pmatrix}m&1\\4&m\end{pmatrix} \text{ theo } m. \text{ Khi nào ma trận không khả nghịch?}",
      "problem_spec": {"matrix": [["m", 1], [4, "m"]]},
      "expected_answer_sympy": "m**2 - 4", "answer_format_hint": "Ô đáp số chỉ nhập định thức theo m"},
+    # ---------------- conditions on a real parameter
+    {"key": "la.bank.condition.001", "topic": "condition", "mutation_type": "break_condition",
+     "prompt_latex": r"\text{Với những giá trị thực nào của }m\text{ thì ma trận }\begin{pmatrix}m-2&1\\0&m+2\end{pmatrix}\text{ khả nghịch?}",
+     "problem_spec": {"variable": "m", "condition": "m^2 - 4 != 0"},
+     "expected_answer_sympy": "m != -2 and m != 2", "answer_format_hint": "Nhập điều kiện của m"},
+    {"key": "la.bank.condition.002", "topic": "condition", "mutation_type": "reverse_problem",
+     "prompt_latex": r"\text{Với những giá trị thực nào của }m\text{ thì ma trận }\begin{pmatrix}m&3\\0&m-1\end{pmatrix}\text{ không khả nghịch?}",
+     "problem_spec": {"variable": "m", "condition": "m*(m-1) = 0"},
+     "expected_answer_sympy": "m = 0 or m = 1", "answer_format_hint": "Nhập điều kiện của m"},
     # ---------------- rank
     {"key": "la.bank.rank.001", "topic": "rank", "mutation_type": "change_assumption",
      "prompt_latex": r"\text{Tìm hạng của } \begin{pmatrix}1&2&3\\2&4&6\\1&0&1\end{pmatrix}.",
@@ -147,7 +156,7 @@ def _with_id(item: dict[str, Any], verify_type: str) -> dict[str, Any]:
 
 
 TOPICS = ("limit", "derivative", "integral")
-LINEAR_ALGEBRA_TOPICS = ("matrix_op", "determinant", "rank", "linear_system", "subspace_basis")
+LINEAR_ALGEBRA_TOPICS = ("matrix_op", "determinant", "rank", "linear_system", "subspace_basis", "condition")
 
 BANK: list[dict[str, Any]] = [_with_id(item, item["topic"]) for item in _RAW + _RAW_LINEAR_ALGEBRA]
 TWO_VARIABLE: list[dict[str, Any]] = [

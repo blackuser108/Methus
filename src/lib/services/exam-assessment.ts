@@ -1,6 +1,7 @@
 type Criterion = { criterion_id: string; description: string; max_score: number };
 
 export type GradingContext = Record<string, {
+  correct?: boolean;
   answer_text?: string;
   max_score?: number;
   viva?: { question_id?: string; prompt_text?: string; rubric?: Criterion[] };

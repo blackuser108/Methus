@@ -20,6 +20,7 @@ VerifyType = Literal[
     "rank",
     "linear_system",
     "subspace_basis",
+    "condition",
     "other",
 ]
 VerifyStatus = Literal["verified_correct", "verified_incorrect", "unverifiable"]
