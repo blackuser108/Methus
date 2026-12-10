@@ -27,12 +27,16 @@ type Exam = {
   scoring: Scoring;
 };
 type Bank = { id: string; title: string; code: string };
+type Choice = { label: string; text: string };
+type TrueFalse = "true" | "false";
+type GroupAnswer = Record<string, TrueFalse | null | undefined>;
+type ExamAnswer = string | GroupAnswer;
 type Question = {
   id: string;
   position: number;
   problem_text: string;
   submission_type: string;
-  options: { label: string; text: string }[] | null;
+  options: Choice[] | { statements: Choice[] } | null;
 };
 type Viva = {
   rubric_score: number | null;
@@ -46,7 +50,7 @@ type Attempt = {
   status: string;
   final_score: number | null;
   final_feedback: string | null;
-  objective_result: { points_earned: number; points_possible: number; items?: Record<string, { selected: string | null }> } | null;
+  objective_result: { points_earned: number; points_possible: number; items?: Record<string, { selected: ExamAnswer | null }> } | null;
   viva_result: Record<string, Viva> | null;
   written_answers: Record<string, string> | null;
   written_assessment: Record<string, Written> | null;
@@ -70,6 +74,10 @@ const field =
   "w-full rounded-lg border border-[var(--methus-border)] bg-white px-3 py-2.5 text-base text-[#161514] focus:border-[var(--methus-olive)] sm:text-sm";
 const primaryBtn =
   "methus-button methus-button-primary";
+const trueFalseChoices = [
+  { value: "true", label: "Đúng" },
+  { value: "false", label: "Sai" },
+] as const;
 const statusLabel: Record<string, string> = {
   draft: "Phần khách quan",
   objective_submitted: "Vấn đáp AI",
@@ -77,6 +85,28 @@ const statusLabel: Record<string, string> = {
   written_submitted: "Chờ giảng viên chốt điểm",
   scored: "Đã chốt điểm",
 };
+
+function groupStatements(question: Question) {
+  const { options, submission_type } = question;
+  return submission_type === "true_false" && options && !Array.isArray(options)
+    ? options.statements
+    : null;
+}
+
+function groupAnswer(value?: ExamAnswer | null) {
+  return value && typeof value !== "string" ? value : undefined;
+}
+
+function scalarAnswer(value?: ExamAnswer | null) {
+  return typeof value === "string" ? value : "";
+}
+
+function answerPayload(question: Question, answer?: ExamAnswer) {
+  const statements = groupStatements(question);
+  if (!statements) return answer ?? null;
+  const selected = groupAnswer(answer);
+  return Object.fromEntries(statements.map(({ label }) => [label, selected?.[label] ?? null]));
+}
 
 async function examRequest<T>(path: `/api/${string}`, data?: object): Promise<T> {
   const response = await authenticatedFetch(
@@ -101,7 +131,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
   });
   const [detail, setDetail] = useState<Detail>();
   const [bank, setBank] = useState<Question[] | null>(null);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<Record<string, ExamAnswer>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [subjectFilter, setSubjectFilter] = useState<string | null>(null);
@@ -211,7 +241,15 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
   const shownExams = !lecturer && examFilter
     ? subjectExams.filter((item) => item.id === examFilter)
     : subjectExams;
-  const answeredCount = questions.filter((item) => answers[item.id]?.trim()).length;
+  const answeredCount = questions.filter((item) => {
+    const value = answers[item.id];
+    const statements = groupStatements(item);
+    const selected = groupAnswer(value);
+    return statements
+      ? statements.every(({ label }) => selected?.[label] != null)
+      : Boolean(scalarAnswer(value).trim());
+  }).length;
+  const hasGroups = questions.some(groupStatements);
   const progressStep = stage === "draft" ? 0 : stage === "objective_submitted" ? 1 : stage === "viva_completed" ? 2 : 3;
   const viva = detail?.vivaProgress;
   const vivaQuestion = viva?.current && questions.find((question) => question.id === viva.current?.itemId);
@@ -401,7 +439,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                 {exam.title}
               </h2>
               <p className="mt-1 text-xs font-medium text-[#55585C]">
-                {exam.code} · Trắc nghiệm {exam.scoring.multiple_choice} ·
+                {exam.code} · {detail.items.length} câu · Trắc nghiệm {exam.scoring.multiple_choice} ·
                 Đúng/Sai {exam.scoring.true_false} · Tự luận{" "}
                 {exam.scoring.written}
               </p>
@@ -604,7 +642,10 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                 <div className={`flex items-center justify-between gap-3 rounded-[22px] p-5 sm:p-6 ${stage === "draft" ? "bg-[#FFD43B]" : stage === "viva_completed" ? "bg-[#35C8F4]" : "bg-[#F2FFC4]"}`}>
                   <div>
                     <h3 className="text-xl font-extrabold">{stage === "draft" ? "Làm từng câu nhé!" : stage === "viva_completed" ? "Chặng cuối rồi!" : "Giải thích theo cách của bạn"}</h3>
-                    <p className="mt-1 text-sm">{stage === "draft" ? "Trắc nghiệm và đúng/sai" : stage === "viva_completed" ? "Tự luận của kíp thi" : "Vấn đáp AI"}</p>
+                    <p className="mt-1 text-sm">
+                      {stage === "draft" ? "Trắc nghiệm và đúng/sai" : stage === "viva_completed" ? "Tự luận của kíp thi" : "Vấn đáp AI"}
+                      {stage === "draft" && hasGroups && " · Mỗi nhóm đúng/sai chỉ có điểm khi đúng cả 5 ý."}
+                    </p>
                   </div>
                   <div className="flex shrink-0 items-center" aria-hidden="true">
                     {stage === "draft" ? <><MascotClawBlack className="h-11 w-11 sm:h-16 sm:w-16" /><PuzzleLockBlue className="h-11 w-11 sm:h-16 sm:w-16" /></> : stage === "viva_completed" ? <><MascotDomeLime className="h-11 w-11 sm:h-16 sm:w-16" /><PuzzleCream className="h-11 w-11 sm:h-16 sm:w-16" /></> : <MascotHandCyan className="h-13 w-13 sm:h-20 sm:w-20" />}
@@ -645,9 +686,20 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                     <div className="text-sm leading-relaxed text-[#161514]">
                       <LatexText text={q.problem_text} />
                     </div>
-                    {stage === "draft" ? (
+                    {stage === "draft" && q.submission_type === "true_false" && q.options && !Array.isArray(q.options) ? (
+                      <TrueFalseGroup
+                        questionId={q.id}
+                        statements={q.options.statements}
+                        selected={groupAnswer(answers[q.id])}
+                        disabled={busy}
+                        onPick={(label, value) => setAnswers((current) => ({
+                          ...current,
+                          [q.id]: { ...groupAnswer(current[q.id]), [label]: value },
+                        }))}
+                      />
+                    ) : stage === "draft" ? (
                       <div className="grid gap-2.5 sm:grid-cols-2">
-                        {q.options?.map((o) => {
+                        {Array.isArray(q.options) && q.options.map((o) => {
                           const picked = answers[q.id] === o.label;
                           return (
                             <label
@@ -686,7 +738,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                         className={field}
                         rows={3}
                         aria-label={`Trả lời câu ${q.position}`}
-                        value={answers[q.id] ?? ""}
+                        value={scalarAnswer(answers[q.id])}
                         onChange={(event) =>
                           setAnswers((a) => ({
                             ...a,
@@ -703,16 +755,13 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                   disabled={
                     busy ||
                     !detail.canWrite ||
-                    (stage === "viva_completed" &&
-                      questions.some((q) => !answers[q.id]?.trim()))
+                    (stage === "viva_completed" && answeredCount !== questions.length)
                   }
                   onClick={() =>
                     change(
                       stage === "draft" ? "objective" : "written",
                       {
-                        answers: Object.fromEntries(
-                          questions.map((q) => [q.id, answers[q.id] ?? null])
-                        ),
+                        answers: Object.fromEntries(questions.map((q) => [q.id, answerPayload(q, answers[q.id])])),
                       }
                     )
                   }
@@ -755,10 +804,66 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
   );
 }
 
+function TrueFalseGroup({ questionId, statements, selected, disabled, onPick }: {
+  questionId: string;
+  statements: Choice[];
+  selected?: GroupAnswer;
+  disabled?: boolean;
+  onPick?: (label: string, value: TrueFalse) => void;
+}) {
+  if (!onPick) {
+    return (
+      <div className="mt-3 space-y-2">
+        <p className="font-semibold">Lựa chọn đã khóa</p>
+        <ul className="space-y-2">
+          {statements.map(({ label, text }) => (
+            <li key={label} className="rounded-lg bg-[#F8F9F4] px-3 py-2">
+              <span className="font-bold">Ý {label}. </span><LatexText text={text} />
+              <p className="mt-1 text-xs font-semibold">
+                {trueFalseChoices.find(({ value }) => value === selected?.[label])?.label ?? "Chưa chọn"}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {statements.map(({ label, text }) => (
+        <fieldset key={label} className="min-w-0 rounded-lg border border-[var(--methus-border)] bg-white p-3">
+          <legend className="px-1 text-sm font-extrabold">Ý {label}</legend>
+          <p className="text-sm" id={`${questionId}-${label}-statement`}><LatexText text={text} /></p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {trueFalseChoices.map(({ value, label: choice }) => {
+              const picked = selected?.[label] === value;
+              return (
+                <label key={value} className={`methus-choice flex items-center gap-2 ${picked ? "border-[#161514] bg-[#161514] text-white" : "hover:border-[var(--methus-olive)]"}`}>
+                  <input
+                    type="radio"
+                    name={`${questionId}-${label}`}
+                    className="accent-[var(--methus-olive)]"
+                    aria-describedby={`${questionId}-${label}-statement`}
+                    checked={picked}
+                    disabled={disabled}
+                    onChange={() => onPick(label, value)}
+                  />
+                  {choice}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+    </div>
+  );
+}
+
 function VivaQuestion({ progress, question, selected, disabled, reload, submit }: {
   progress: VivaView;
   question: Question;
-  selected?: string | null;
+  selected?: ExamAnswer | null;
   disabled: boolean;
   reload: () => void;
   submit: (answer: string, skip: boolean) => void;
@@ -768,6 +873,8 @@ function VivaQuestion({ progress, question, selected, disabled, reload, submit }
   const current = progress.current;
   if (!current) return null;
   const title = { 1: "Giải thích cách làm", 2: "Giải câu biến thể", 3: "Kiểm tra lại mức hiểu" };
+  const statements = groupStatements(question);
+  const option = Array.isArray(question.options) && question.options.find((item) => item.label === selected);
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); if (!disabled && answer.trim()) submit(answer, false); }}>
       <p className="text-sm text-[var(--methus-muted)]" role="status">
@@ -781,9 +888,10 @@ function VivaQuestion({ progress, question, selected, disabled, reload, submit }
         {current.tier === 1 && (
           <div className="rounded-lg bg-white p-3 text-sm">
             <LatexText text={question.problem_text} />
-            {selected && (
+            {statements && <TrueFalseGroup questionId={question.id} statements={statements} selected={groupAnswer(selected)} />}
+            {typeof selected === "string" && (
               <p className="mt-2">
-                Đã chọn {selected}. <LatexText text={question.options?.find((option) => option.label === selected)?.text ?? ""} />
+                Đã chọn <LatexText text={option ? option.text : selected} prefix={question.submission_type === "multiple_choice" && option ? `${selected}. ` : undefined} />
               </p>
             )}
           </div>

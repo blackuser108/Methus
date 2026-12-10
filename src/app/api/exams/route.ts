@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { evaluateEvidence, mapAssessment, type GradingContext } from "@/lib/services/exam-assessment";
-import { assessVivaTurn, readVivaInput, vivaView, VivaUnavailable, type VivaState } from "@/lib/services/exam-viva";
+import { assessVivaTurn, formatVivaPrompt, readVivaInput, vivaView, VivaUnavailable, type VivaState } from "@/lib/services/exam-viva";
 import { getServiceClient, requireSession } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
@@ -23,7 +23,8 @@ export async function GET(request: Request) {
     const saved = await service.rpc("methus_exam_viva_read", { p_actor_id: user.id, p_attempt_id: history });
     if (saved.error) return saved.error.code === "42501" ? reply("Không có quyền xem lượt vấn đáp.", 403) : reply("Không thể tải các lượt vấn đáp.", 503);
     const state = saved.data as VivaState | null;
-    return NextResponse.json({ turns: state?.turns ?? [] }, { headers: { "Cache-Control": "private, no-store" } });
+    const turns = (state?.turns ?? []).map((turn) => ({ ...turn, prompt: formatVivaPrompt(turn.prompt) }));
+    return NextResponse.json({ turns }, { headers: { "Cache-Control": "private, no-store" } });
   }
   if (bankId) {
     const { data, error } = await client.from("methus_q03_bank_items").select("id,code,position,topic,title,problem_text,submission_type,source_group,source_part").eq("bank_id", bankId).eq("review_status", "verified").order("position");

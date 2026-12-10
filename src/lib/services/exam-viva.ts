@@ -38,6 +38,30 @@ const weights = { 1: 1, 2: 1.5, 3: 1.5 };
 const fallbackPrompt = "Trình bày các bước lập luận của em.";
 const verdicts = new Set(["pass", "partial", "fail", "unverifiable"]);
 
+function focusedSkill(topic: string, skills: string[], source: string): string | undefined {
+  if (skills.some((skill) => skill.startsWith("calc1.continuity."))) return "q03.continuity";
+  const name = topic.toLowerCase();
+  const known = [
+    [/tập xác định/, "q03.domain"],
+    [/khảo sát hàm/, skills.includes("calc1.graph.oblique_asymptote") ? "q03.asymptote" : "q03.curve"],
+    [/tích phân suy rộng/, "q03.improper_integral"],
+    [/hàm nhiều biến/, "q03.multivariable"],
+    [/logic mệnh đề/, "q03.logic"],
+    [/số phức/, "q03.complex"],
+    [/nghịch ảnh/, "q03.mapping"],
+    [/định thức/, /tham số|giá trị.+khả nghịch|không khả nghịch/i.test(source) ? "la.condition" : "la.determinant"],
+    [/hệ phương trình/, "la.linear_system"],
+    [/không gian vectơ|ánh xạ tuyến tính/, "la.subspace_basis"],
+    [/hạng ma trận/, "la.rank"],
+  ] as const;
+  return known.find(([pattern]) => pattern.test(name))?.[1];
+}
+
+export function formatVivaPrompt(prompt: string): string {
+  if (prompt.includes("$") || /\\[([]/.test(prompt)) return prompt;
+  return /^\s*\\(?:text|lim|int|frac|dfrac|begin|sqrt)\b/.test(prompt) ? `\\[${prompt}\\]` : prompt;
+}
+
 export function readVivaInput(body: Record<string, unknown>): VivaInput | null {
   const { revision, itemId, tier, answer, skip } = body;
   if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 0 || revision >= 30 ||
@@ -54,14 +78,16 @@ export function vivaView(items: Question[], context: GradingContext, state: Viva
   const lastItem = turns.at(-1)?.itemId;
   const itemIndex = lastItem ? items.findIndex((item) => item.id === lastItem) : -1;
   const nextItem = items[itemIndex + 1];
+  const viva = nextItem ? context[nextItem.id]?.viva : undefined;
+  const prompt = `${viva?.part ? `Ý ${viva.part} · ` : ""}${viva?.prompt_text ?? fallbackPrompt}`;
   return {
     revision: turns.length,
     completedItems: pending ? itemIndex : itemIndex + 1,
     totalItems: items.length,
     current: pending
-      ? { itemId: pending.itemId, tier: pending.tier, prompt: pending.variant.prompt, hint: pending.variant.hint }
+      ? { itemId: pending.itemId, tier: pending.tier, prompt: formatVivaPrompt(pending.variant.prompt), hint: pending.variant.hint }
       : nextItem
-        ? { itemId: nextItem.id, tier: 1, prompt: context[nextItem.id]?.viva?.prompt_text ?? fallbackPrompt }
+        ? { itemId: nextItem.id, tier: 1, prompt }
         : null,
   };
 }
@@ -142,14 +168,19 @@ export async function assessVivaTurn({
   const turns = state?.turns ?? [];
   if (!item || !grading || tier !== 1 && !variant) throw new VivaUnavailable("Thiếu dữ liệu cho lượt vấn đáp này.");
   const questionId = variant?.questionId ?? grading.viva?.question_id ?? itemId;
-  const skills = grading.reference?.skill_ids ?? [];
+  const source = grading.source_problem || [item.problem_latex, item.problem_text].filter(Boolean).join("\n");
+  const baseSkills = grading.reference?.skill_ids ?? [];
+  const focus = focusedSkill(grading.reference?.topic ?? "", baseSkills, source);
+  const skills = [...new Set(focus ? [focus, ...baseSkills] : baseSkills)].slice(0, 20);
   const prior = turns.find((turn) => turn.itemId === itemId && turn.tier === 1);
   const start = turns[0]?.savedAt;
   const elapsed = start ? Math.max(0, Math.floor((Date.now() - Date.parse(start)) / 1000)) : 0;
   const common = { session_id: attemptId, subject, skill_ids: skills };
   const [grade, generation] = await Promise.all([
     callViva("evaluate", {
-      ...common, tier, question_id: questionId, prompt_text: prompt, student_answer_text: answer,
+      ...common, tier, question_id: questionId,
+      prompt_text: (variant?.prompt ?? (grading.source_problem ? `${prompt}\nĐề gốc: ${source}` : prompt)).slice(0, 4000),
+      student_answer_text: answer,
       expected_answer_sympy: variant?.expectedAnswer,
       verify_type: variant?.verifyType ?? "other",
       rubric: tier === 1 ? grading.viva?.rubric ?? [] : [],
@@ -157,7 +188,7 @@ export async function assessVivaTurn({
     }),
     tier === 1 ? callViva("generate", {
       ...common, submission_id: itemId, question_id: itemId,
-      problem_latex: [item.problem_latex, item.problem_text].filter(Boolean).join("\n").slice(0, 4000),
+      problem_latex: source.slice(0, 4000),
       confirmed_steps: [],
       verify_status: grading.correct === true ? "verified_correct" : "verified_incorrect",
     }) : null,
@@ -177,7 +208,7 @@ export async function assessVivaTurn({
     pending = { itemId, tier: 2, variant: readVariant(generation.tier2) };
   } else if (tier === 2 && grade.should_trigger_tier3 === true) {
     const followup = readVariant(grade.tier3_question);
-    if (followup.questionId === questionId || followup.prompt.trim() === prompt.trim()) {
+    if (followup.questionId === questionId || followup.prompt.trim() === variant?.prompt.trim()) {
       throw new VivaUnavailable("Câu kiểm tra lại bị trùng. Hãy thử gửi lại lượt này.");
     }
     pending = { itemId, tier: 3, variant: followup };

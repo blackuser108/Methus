@@ -2,10 +2,11 @@ type Criterion = { criterion_id: string; description: string; max_score: number 
 
 export type GradingContext = Record<string, {
   correct?: boolean;
+  source_problem?: string;
   answer_text?: string;
   max_score?: number;
-  viva?: { question_id?: string; prompt_text?: string; rubric?: Criterion[] };
-  reference?: { rubric?: Criterion[]; skill_ids?: string[] };
+  viva?: { question_id?: string; prompt_text?: string; rubric?: Criterion[]; part?: string };
+  reference?: { rubric?: Criterion[]; skill_ids?: string[]; topic?: string };
 }>;
 
 export async function evaluateEvidence(params: {
