@@ -10,6 +10,8 @@ import hashlib
 import uuid
 from typing import Any, Optional
 
+from q03_viva_questions import QUESTIONS as Q03_QUESTIONS
+
 _NS = uuid.UUID("6b1f3f0e-5c0c-4a4e-9f43-7d8f1f5d0a02")
 
 _RAW: list[dict[str, Any]] = [
@@ -166,7 +168,25 @@ TWO_VARIABLE: list[dict[str, Any]] = [
                 for i, (d, m) in enumerate(item["rubric"], start=1)]}
     for item in _RAW_TWO_VARIABLE
 ]
-_BY_ID = {it["question_id"]: it for it in BANK + TWO_VARIABLE}
+REVIEWED_Q03_TOPICS = {
+    "calculus_1": frozenset(("domain", "asymptote", "curve", "continuity", "improper_integral", "multivariable")),
+    "linear_algebra": frozenset(("logic", "complex", "mapping")),
+}
+Q03 = [
+    _with_id({
+        "key": f"q03.review.{topic}.{index}",
+        "topic": topic,
+        "mutation_type": "change_assumption" if index == 1 else "reverse_problem",
+        "prompt_latex": prompt,
+        "problem_spec": None,
+        "expected_answer_sympy": None,
+        "answer_format_hint": "Nêu kết quả và giải thích bằng lập luận ngắn",
+        "rubric": [{"criterion_id": "r1", "description": solution, "max_score": 1.0}],
+    }, "other")
+    for topic, questions in Q03_QUESTIONS.items()
+    for index, (prompt, solution) in enumerate(questions, start=1)
+]
+_BY_ID = {it["question_id"]: it for it in BANK + TWO_VARIABLE + Q03}
 
 
 def get_item(question_id: str) -> Optional[dict[str, Any]]:
@@ -177,6 +197,8 @@ def items_for_topic(topic: Optional[str]) -> list[dict[str, Any]]:
     """Unknown topics stay inside their subject: None means any one-variable calculus item."""
     if topic == "limit2":
         return list(TWO_VARIABLE)
+    if topic in Q03_QUESTIONS:
+        return [it for it in Q03 if it["topic"] == topic]
     if topic == "linear_algebra":
         return [it for it in BANK if it["topic"] in LINEAR_ALGEBRA_TOPICS]
     if topic in TOPICS + LINEAR_ALGEBRA_TOPICS:

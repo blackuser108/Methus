@@ -248,9 +248,12 @@ def viva_generate(payload: VivaGenerateRequest):
     tier2: Optional[Tier2Question] = None
     fallback_reason: Optional[str] = None
 
-    gem = get_gemini()
     out = None
-    if gem is None:
+    reviewed_q03 = topic in question_bank.REVIEWED_Q03_TOPICS.get(payload.subject, ())
+    gem = None if reviewed_q03 else get_gemini()
+    if reviewed_q03:
+        fallback_reason = "q03_reviewed_topic"
+    elif gem is None:
         fallback_reason = "gemini_not_configured"
     else:
         try:

@@ -4,6 +4,7 @@ import re
 import uuid
 from typing import Any, Optional
 
+from question_bank import REVIEWED_Q03_TOPICS
 from schemas import RECOMMENDED_WEIGHTS, TIER3_SESSION_LIMIT_SEC
 
 PASS_THRESHOLD = 0.75
@@ -30,6 +31,9 @@ def _infer_linear_algebra(verify_type: Optional[str], skill_ids: list[str], text
     for candidate in (verify_type, _LA_KIND.get(str(kind), kind)):
         if candidate in LINEAR_ALGEBRA_TOPICS:
             return str(candidate)
+    for skill in skill_ids:
+        if skill.startswith("la.") and skill[3:] in LINEAR_ALGEBRA_TOPICS:
+            return skill[3:]
     for source in (re.sub(r"[._-]", " ", " ".join(skill_ids)), text or ""):
         for topic, pattern in _LA_HINTS:
             if re.search(pattern, source, re.I):
@@ -40,6 +44,9 @@ def _infer_linear_algebra(verify_type: Optional[str], skill_ids: list[str], text
 def infer_topic(verify_type: Optional[str], skill_ids: list[str], problem_latex: str = "",
                 subject: str = "calculus_1", kind: Optional[str] = None) -> Optional[str]:
     """Return a question-bank topic that always belongs to ``subject``."""
+    for skill in skill_ids:
+        if skill.startswith("q03.") and skill[4:] in REVIEWED_Q03_TOPICS.get(subject, ()):
+            return skill[4:]
     if subject == "linear_algebra":
         return _infer_linear_algebra(verify_type, skill_ids, problem_latex, kind)
     if _TWO_VARIABLE.search(" ".join(skill_ids) + " " + (problem_latex or "")):

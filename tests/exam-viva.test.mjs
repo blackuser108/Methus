@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assessVivaTurn, readVivaInput, vivaView, VivaUnavailable } from "../src/lib/services/exam-viva.ts";
+import { assessVivaTurn, formatVivaPrompt, readVivaInput, vivaView, VivaUnavailable } from "../src/lib/services/exam-viva.ts";
 
 const items = ["q1", "q2"].map((id) => ({ id, problem_text: "Giới hạn hàm hai biến", problem_latex: null }));
 const context = {
@@ -17,6 +17,12 @@ test("explicit skip and submitted answer are distinct", () => {
   assert.equal(readVivaInput({ ...base, answer: "a".repeat(4001) }), null);
   assert.deepEqual(readVivaInput({ ...base, answer: "", skip: true }), { ...base, answer: "" });
   assert.deepEqual(readVivaInput({ ...base, answer: " answer " }), { ...base, answer: "answer" });
+});
+
+test("formats raw math from the existing bank and preserves inline prompts", () => {
+  assert.equal(formatVivaPrompt(String.raw`\text{Tìm } x^2`), String.raw`\[\text{Tìm } x^2\]`);
+  assert.equal(formatVivaPrompt("Tìm $x^2$"), "Tìm $x^2$");
+  assert.equal(formatVivaPrompt("Trình bày lập luận"), "Trình bày lập luận");
 });
 
 test("resumes from saved tiers, uses private answers, and finishes only after the last item's final tier", async (t) => {
