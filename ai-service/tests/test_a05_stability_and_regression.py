@@ -1,6 +1,9 @@
 """A05 tests: SymPy subprocess timeout isolation, non-blocking recovery, and output clarity."""
 
 import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
+
+import pytest
 
 from fastapi.testclient import TestClient
 
@@ -16,6 +19,7 @@ HEAVY_EXPR = "sin(x**3 + x) / (x**4 + x**2 + 1)"
 
 def test_ac5_heavy_sympy_timeout_kills_worker_and_does_not_block_next_requests(headers, monkeypatch):
     monkeypatch.setenv("SYMPY_ISOLATION", "process")
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
     client = TestClient(vercel_app.app, raise_server_exceptions=False)
 
     # 1. Warm up worker and record its OS PID.
@@ -59,6 +63,23 @@ def test_ac5_heavy_sympy_timeout_kills_worker_and_does_not_block_next_requests(h
     assert after.status_code == 200 and after.json()["data"]["overall_status"] == "verified_correct"
     assert recovery_sec < 3.0, f"Subsequent request blocked for {recovery_sec:.2f}s"
     assert sympy_runner.last_worker_pid() != pid_before
+
+
+def test_waiters_obey_deadlines_and_can_fill_a_discarded_slot():
+    sympy_runner.shutdown_workers()
+    first = sympy_runner._acquire_worker(time.monotonic() + 3)
+    second = sympy_runner._acquire_worker(time.monotonic() + 3)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with pytest.raises(TimeoutError):
+                pool.submit(sympy_runner._acquire_worker, time.monotonic() + 0.1).result(timeout=1)
+            waiting = pool.submit(sympy_runner._acquire_worker, time.monotonic() + 3)
+            sympy_runner._discard_slot(first)
+            replacement = waiting.result(timeout=2)
+            assert replacement is not first and replacement.alive()
+            sympy_runner._release_worker(replacement)
+    finally:
+        sympy_runner.shutdown_workers()
 
 
 def test_ac5_thread_isolation_mode_fallback_works(headers, monkeypatch):

@@ -5,9 +5,10 @@ import {
   type ExamQuestion,
   type VivaExamItem,
   getEssayItemImages,
+  parseAssignmentExamConfig,
   resolveQuizDataFromSubmission,
 } from "@/lib/models/exam";
-import { submissionFromMap } from "@/lib/models/domain";
+import { assignmentFromMap, submissionFromMap } from "@/lib/models/domain";
 import type {
   InterviewQuestionRecord,
   InterviewRating,
@@ -31,7 +32,6 @@ interface VivaInitRequest {
   questions: ExamQuestion[];
   answers: Record<string, string>;
   trueFalseAnswers: Record<string, Record<string, boolean>>;
-  historicalWrongRates?: Record<string, HistoricalErrorStat>;
 }
 
 interface VivaEvaluateBatchRequest {
@@ -56,7 +56,7 @@ async function loadClassroomHistoricalErrors(
   try {
     const { data, error } = await service
       .from("submissions")
-      .select()
+      .select("quiz_answers,content")
       .eq("assignment_id", assignmentId)
       .neq("student_id", currentUserId)
       .limit(100);
@@ -76,7 +76,8 @@ async function loadClassroomHistoricalErrors(
       }
       outcomes.push(map);
     }
-    return computeHistoricalErrorRates(outcomes);
+    return Object.fromEntries(Object.entries(computeHistoricalErrorRates(outcomes))
+      .filter(([, stat]) => stat.sampleCount >= 3));
   } catch {
     return {};
   }
@@ -197,13 +198,16 @@ export async function POST(request: Request) {
       | VivaEvaluateBatchRequest;
 
     if (body.action === "init") {
-      const historicalErrors =
-        body.historicalWrongRates ??
-        (await loadClassroomHistoricalErrors(
-          body.assignmentId,
-          session.user.id,
-          body.questions ?? []
-        ));
+      let historicalErrors: Record<string, HistoricalErrorStat> = {};
+      if (body.assignmentId) {
+        const assignment = await session.client.from("assignments")
+          .select("id,questions,description").eq("id", body.assignmentId).maybeSingle();
+        if (assignment.error || !assignment.data) {
+          return NextResponse.json({ error: "Không thể truy cập bài tập này." }, { status: 404 });
+        }
+        const { questions } = parseAssignmentExamConfig(assignmentFromMap(assignment.data));
+        historicalErrors = await loadClassroomHistoricalErrors(body.assignmentId, session.user.id, questions);
+      }
       const { items, selection } = buildSelectiveClassroomViva({
         questions: body.questions ?? [],
         answers: body.answers ?? {},

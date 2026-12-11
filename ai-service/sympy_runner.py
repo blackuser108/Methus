@@ -21,6 +21,7 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import asdict, is_dataclass
@@ -31,8 +32,8 @@ log = logging.getLogger("methus.sympy_runner")
 
 _AI_DIR = Path(__file__).resolve().parent
 _WORKER_POOL_SIZE = 2
-_POOL: queue.Queue[_SubprocessWorker] = queue.Queue(maxsize=_WORKER_POOL_SIZE)
-_POOL_LOCK = threading.Lock()
+_IDLE_WORKERS: list[_SubprocessWorker] = []
+_POOL_READY = threading.Condition()
 _CREATED_SLOTS = 0
 _THREAD_FALLBACK = ThreadPoolExecutor(max_workers=4, thread_name_prefix="sympy-fallback")
 
@@ -50,7 +51,10 @@ class _SubprocessWorker:
     """Single warm Python subprocess speaking newline-delimited JSON over stdio."""
 
     def __init__(self) -> None:
-        env = {**os.environ, "PYTHONUNBUFFERED": "1", "METHUS_DISABLE_DOTENV": "1"}
+        env = {
+            **os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8",
+            "METHUS_DISABLE_DOTENV": "1",
+        }
         self.proc = subprocess.Popen(
             [sys.executable, str(Path(__file__).resolve()), "--worker"],
             stdin=subprocess.PIPE,
@@ -124,74 +128,68 @@ def last_worker_pid() -> int | None:
     return _LAST_WORKER_PID
 
 
-def _acquire_worker() -> _SubprocessWorker:
+def _acquire_worker(deadline: float) -> _SubprocessWorker:
     global _CREATED_SLOTS
-    try:
-        worker = _POOL.get_nowait()
+    while True:
+        with _POOL_READY:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise FutureTimeout("Timed out waiting for a SymPy worker")
+            if _IDLE_WORKERS:
+                worker = _IDLE_WORKERS.pop()
+            elif _CREATED_SLOTS < _WORKER_POOL_SIZE:
+                _CREATED_SLOTS += 1
+                break
+            else:
+                _POOL_READY.wait(remaining)
+                continue
         if worker.alive():
             return worker
         _discard_slot(worker)
-    except queue.Empty:
-        pass
 
-    with _POOL_LOCK:
-        if _CREATED_SLOTS < _WORKER_POOL_SIZE:
-            _CREATED_SLOTS += 1
-            create_now = True
-        else:
-            create_now = False
-
-    if create_now:
-        try:
-            worker = _SubprocessWorker()
-            with _POOL_LOCK:
-                _ACTIVE_WORKERS.add(worker)
-            return worker
-        except Exception:
-            with _POOL_LOCK:
-                _CREATED_SLOTS -= 1
-            raise
-
-    worker = _POOL.get()
-    if worker.alive():
-        return worker
-    _discard_slot(worker)
-    return _acquire_worker()
+    try:
+        worker = _SubprocessWorker()
+    except Exception:
+        with _POOL_READY:
+            _CREATED_SLOTS -= 1
+            _POOL_READY.notify()
+        raise
+    with _POOL_READY:
+        _ACTIVE_WORKERS.add(worker)
+    return worker
 
 
 def _release_worker(worker: _SubprocessWorker) -> None:
     if worker.alive():
-        try:
-            _POOL.put_nowait(worker)
+        with _POOL_READY:
+            if worker in _ACTIVE_WORKERS:
+                _IDLE_WORKERS.append(worker)
+                _POOL_READY.notify()
             return
-        except queue.Full:
-            pass
     _discard_slot(worker)
 
 
 def _discard_slot(worker: _SubprocessWorker) -> None:
     global _CREATED_SLOTS
     worker.kill()
-    with _POOL_LOCK:
+    with _POOL_READY:
         if worker in _ACTIVE_WORKERS:
             _ACTIVE_WORKERS.discard(worker)
-            _CREATED_SLOTS = max(0, _CREATED_SLOTS - 1)
+            _CREATED_SLOTS -= 1
+            _POOL_READY.notify()
 
 
 def shutdown_workers() -> None:
     """Terminate all idle/active SymPy worker subprocesses cleanly."""
     global _CREATED_SLOTS
-    while True:
-        try:
-            w = _POOL.get_nowait()
-            w.kill()
-        except queue.Empty:
-            break
-    with _POOL_LOCK:
-        for w in list(_ACTIVE_WORKERS):
-            w.kill()
+    with _POOL_READY:
+        workers = list(_ACTIVE_WORKERS)
+        _IDLE_WORKERS.clear()
         _ACTIVE_WORKERS.clear()
         _CREATED_SLOTS = 0
+        _POOL_READY.notify_all()
+    for worker in workers:
+        worker.kill()
 
 
 atexit.register(shutdown_workers)
@@ -218,16 +216,23 @@ def run_isolated(fn: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str
         fut = _THREAD_FALLBACK.submit(fn, *args, **kwargs)
         return fut.result(timeout=timeout)
 
+    deadline = time.monotonic() + timeout
     try:
-        worker = _acquire_worker()
+        worker = _acquire_worker(deadline)
     except OSError as exc:
         log.warning("Subprocess isolation unavailable (%s); falling back to thread pool", type(exc).__name__)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise FutureTimeout("Timed out starting a SymPy worker") from None
         fut = _THREAD_FALLBACK.submit(fn, *args, **kwargs)
-        return fut.result(timeout=timeout)
+        return fut.result(timeout=remaining)
 
     _LAST_WORKER_PID = worker.pid
     try:
-        resp = worker.call(task, list(args), timeout)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise FutureTimeout("Timed out starting a SymPy worker")
+        resp = worker.call(task, list(args), remaining)
     except FutureTimeout:
         _discard_slot(worker)
         raise

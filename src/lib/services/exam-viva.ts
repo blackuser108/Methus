@@ -100,12 +100,13 @@ export function planExamVivaItems(
     focusItemIds?: string[];
     historicalErrors?: Record<string, HistoricalErrorStat>;
     savedSelectedItems?: string[] | null;
+    savedState?: Pick<VivaState, "turns" | "selectedItems"> | null;
   }
 ) {
   const validIds = new Set(items.map((item) => item.id));
-  const saved = Array.isArray(options?.savedSelectedItems)
-    ? options!.savedSelectedItems.filter((id) => validIds.has(id))
-    : [];
+  const storedSelection = options?.savedState?.selectedItems ?? options?.savedSelectedItems;
+  const saved = storedSelection?.filter((id) => validIds.has(id)) ??
+    (options?.savedState?.turns.length ? [...validIds] : []);
   const wrongCount = items.filter((item) => context[item.id]?.correct !== true).length;
 
   if (saved.length > 0) {

@@ -80,8 +80,6 @@ begin
 end;
 $$;
 
-drop function if exists public.methus_exam_viva_advance(uuid, uuid, integer, jsonb, jsonb, jsonb);
-
 create or replace function public.methus_exam_viva_advance(
     p_actor_id uuid,
     p_attempt_id uuid,
@@ -89,7 +87,7 @@ create or replace function public.methus_exam_viva_advance(
     p_turn jsonb,
     p_pending jsonb,
     p_results jsonb,
-    p_selected_items jsonb default null
+    p_selected_items jsonb
 )
 returns integer
 language plpgsql security invoker set search_path = ''
@@ -136,6 +134,11 @@ begin
         ) <> jsonb_array_length(p_selected_items) then
             raise exception 'Invalid selected viva items' using errcode = '22023';
         end if;
+        if exists (
+            select 1 from jsonb_each(attempt.objective_result->'items') as item(id, outcome)
+            where item.outcome->>'correct' is distinct from 'true'
+                and not (p_selected_items ? item.id)
+        ) then raise exception 'Missed objective items must remain in viva' using errcode = '22023'; end if;
         active_selected := p_selected_items;
     end if;
 
@@ -220,11 +223,23 @@ begin
 end;
 $$;
 
+-- Keep the original RPC available to existing callers and running deployments.
+create or replace function public.methus_exam_viva_advance(
+    p_actor_id uuid, p_attempt_id uuid, p_revision integer, p_turn jsonb, p_pending jsonb, p_results jsonb
+)
+returns integer
+language sql security invoker set search_path = ''
+as $$
+    select public.methus_exam_viva_advance(p_actor_id, p_attempt_id, p_revision, p_turn, p_pending, p_results, null::jsonb);
+$$;
+
 revoke all on function public.methus_exam_set_focus(uuid, uuid, uuid[]),
     public.methus_exam_viva_read(uuid, uuid),
+    public.methus_exam_viva_advance(uuid, uuid, integer, jsonb, jsonb, jsonb),
     public.methus_exam_viva_advance(uuid, uuid, integer, jsonb, jsonb, jsonb, jsonb)
     from public, anon, authenticated;
 grant execute on function public.methus_exam_set_focus(uuid, uuid, uuid[]),
     public.methus_exam_viva_read(uuid, uuid),
+    public.methus_exam_viva_advance(uuid, uuid, integer, jsonb, jsonb, jsonb),
     public.methus_exam_viva_advance(uuid, uuid, integer, jsonb, jsonb, jsonb, jsonb)
     to service_role;

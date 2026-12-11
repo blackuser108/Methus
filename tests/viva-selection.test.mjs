@@ -44,6 +44,13 @@ function makeExamFixture(correctPositions) {
   return { items, context };
 }
 
+test("a legacy attempt with saved turns keeps its original full set", () => {
+  const { items, context } = makeExamFixture([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const savedState = { selectedItems: null, turns: [{ itemId: "q1", tier: 1 }] };
+  assert.deepEqual(planExamVivaItems(items, context, { savedState }).selectedIds, items.map(({ id }) => id));
+  assert.deepEqual(planExamVivaItems(items, context, { savedState: { ...savedState, selectedItems: ["q1", "q7", "q9"] } }).selectedIds, ["q1", "q7", "q9"]);
+});
+
 test("AC2: 100% correct selects a small prioritized subset (never empty, never 10/10) using all 3 criteria", () => {
   const { items, context } = makeExamFixture([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   const historicalErrors = computeHistoricalErrorRates([
