@@ -26,6 +26,12 @@ import {
 } from "@/components/lecturer/CourseFormModal";
 import { Modal } from "@/components/ui/Modal";
 import {
+  MascotCubeCyan,
+  PixelHeart,
+  PixelStar,
+  PuzzleLockLime,
+} from "@/components/ui/MethusMascots";
+import {
   type ClassModel,
   type CourseModel,
   getClassCodeLabel,
@@ -208,40 +214,40 @@ export default function LecturerDashboardPage() {
     <LecturerShell onRefresh={() => void loadData()} isRefreshing={isLoading}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#161514]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#161514] sm:text-4xl">
             Tổng quan Giảng viên
           </h1>
-          <p className="mt-1 text-sm text-[#55585C]">
+          <p className="mt-2 text-sm text-[#55585C] sm:text-base">
             Theo dõi lớp phụ trách, sĩ số sinh viên, bài tập và quản lý danh mục
             học phần.
           </p>
         </div>
 
-        {/* 4 KPI Cards */}
-        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        {/* 4 KPI Cards (Figma 106:5) */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <KpiCard
             icon={<School className="h-5 w-5" />}
             label="Lớp phụ trách"
             value={String(classes.length)}
-            colorCls="bg-[#161514]/10 text-[#161514]"
+            colorCls="bg-[#F2FFC4] text-[#161514]"
           />
           <KpiCard
             icon={<Users className="h-5 w-5" />}
             label="Tổng sinh viên"
             value={String(totalActiveStudents)}
-            colorCls="bg-[#16A34A]/12 text-[#16A34A]"
+            colorCls="bg-[#EEFBE8] text-[#161514]"
           />
           <KpiCard
             icon={<ClipboardList className="h-5 w-5" />}
             label="Bài tập đã giao"
             value={String(totalAssignments)}
-            colorCls="bg-[#7C3AED]/12 text-[#7C3AED]"
+            colorCls="bg-[#FFF6E0] text-[#161514]"
           />
           <KpiCard
             icon={<ClipboardCheck className="h-5 w-5" />}
             label="Bài chờ chấm"
             value={String(ungradedSubmissions)}
-            colorCls="bg-[#D97706]/12 text-[#D97706]"
+            colorCls="bg-[#FFD6F5] text-[#161514]"
           />
         </div>
 
@@ -267,7 +273,7 @@ export default function LecturerDashboardPage() {
                   <button
                     type="button"
                     onClick={openCreateClass}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#161514] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#3A3834]"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#161514] px-4 text-xs font-bold text-white transition hover:bg-[#3A3834]"
                   >
                     <Plus className="h-4 w-4" />
                     Tạo lớp
@@ -312,7 +318,7 @@ export default function LecturerDashboardPage() {
                         <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E9EAE5] pt-3">
                           <Link
                             href={`/gv/lop/${cls.id}`}
-                            className="rounded-lg bg-[#F2FFC4] px-3 py-1.5 text-xs font-bold text-[#161514] hover:bg-[#DBEDDB]"
+                            className="rounded-full bg-[#CBF71F] px-4 py-1.5 text-xs font-bold text-[#161514] transition hover:bg-[#B7E010]"
                           >
                             Mở lớp
                           </Link>
@@ -357,7 +363,7 @@ export default function LecturerDashboardPage() {
                     setEditingCourse(null);
                     setCourseModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#161514] bg-white px-3.5 py-2 text-xs font-bold text-[#161514] transition hover:bg-[#F2FFC4]"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border-[1.5px] border-[#161514] bg-white px-4 text-xs font-bold text-[#161514] transition hover:bg-[#F2FFC4]"
                 >
                   <Plus className="h-4 w-4" />
                   Tạo học phần
@@ -416,6 +422,24 @@ export default function LecturerDashboardPage() {
                   ))}
                 </div>
               )}
+            </section>
+
+            {/* Bottom Yellow Mascot Banner (Figma 106:205) */}
+            <section className="relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-[24px] bg-[#FFD43B] px-7 py-7 sm:flex-row sm:items-center sm:px-10">
+              <div className="relative z-10">
+                <h2 className="text-xl font-extrabold text-[#161514] sm:text-2xl">
+                  Mỗi lớp là một mảnh ghép!
+                </h2>
+                <p className="mt-1.5 text-sm text-[#161514]/80">
+                  Tạo lớp mới hoặc mở lớp để thêm sinh viên và giao bài.
+                </p>
+              </div>
+              <div className="relative z-10 flex shrink-0 items-center gap-3" aria-hidden="true">
+                <PixelHeart size={24} className="self-end mb-2" />
+                <PixelStar size={24} className="self-start mt-1" />
+                <MascotCubeCyan size={96} />
+                <PuzzleLockLime size={96} />
+              </div>
             </section>
           </>
         )}
@@ -484,17 +508,17 @@ function KpiCard({
   colorCls: string;
 }) {
   return (
-    <div className="flex items-center gap-3.5 rounded-[24px] border border-[#E9EAE5] bg-white p-4">
+    <div className="flex items-center gap-4 rounded-[24px] border border-[#E9EAE5] bg-white p-5">
       <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${colorCls}`}
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${colorCls}`}
       >
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-2xl font-extrabold leading-tight text-[#161514]">
+        <p className="text-3xl font-extrabold leading-tight text-[#161514]">
           {value}
         </p>
-        <p className="truncate text-xs font-medium text-[#55585C]">{label}</p>
+        <p className="truncate text-xs font-semibold text-[#55585C]">{label}</p>
       </div>
     </div>
   );

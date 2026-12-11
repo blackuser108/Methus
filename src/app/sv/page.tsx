@@ -18,7 +18,7 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Modal } from "@/components/ui/Modal";
 import {
   MascotClawBlack,
-  PuzzleCornerLime,
+  PuzzleLockLime,
   PuzzleCluster2x2,
 } from "@/components/ui/MethusMascots";
 import {
@@ -187,7 +187,7 @@ export default function StudentDashboardPage() {
         {/* Top 12-Col Grid: 8-Col Dark Hero Card + 4-Col Student Profile & MSSV Card */}
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Dark Hero Card */}
-          <section className="methus-dark-hero relative flex flex-col justify-between gap-6 overflow-hidden rounded-[24px] p-7 text-white sm:flex-row sm:items-center sm:p-9 lg:col-span-8">
+          <section className="methus-dark-hero relative flex min-h-[290px] flex-col justify-between gap-6 overflow-hidden rounded-[24px] p-7 text-white sm:flex-row sm:items-center sm:p-9 lg:col-span-8">
             <div className="relative z-10 flex flex-col gap-3">
               {!isLoading && totalAssignments > 0 && (
                 <span className="w-fit rounded-full bg-[#CBF71F] px-3.5 py-1 text-xs font-bold text-[#161514]">
@@ -216,7 +216,7 @@ export default function StudentDashboardPage() {
               </p>
             </div>
             <div className="relative z-10 flex shrink-0 justify-center sm:justify-end">
-              <PuzzleCluster2x2 size={196} />
+              <PuzzleCluster2x2 size={244} />
             </div>
           </section>
 
@@ -470,9 +470,9 @@ export default function StudentDashboardPage() {
               Mở kho đề ngay
             </Link>
           </div>
-          <div className="flex shrink-0 items-center gap-3" aria-hidden="true">
-            <PuzzleCornerLime size={74} />
-            <MascotClawBlack size={74} />
+          <div className="flex shrink-0 items-center gap-2" aria-hidden="true">
+            <PuzzleLockLime size={88} />
+            <MascotClawBlack size={88} />
           </div>
         </section>
       </div>

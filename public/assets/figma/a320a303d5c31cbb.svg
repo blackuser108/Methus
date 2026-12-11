@@ -1,0 +1,36 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="42" height="36" viewBox="0 0 42 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Pixel: Heart" clip-path="url(#clip0_0_48)">
+<path id="Vector" d="M12 0H6V6H12V0Z" fill="#FF6BDD"/>
+<path id="Vector_2" d="M18 0H12V6H18V0Z" fill="#FF6BDD"/>
+<path id="Vector_3" d="M30 0H24V6H30V0Z" fill="#FF6BDD"/>
+<path id="Vector_4" d="M36 0H30V6H36V0Z" fill="#FF6BDD"/>
+<path id="Vector_5" d="M6 6H0V12H6V6Z" fill="#FF6BDD"/>
+<path id="Vector_6" d="M12 6H6V12H12V6Z" fill="#FF6BDD"/>
+<path id="Vector_7" d="M18 6H12V12H18V6Z" fill="#FF6BDD"/>
+<path id="Vector_8" d="M24 6H18V12H24V6Z" fill="#FF6BDD"/>
+<path id="Vector_9" d="M30 6H24V12H30V6Z" fill="#FF6BDD"/>
+<path id="Vector_10" d="M36 6H30V12H36V6Z" fill="#FF6BDD"/>
+<path id="Vector_11" d="M42 6H36V12H42V6Z" fill="#FF6BDD"/>
+<path id="Vector_12" d="M6 12H0V18H6V12Z" fill="#FF6BDD"/>
+<path id="Vector_13" d="M12 12H6V18H12V12Z" fill="#FF6BDD"/>
+<path id="Vector_14" d="M18 12H12V18H18V12Z" fill="#FF6BDD"/>
+<path id="Vector_15" d="M24 12H18V18H24V12Z" fill="#FF6BDD"/>
+<path id="Vector_16" d="M30 12H24V18H30V12Z" fill="#FF6BDD"/>
+<path id="Vector_17" d="M36 12H30V18H36V12Z" fill="#FF6BDD"/>
+<path id="Vector_18" d="M42 12H36V18H42V12Z" fill="#FF6BDD"/>
+<path id="Vector_19" d="M12 18H6V24H12V18Z" fill="#FF6BDD"/>
+<path id="Vector_20" d="M18 18H12V24H18V18Z" fill="#FF6BDD"/>
+<path id="Vector_21" d="M24 18H18V24H24V18Z" fill="#FF6BDD"/>
+<path id="Vector_22" d="M30 18H24V24H30V18Z" fill="#FF6BDD"/>
+<path id="Vector_23" d="M36 18H30V24H36V18Z" fill="#FF6BDD"/>
+<path id="Vector_24" d="M18 24H12V30H18V24Z" fill="#FF6BDD"/>
+<path id="Vector_25" d="M24 24H18V30H24V24Z" fill="#FF6BDD"/>
+<path id="Vector_26" d="M30 24H24V30H30V24Z" fill="#FF6BDD"/>
+<path id="Vector_27" d="M24 30H18V36H24V30Z" fill="#FF6BDD"/>
+</g>
+<defs>
+<clipPath id="clip0_0_48">
+<rect width="42" height="36" fill="white"/>
+</clipPath>
+</defs>
+</svg>
