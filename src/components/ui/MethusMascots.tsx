@@ -8,293 +8,537 @@ interface MascotProps {
   withEyes?: boolean;
 }
 
-function Eyes({
-  color = "#161514",
-  cx1 = 42,
-  cx2 = 58,
-  cy = 48,
-}: {
-  color?: string;
-  cx1?: number;
-  cx2?: number;
-  cy?: number;
-}) {
+const FIGMA_ASSET = {
+  // Base shapes (50:1882 Component: Shape + Puzzle Library)
+  shapeHandCyan: "/assets/figma/5234fbf20b4e93dd.svg",
+  shapeClawBlack: "/assets/figma/9ab98def8d6fddf7.svg",
+  shapeDomeLime: "/assets/figma/247f34ed934a62c5.svg",
+  shapeDropPink: "/assets/figma/e1e2819a11d26eb5.svg",
+  shapeBeanYellow: "/assets/figma/826a961e4055689f.svg",
+  shapeBeanBlue: "/assets/figma/d31cbdab6a9f5633.svg",
+  shapeFlowerPink: "/assets/figma/39073e224b6dd664.svg",
+  shapeWaveBlack: "/assets/figma/978b66dd13cb6548.svg",
+  shapeCubeCyan: "/assets/figma/bf4e72c3e719a78b.svg",
+
+  // Puzzles (50:1882 + screens)
+  puzzleCornerLime: "/assets/figma/2c604976dd605a14.svg",
+  puzzleCornerPink: "/assets/figma/e205f4ccc5337340.svg",
+  puzzleCornerCream: "/assets/figma/3a03f159bd88c8dd.svg",
+  puzzleEdgeYellow: "/assets/figma/f3ad8e1200dc4b91.svg",
+  puzzleEdgeCream: "/assets/figma/0242669f5221773c.svg",
+  puzzleLockPink: "/assets/figma/670e8777b92f255d.svg",
+  puzzleLockBlue: "/assets/figma/c79962a0a0c6950c.svg",
+  puzzleLockLime: "/assets/figma/26b8954c8c878fa0.svg",
+  puzzleMixLime: "/assets/figma/d5e15f4d1c619e84.svg",
+  puzzleMixYellow: "/assets/figma/f8f2e3797792d87c.svg",
+  puzzleMixCyan: "/assets/figma/3f2a53686fc27aca.svg",
+  puzzleSocketBlack: "/assets/figma/7ddeaa77df21df82.svg",
+
+  // Eyes overlays
+  eyesBlack: "/assets/figma/9a7a7cbfcfcf9e3e.svg",
+  eyesWhite: "/assets/figma/2560baf06974f8fd.svg",
+
+  // SV Dashboard 2x2 Puzzle Cluster (50:8 exact layers)
+  clusterTlCyan: "/assets/figma/0c879a86a3cc544b.svg",
+  clusterTrLime: "/assets/figma/61daad96d0acd077.svg",
+  clusterTrEyes: "/assets/figma/34caebbeaa296ee8.svg",
+  clusterBlCream: "/assets/figma/38fae5ddf9d5a8ed.svg",
+  clusterBlEyes: "/assets/figma/6ef3f8af144a3d3b.svg",
+  clusterBrPink: "/assets/figma/9c7af82301d15bba.svg",
+  clusterBrEyes: "/assets/figma/c80c647ea973a7c3.svg",
+  clusterPixelStarLime: "/assets/figma/f331b4dde352f1e7.svg",
+  clusterPixelHeartPink: "/assets/figma/d651a3132d59c112.svg",
+
+  // Doodles & pixel accents (51:3308 / 50:1033)
+  doodleBolt: "/assets/figma/2da2cfa158427b39.svg",
+  doodleSpark: "/assets/figma/8ea7f73782edce77.svg",
+  doodleSpring: "/assets/figma/97d772275691d569.svg",
+  pixelHeart: "/assets/figma/a320a303d5c31cbb.svg",
+  pixelStar: "/assets/figma/104905e762b2d1d7.svg",
+} as const;
+
+interface FigmaMascotLayerProps extends MascotProps {
+  src: string;
+  eyeTone?: "black" | "white" | "none";
+  eyeOffsetClass?: string;
+}
+
+function FigmaMascot({
+  src,
+  size = 84,
+  withEyes = true,
+  eyeTone = "black",
+  eyeOffsetClass = "inset-[20%]",
+  className = "",
+}: FigmaMascotLayerProps) {
+  const showEyes = withEyes && eyeTone !== "none";
+  const eyeSrc = eyeTone === "white" ? FIGMA_ASSET.eyesWhite : FIGMA_ASSET.eyesBlack;
+  const hasExplicitSizeClass = /\b(?:w-|h-|size-)/.test(className);
+
   return (
-    <g aria-hidden="true">
-      <circle cx={cx1} cy={cy} r="3.75" fill={color} />
-      <circle cx={cx2} cy={cy} r="3.75" fill={color} />
-    </g>
-  );
-}
-
-/** Shape Hand Cyan (50:1882) */
-export function MascotHandCyan({ className = "", size = 84, withEyes = true }: MascotProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M23 46V27a6 6 0 0 1 12 0v14h4V18a6 6 0 0 1 12 0v23h4V22a6 6 0 0 1 12 0v22h4V34a6 6 0 0 1 12 0v25c0 17-12 28-30 28S23 76 23 59V46Z"
-        fill="#35C8F4"
-      />
-      {withEyes && <Eyes color="#161514" cx1={43} cx2={59} cy={62} />}
-    </svg>
-  );
-}
-
-/** Shape Claw Black (50:1882) */
-export function MascotClawBlack({ className = "", size = 84, withEyes = true }: MascotProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M18 28c0-9 10-14 17-8l15 13 15-13c7-6 17-1 17 8v15c0 24-13 43-32 43S18 67 18 43V28Z"
-        fill="#161514"
-      />
-      {withEyes && <Eyes color="#FFFFFF" cx1={41} cx2={59} cy={55} />}
-    </svg>
-  );
-}
-
-/** Shape Dome Lime (50:1882) */
-export function MascotDomeLime({ className = "", size = 84, withEyes = true }: MascotProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M16 62c0-24 14-44 34-44s34 20 34 44v14c0 6-5 10-11 10H27c-6 0-11-4-11-10V62Z"
-        fill="#CBF71F"
-      />
-      {withEyes && <Eyes color="#161514" cx1={42} cx2={58} cy={55} />}
-    </svg>
-  );
-}
-
-/** Shape Drop Pink (50:1882) */
-export function MascotDropPink({ className = "", size = 84, withEyes = true }: MascotProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M50 12c6 0 34 32 34 51 0 15-15 26-34 26S16 78 16 63c0-19 28-51 34-51Z"
-        fill="#FF6BDD"
-      />
-      {withEyes && <Eyes color="#161514" cx1={42} cx2={58} cy={60} />}
-    </svg>
-  );
-}
-
-/** Shape Bean Yellow (50:1882) */
-export function MascotBeanYellow(props: MascotProps) {
-  return <MascotBean {...props} color="#FFD43B" />;
-}
-
-export function MascotBeanBlue(props: MascotProps) {
-  return <MascotBean {...props} color="#0864EB" eyeColor="#FFFFFF" />;
-}
-
-function MascotBean({ className = "", size = 84, withEyes = true, color, eyeColor }: MascotProps & { color: string; eyeColor?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M46 14c17-3 34 11 36 31 2 22-8 41-29 43-19 2-36-11-36-29 0-15 8-22 12-30 4-8 7-13 17-15Z"
-        fill={color}
-      />
-      {withEyes && <Eyes color={eyeColor} cx1={43} cx2={59} cy={53} />}
-    </svg>
-  );
-}
-
-/** Shape Flower Pink (50:1882) */
-export function MascotFlowerPink({ className = "", size = 84, withEyes = true }: MascotProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M50 12c10 0 16 8 18 14 7-1 18 4 20 14 2 9-4 17-9 21 3 8-1 19-10 23-8 4-16 0-19-5-3 5-11 9-19 5-9-4-13-15-10-23-5-4-11-12-9-21 2-10 13-15 20-14 2-6 8-14 18-14Z"
-        fill="#FF6BDD"
-      />
-      {withEyes && <Eyes color="#161514" cx1={42} cx2={58} cy={52} />}
-    </svg>
-  );
-}
-
-/** Shape Wave Black (50:1882) */
-export function MascotWaveBlack({ className = "", size = 84, withEyes = true }: MascotProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M16 56c0-20 15-36 34-36 12 0 19 8 24 8 6 0 10-4 10 8v28c0 12-10 22-22 22H36c-11 0-20-10-20-30Z"
-        fill="#161514"
-      />
-      {withEyes && <Eyes color="#FFFFFF" cx1={41} cx2={57} cy={56} />}
-    </svg>
-  );
-}
-
-/** Shape Cube Cyan (50:1882) */
-export function MascotCubeCyan({ className = "", size = 84, withEyes = true }: MascotProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M22 24c0-5 5-9 10-9h36c5 0 10 4 10 9v38c0 12-7 23-18 23h-4c-4 0-6-4-6-8s-2-8-6-8-6 4-6 8-2 8-6 8h-4c-11 0-18-11-18-23V24Z"
-        fill="#35C8F4"
-      />
-      {withEyes && <Eyes color="#161514" cx1={42} cx2={58} cy={47} />}
-    </svg>
-  );
-}
-
-/** Puzzle Lock Blue (50:1882 & Login 51:3308 & Exam 51:2079) */
-export function PuzzleLockBlue(props: MascotProps) {
-  return <PuzzleLock {...props} color="#2457D6" eyeColor="#FFFFFF" />;
-}
-
-export function PuzzleLockPink(props: MascotProps) {
-  return <PuzzleLock {...props} color="#FF6BDD" />;
-}
-
-function PuzzleLock({ className = "", size = 96, withEyes = true, color, eyeColor }: MascotProps & { color: string; eyeColor?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M36 24a10 10 0 1 1 20 0h16a8 8 0 0 1 8 8v14a10 10 0 1 1 0 20v14a8 8 0 0 1-8 8H56a10 10 0 1 1-20 0H20a8 8 0 0 1-8-8V66a10 10 0 1 1 0-20V32a8 8 0 0 1 8-8h16Z"
-        fill={color}
-      />
-      {withEyes && <Eyes color={eyeColor} cx1={40} cx2={56} cy={55} />}
-    </svg>
-  );
-}
-
-/** Puzzle Mix Yellow (50:1882 & Sign Up 51:3473 & Viva 50:885) */
-export function PuzzleMixYellow({ className = "", size = 96, withEyes = true }: MascotProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M38 22a11 11 0 1 1 22 0h14a8 8 0 0 1 8 8v15a11 11 0 1 1 0 22v11a8 8 0 0 1-8 8H24a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8h14Z"
-        fill="#FFD43B"
-      />
-      {withEyes && <Eyes color="#161514" cx1={42} cx2={58} cy={54} />}
-    </svg>
-  );
-}
-
-/** Puzzle Corner Lime (50:1882 & Kho đề 50:507) */
-export function PuzzleCornerLime({ className = "", size = 84, withEyes = true }: MascotProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M22 22h50a8 8 0 0 1 8 8v14a11 11 0 1 1 0 22v12a8 8 0 0 1-8 8H58a11 11 0 1 1-22 0H22a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8Z"
-        fill="#CBF71F"
-      />
-      {withEyes && <Eyes color="#161514" cx1={41} cx2={57} cy={52} />}
-    </svg>
-  );
-}
-
-const creamPuzzlePath = "M14 10h18a11 11 0 1 1 22 0h28a8 8 0 0 1 8 8v28a11 11 0 1 0 0 22v22a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V18a8 8 0 0 1 8-8Z";
-
-export function PuzzleCream({ className = "", size = 84, withEyes = true }: MascotProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 110 110" fill="none" className={className} aria-hidden="true">
-      <path d={creamPuzzlePath} fill="#FFF6E0" />
-      {withEyes && <Eyes cx1={40} cx2={56} cy={56} />}
-    </svg>
-  );
-}
-
-/** Puzzle 2x2 Cluster (50:8 Student Dashboard Hero Card) */
-export function PuzzleCluster2x2({ className = "", size = 210 }: { className?: string; size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 220 220"
-      fill="none"
-      className={className}
+    <span
+      className={`relative inline-block shrink-0 select-none ${className}`}
+      style={hasExplicitSizeClass ? undefined : { width: size, height: size }}
       aria-hidden="true"
     >
-      {/* TL Cyan */}
-      <g transform="translate(14, 9) rotate(-14 48 52)">
-        <path
-          d="M14 14h68a8 8 0 0 1 8 8v18a11 11 0 1 1 0 22v28a8 8 0 0 1-8 8H54a11 11 0 1 0-22 0H14a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8Z"
-          fill="#35C8F4"
-        />
-        <Eyes color="#161514" cx1={40} cx2={56} cy={54} />
-      </g>
-      {/* TR Lime */}
-      <g transform="translate(104, 18) rotate(11 48 52)">
-        <path
-          d="M12 14h72a8 8 0 0 1 8 8v68a8 8 0 0 1-8 8H62a11 11 0 1 1-22 0H12a8 8 0 0 1-8-8V62a11 11 0 1 0 0-22V22a8 8 0 0 1 8-8Z"
-          fill="#CBF71F"
-        />
-        <Eyes color="#161514" cx1={44} cx2={60} cy={54} />
-      </g>
-      {/* BL Cream */}
-      <g transform="translate(12, 108)">
-        <path
-          d={creamPuzzlePath}
-          fill="#FFF6E0"
-        />
-        <Eyes color="#161514" cx1={40} cx2={56} cy={56} />
-      </g>
-      {/* BR Pink */}
-      <g transform="translate(106, 108)">
-        <path
-          d="M12 10h28a11 11 0 1 0 22 0h22a8 8 0 0 1 8 8v72a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8V68a11 11 0 1 1 0-22V18a8 8 0 0 1 8-8Z"
-          fill="#FF6BDD"
-        />
-        <Eyes color="#161514" cx1={44} cx2={60} cy={56} />
-      </g>
-    </svg>
-  );
-}
-
-/** Doodles from 50:1033 */
-export function DoodleSpark({ className = "", size = 34, color = "#161514" }: { className?: string; size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M20 4C21.5 14 26 18.5 36 20C26 21.5 21.5 26 20 36C18.5 26 14 21.5 4 20C14 18.5 18.5 14 20 4Z"
-        stroke={color}
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-        fill="#FFF04A"
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        className="block h-full w-full object-contain"
       />
-    </svg>
+      {showEyes && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={eyeSrc}
+          alt=""
+          draggable={false}
+          className={`pointer-events-none absolute object-contain ${eyeOffsetClass}`}
+        />
+      )}
+    </span>
   );
 }
 
-export function DoodleBolt({ className = "", size = 34, color = "#161514" }: { className?: string; size?: number; color?: string }) {
+/** Shape Hand Cyan (Figma 50:1882) */
+export function MascotHandCyan(props: MascotProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M23 5L10 22h9l-2 13 13-17h-9l2-13Z"
-        stroke={color}
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-        fill="#CBF71F"
-      />
-    </svg>
+    <FigmaMascot
+      src={FIGMA_ASSET.shapeHandCyan}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[28%] h-[60%] w-[60%]"
+      {...props}
+    />
   );
 }
 
-export function DoodleSpring({ className = "", size = 40, color = "#161514" }: { className?: string; size?: number; color?: string }) {
+/** Shape Claw Black (Figma 50:1882) */
+export function MascotClawBlack(props: MascotProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M8 34c4-10 12-10 12-2 0 6-6 6-6 0 0-12 14-16 18-6 3 7-4 10-6 4-3-9 8-18 16-14"
-        stroke={color}
-        strokeWidth="2.6"
-        strokeLinecap="round"
-      />
-    </svg>
+    <FigmaMascot
+      src={FIGMA_ASSET.shapeClawBlack}
+      eyeTone="white"
+      eyeOffsetClass="left-[20%] top-[22%] h-[60%] w-[60%]"
+      {...props}
+    />
   );
 }
 
-/** Pixel Accent Dot-Star (used next to UI Kit headings & banners) */
-export function PixelStar({ className = "", size = 16, color = "#FF6BDD" }: { className?: string; size?: number; color?: string }) {
+/** Shape Dome Lime (Figma 50:1882) */
+export function MascotDomeLime(props: MascotProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <rect x="7" y="1" width="2" height="4" fill={color} />
-      <rect x="7" y="11" width="2" height="4" fill={color} />
-      <rect x="1" y="7" width="4" height="2" fill={color} />
-      <rect x="11" y="7" width="4" height="2" fill={color} />
-      <rect x="5" y="5" width="6" height="6" fill={color} />
-    </svg>
+    <FigmaMascot
+      src={FIGMA_ASSET.shapeDomeLime}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[22%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Shape Drop Pink (Figma 50:1882) */
+export function MascotDropPink(props: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.shapeDropPink}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[24%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Shape Bean Yellow (Figma 50:1882) */
+export function MascotBeanYellow(props: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.shapeBeanYellow}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[20%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Shape Bean Blue (Figma 51:3473 Sign Up) */
+export function MascotBeanBlue(props: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.shapeBeanBlue}
+      eyeTone="white"
+      eyeOffsetClass="left-[20%] top-[20%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Shape Flower Pink (Figma 50:1882) */
+export function MascotFlowerPink(props: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.shapeFlowerPink}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[20%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Shape Wave Black (Figma 50:1882) */
+export function MascotWaveBlack(props: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.shapeWaveBlack}
+      eyeTone="white"
+      eyeOffsetClass="left-[20%] top-[22%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Shape Cube Cyan (Figma 50:1882) */
+export function MascotCubeCyan(props: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.shapeCubeCyan}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[16%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Puzzle Lock Blue (Figma 50:1882 & Login 51:3308 & Exam 51:2079) */
+export function PuzzleLockBlue({ size = 96, ...props }: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.puzzleLockBlue}
+      size={size}
+      eyeTone="white"
+      eyeOffsetClass="left-[20%] top-[20%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Puzzle Lock Pink (Figma 50:1882) */
+export function PuzzleLockPink({ size = 96, ...props }: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.puzzleLockPink}
+      size={size}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[20%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Puzzle Lock Lime (Figma 50:8 & GV Dashboard 106:5) */
+export function PuzzleLockLime({ size = 96, ...props }: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.puzzleLockLime}
+      size={size}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[18%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Puzzle Mix Yellow (Figma 50:1882 & Sign Up 51:3473 & Viva 50:885) */
+export function PuzzleMixYellow({ size = 96, ...props }: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.puzzleMixYellow}
+      size={size}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[20%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Puzzle Mix Lime (Figma 50:507 Kho đề hero) */
+export function PuzzleMixLime({ size = 96, ...props }: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.puzzleMixLime}
+      size={size}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[18%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Puzzle Corner Lime (Figma 50:1882 & Kho đề 50:507) */
+export function PuzzleCornerLime(props: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.puzzleCornerLime}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[20%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Puzzle Corner Pink (Figma 50:507 Kho đề footer banner) */
+export function PuzzleCornerPink(props: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.puzzleCornerPink}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[20%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/** Puzzle Corner Cream (Figma 50:1882 & Tự luận 51:2742) */
+export function PuzzleCream(props: MascotProps) {
+  return (
+    <FigmaMascot
+      src={FIGMA_ASSET.puzzleCornerCream}
+      eyeTone="black"
+      eyeOffsetClass="left-[20%] top-[20%] h-[60%] w-[60%]"
+      {...props}
+    />
+  );
+}
+
+/**
+ * Puzzle 2x2 Cluster (Figma 50:8 Student Dashboard Hero Card)
+ * Exact multi-layer composition extracted from Figma node 50:236..50:320:
+ * - Floating lime pixel sparkle (left) & pink pixel heart (top-right)
+ * - Tilted cyan piece (-23deg) & tilted lime piece (+12deg)
+ * - Interlocking cream (bottom-left) & pink (bottom-right) pieces
+ */
+export function PuzzleCluster2x2({
+  className = "",
+  size = 240,
+}: {
+  className?: string;
+  size?: number;
+}) {
+  const scale = size / 270;
+  return (
+    <div
+      className={`relative shrink-0 select-none ${className}`}
+      style={{ width: size, height: Math.round(256 * scale) }}
+      aria-hidden="true"
+    >
+      <div
+        className="relative origin-top-left"
+        style={{
+          width: 270,
+          height: 256,
+          transform: `scale(${scale})`,
+        }}
+      >
+        {/* Pixel Lime Star (Figma 50:236) */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={FIGMA_ASSET.clusterPixelStarLime}
+          alt=""
+          draggable={false}
+          className="absolute left-[6px] top-[122px] h-[26px] w-[26px]"
+        />
+
+        {/* Pixel Pink Heart (Figma 50:255) */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={FIGMA_ASSET.clusterPixelHeartPink}
+          alt=""
+          draggable={false}
+          className="absolute left-[184px] top-[14px] h-[24px] w-[29px]"
+        />
+
+        {/* Top-Left Cyan Puzzle with built-in eyes (Figma 50:287, -23deg) */}
+        <div className="absolute left-[22px] top-[10px] h-[112px] w-[112px] -rotate-[23deg]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={FIGMA_ASSET.clusterTlCyan}
+            alt=""
+            draggable={false}
+            className="block h-full w-full object-contain"
+          />
+        </div>
+
+        {/* Top-Right Lime Puzzle + Eyes (Figma 50:297, +12deg) */}
+        <div className="absolute left-[138px] top-[44px] h-[112px] w-[96px] rotate-[12deg]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={FIGMA_ASSET.clusterTrLime}
+            alt=""
+            draggable={false}
+            className="block h-full w-full object-contain"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={FIGMA_ASSET.clusterTrEyes}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute left-[4px] top-[8px] h-[84px] w-[84px] object-contain"
+          />
+        </div>
+
+        {/* Bottom-Left Cream Puzzle + Eyes (Figma 50:307) */}
+        <div className="absolute left-[24px] top-[120px] h-[132px] w-[132px]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={FIGMA_ASSET.clusterBlCream}
+            alt=""
+            draggable={false}
+            className="block h-full w-full object-contain"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={FIGMA_ASSET.clusterBlEyes}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute left-[26px] top-[24px] h-[80px] w-[80px] object-contain"
+          />
+        </div>
+
+        {/* Bottom-Right Pink Puzzle + Eyes (Figma 50:317) */}
+        <div className="absolute left-[112px] top-[124px] h-[132px] w-[132px]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={FIGMA_ASSET.clusterBrPink}
+            alt=""
+            draggable={false}
+            className="block h-full w-full object-contain"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={FIGMA_ASSET.clusterBrEyes}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute left-[26px] top-[24px] h-[80px] w-[80px] object-contain"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Doodles from Figma 50:1033 / 51:3308 */
+export function DoodleSpark({
+  className = "",
+  size = 38,
+}: {
+  className?: string;
+  size?: number;
+  color?: string;
+}) {
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={FIGMA_ASSET.doodleSpark}
+      alt=""
+      draggable={false}
+      width={size}
+      height={size}
+      className={`inline-block shrink-0 select-none object-contain ${className}`}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    />
+  );
+}
+
+export function DoodleBolt({
+  className = "",
+  size = 38,
+}: {
+  className?: string;
+  size?: number;
+  color?: string;
+}) {
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={FIGMA_ASSET.doodleBolt}
+      alt=""
+      draggable={false}
+      width={size}
+      height={size}
+      className={`inline-block shrink-0 select-none object-contain ${className}`}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    />
+  );
+}
+
+export function DoodleSpring({
+  className = "",
+  size = 44,
+}: {
+  className?: string;
+  size?: number;
+  color?: string;
+}) {
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={FIGMA_ASSET.doodleSpring}
+      alt=""
+      draggable={false}
+      width={size}
+      height={size}
+      className={`inline-block shrink-0 select-none object-contain ${className}`}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** Pixel Accent Dot-Star (Figma 51:3308 / 50:8) */
+export function PixelStar({
+  className = "",
+  size = 24,
+}: {
+  className?: string;
+  size?: number;
+  color?: string;
+}) {
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={FIGMA_ASSET.pixelStar}
+      alt=""
+      draggable={false}
+      width={size}
+      height={size}
+      className={`inline-block shrink-0 select-none object-contain ${className}`}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** Pixel Heart (Figma 51:3308 / 50:8) */
+export function PixelHeart({
+  className = "",
+  size = 28,
+}: {
+  className?: string;
+  size?: number;
+}) {
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={FIGMA_ASSET.pixelHeart}
+      alt=""
+      draggable={false}
+      width={size}
+      height={Math.round((size * 36) / 42)}
+      className={`inline-block shrink-0 select-none object-contain ${className}`}
+      style={{ width: size, height: Math.round((size * 36) / 42) }}
+      aria-hidden="true"
+    />
   );
 }

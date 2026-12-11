@@ -1,11 +1,17 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpenText, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, BookOpenText, Clock, Loader2, X } from "lucide-react";
 import { authenticatedFetch } from "@/lib/services/ai-fetch";
 import { examImportTemplate, MAX_EXAM_IMPORT_BYTES, readExamImport } from "@/lib/services/exam-import";
 import type { VivaTurn, VivaView } from "@/lib/services/exam-viva";
 import { LatexText } from "@/components/ui/LatexText";
+import { MethusLogo } from "@/components/ui/MethusLogo";
+import {
+  ExamModeSelectView,
+  type PracticeMode,
+} from "@/components/exam/ExamModeSelectView";
 import {
   MascotBeanYellow,
   MascotClawBlack,
@@ -13,10 +19,10 @@ import {
   MascotDomeLime,
   MascotDropPink,
   MascotHandCyan,
-  PuzzleCornerLime,
+  PuzzleCornerPink,
   PuzzleCream,
   PuzzleLockBlue,
-  PuzzleLockPink,
+  PuzzleMixLime,
 } from "@/components/ui/MethusMascots";
 type Scoring = { multiple_choice: number; true_false: number; written: number };
 type Collection = "shared" | "private";
@@ -159,7 +165,20 @@ async function examRequest<T>(path: `/api/${string}`, data?: object): Promise<T>
   return payload as T;
 }
 
-export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
+function formatCountdown(seconds: number): string {
+  const safe = Math.max(0, seconds);
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export function ExamWorkspace({
+  lecturer,
+  focusedExamId,
+}: {
+  lecturer: boolean;
+  focusedExamId?: string;
+}) {
   const [list, setList] = useState<ExamList>({
     exams: [],
     banks: [],
@@ -175,6 +194,10 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
   const [scoringError, setScoringError] = useState("");
   const [importError, setImportError] = useState("");
   const [selectedCollection, setSelectedCollection] = useState<Collection | null>(null);
+  const [practiceMode, setPracticeMode] = useState<PracticeMode | null>(null);
+  const [chillQuestionIdx, setChillQuestionIdx] = useState(0);
+  const [chillSingleView, setChillSingleView] = useState(true);
+  const [remainingSeconds, setRemainingSeconds] = useState(60 * 60);
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
   const classes = list.classes ?? [];
 
@@ -205,19 +228,23 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
     });
   }, [execute]);
 
+  const open = useCallback(async (id: string) => {
+    setDetail(await examRequest(`/api/exams?exam=${id}`));
+    setAnswers({});
+    setScoringError("");
+  }, []);
+
   useEffect(() => {
+    if (focusedExamId) {
+      void execute(() => open(focusedExamId));
+      return;
+    }
     loadList();
-  }, [loadList]);
+  }, [execute, focusedExamId, loadList, open]);
 
   useEffect(() => {
     if (detail?.exam.id) detailHeadingRef.current?.focus();
   }, [detail?.exam.id]);
-
-  async function open(id: string) {
-    setDetail(await examRequest(`/api/exams?exam=${id}`));
-    setAnswers({});
-    setScoringError("");
-  }
 
   const exam = detail?.exam;
   const attempt = detail?.attempts[0];
@@ -336,6 +363,495 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
   const viva = detail?.vivaProgress;
   const vivaQuestion = viva?.current && questions.find((question) => question.id === viva.current?.itemId);
 
+  // Countdown timer for "Học thi nghiêm túc" (strict) mode
+  useEffect(() => {
+    if (!focusedExamId || practiceMode !== "strict" || stage !== "draft") return;
+    const timer = window.setInterval(() => {
+      setRemainingSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [focusedExamId, practiceMode, stage]);
+
+  const handleSelectMode = (mode: PracticeMode) => {
+    setPracticeMode(mode);
+    setChillQuestionIdx(0);
+    setChillSingleView(mode === "chill");
+    setRemainingSeconds(60 * 60);
+    if (!attempt && detail?.canWrite) {
+      change("start", { attemptId: crypto.randomUUID() });
+    }
+  };
+
+  // Dedicated full-screen student exam route (/sv/kip-thi/[examId])
+  if (focusedExamId && !lecturer) {
+    if (!detail || !exam) {
+      return (
+        <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#F8F9F4] px-4 text-[#161514]">
+          {error ? (
+            <div className="max-w-md rounded-[24px] border border-[#FCA5A5] bg-white p-6 text-center">
+              <p className="text-sm font-bold text-[#991B1B]">{error}</p>
+              <Link
+                href="/sv/kip-thi"
+                className="mt-4 inline-flex h-10 items-center rounded-full bg-[#161514] px-5 text-xs font-bold text-white"
+              >
+                Quay lại Kho đề
+              </Link>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-2.5 rounded-full border border-[#E9EAE5] bg-white px-5 py-3 text-sm font-bold text-[#55585C]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#161514]" />
+              Đang tải đề thi...
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const scoringSummary = `Trắc nghiệm ${exam.scoring.multiple_choice}đ · Đúng/Sai ${exam.scoring.true_false}đ · Tự luận ${exam.scoring.written}đ`;
+    const hasUnfinishedAttempt = Boolean(attempt && active);
+
+    // Show DOL THPT-style mode selection screen first
+    if (!practiceMode) {
+      return (
+        <ExamModeSelectView
+          examTitle={exam.title}
+          examCode={exam.code}
+          questionCount={detail.items.length}
+          scoringSummary={scoringSummary}
+          hasActiveAttempt={hasUnfinishedAttempt}
+          activeStageLabel={attempt ? statusLabel[attempt.status] ?? attempt.status : undefined}
+          busy={busy}
+          onSelectMode={handleSelectMode}
+          onResumeAttempt={() => setPracticeMode("chill")}
+        />
+      );
+    }
+
+    const isChillStepMode =
+      practiceMode === "chill" && stage === "draft" && chillSingleView && questions.length > 0;
+    const safeChillIdx = Math.min(chillQuestionIdx, Math.max(0, questions.length - 1));
+    const visibleQuestions = isChillStepMode ? [questions[safeChillIdx]] : questions;
+
+    return (
+      <div className="min-h-screen bg-[#F8F9F4] text-[#161514]">
+        {/* Focused Exam Top Bar */}
+        <header className="sticky top-0 z-30 border-b border-[#E9EAE5] bg-white/95 backdrop-blur-md">
+          <div className="mx-auto flex min-h-[68px] max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <Link
+                href="/sv/kip-thi"
+                title="Thoát về Kho đề"
+                aria-label="Thoát về Kho đề"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E9EAE5] bg-white text-[#161514] transition hover:border-[#161514] hover:bg-[#F8F9F4]"
+              >
+                <X className="h-5 w-5" />
+              </Link>
+              <div className="hidden shrink-0 sm:block">
+                <MethusLogo href="/sv/kip-thi" size="sm" />
+              </div>
+              <span className="hidden h-6 w-px bg-[#E9EAE5] sm:block" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold text-[#161514] sm:text-base">
+                  {exam.title}
+                </p>
+                <p className="truncate text-xs text-[#55585C]">
+                  {exam.code} · {scoringSummary}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <span
+                className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                  practiceMode === "chill"
+                    ? "bg-[#F2FFC4] text-[#161514]"
+                    : "bg-[#161514] text-[#CBF71F]"
+                }`}
+              >
+                {practiceMode === "chill" ? "Vừa học vừa chill" : "Học thi nghiêm túc"}
+              </span>
+
+              {practiceMode === "strict" && stage === "draft" && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E9EAE5] bg-[#FFF6E0] px-3.5 py-1.5 font-mono text-xs font-extrabold text-[#161514]">
+                  <Clock className="h-3.5 w-3.5" />
+                  {formatCountdown(remainingSeconds)}
+                </span>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:py-8">
+          <div className="space-y-6">
+            {error && (
+              <p
+                role="alert"
+                className="rounded-[16px] border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#991B1B]"
+              >
+                {error}
+              </p>
+            )}
+
+            {attempt && (
+              <ol aria-label="Các bước của kíp thi" className="flex flex-wrap gap-2">
+                {["Trắc nghiệm & Đúng/Sai", "Vấn đáp AI", "Tự luận", "Kết quả"].map((label, index) => (
+                  <li
+                    key={label}
+                    aria-current={index === progressStep ? "step" : undefined}
+                    className={`rounded-full px-4 py-1.5 text-xs font-bold ${
+                      index === progressStep
+                        ? "bg-[#CBF71F] text-[#161514]"
+                        : index < progressStep
+                          ? "bg-[#161514] text-white"
+                          : "border border-[#E9EAE5] bg-white text-[#55585C]"
+                    }`}
+                  >
+                    {index + 1}. {label}
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {!detail.canWrite && (
+              <p
+                role="status"
+                className="rounded-[16px] bg-[#FFF6E0] px-4 py-3 text-xs font-semibold text-[#161514]"
+              >
+                Máy chủ chưa cấu hình thao tác nộp bài hoặc cập nhật điểm.
+              </p>
+            )}
+
+            {!attempt && (
+              <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-6">
+                <ExamPreview items={detail.items} />
+                <button
+                  type="button"
+                  className={`mt-5 ${primaryBtn}`}
+                  disabled={busy || !detail.canWrite}
+                  onClick={() => change("start", { attemptId: crypto.randomUUID() })}
+                >
+                  Bắt đầu làm bài
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
+            {active && (
+              <div
+                className={`flex items-center justify-between gap-3 rounded-[24px] p-5 sm:p-7 ${
+                  stage === "draft"
+                    ? "bg-[#FFD43B]"
+                    : stage === "viva_completed"
+                      ? "bg-[#35C8F4]"
+                      : "bg-[#F2FFC4]"
+                }`}
+              >
+                <div>
+                  <h1 className="text-xl font-extrabold text-[#161514] sm:text-2xl">
+                    {stage === "draft"
+                      ? "Làm từng câu nhé!"
+                      : stage === "viva_completed"
+                        ? "Chặng cuối rồi!"
+                        : "Giải thích theo cách của bạn"}
+                  </h1>
+                  <p className="mt-1 text-sm text-[#161514]/85">
+                    {stage === "draft"
+                      ? "Trắc nghiệm và đúng/sai"
+                      : stage === "viva_completed"
+                        ? "Tự luận của kíp thi"
+                        : "Vấn đáp AI đa tầng"}
+                    {stage === "draft" && hasGroups && " · Mỗi nhóm đúng/sai chỉ có điểm khi đúng cả 5 ý."}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1" aria-hidden="true">
+                  {stage === "draft" ? (
+                    <>
+                      <MascotClawBlack className="h-12 w-12 sm:h-18 sm:w-18" />
+                      <PuzzleLockBlue className="h-12 w-12 sm:h-18 sm:w-18" />
+                    </>
+                  ) : stage === "viva_completed" ? (
+                    <>
+                      <MascotDomeLime className="h-12 w-12 sm:h-18 sm:w-18" />
+                      <PuzzleCream className="h-12 w-12 sm:h-18 sm:w-18" />
+                    </>
+                  ) : (
+                    <MascotHandCyan className="h-14 w-14 sm:h-20 sm:w-20" />
+                  )}
+                </div>
+              </div>
+            )}
+
+            {stage === "objective_submitted" && viva?.current && vivaQuestion && (
+              <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-5 sm:p-7">
+                <VivaQuestion
+                  key={viva.revision}
+                  progress={viva}
+                  question={vivaQuestion}
+                  selected={attempt?.objective_result?.items?.[vivaQuestion.id]?.selected}
+                  disabled={busy || !detail.canWrite}
+                  reload={() => void execute(() => open(exam.id))}
+                  submit={(answer, skip) =>
+                    change("viva_turn", {
+                      revision: viva.revision,
+                      itemId: vivaQuestion.id,
+                      tier: viva.current?.tier,
+                      answer,
+                      skip,
+                    })
+                  }
+                />
+              </div>
+            )}
+
+            {stage === "objective_submitted" && !viva?.current && (
+              <p role="status" className="rounded-[20px] border border-[#E9EAE5] bg-white p-5 text-sm">
+                Chưa tải được lượt vấn đáp. Tải lại trang để tiếp tục.
+              </p>
+            )}
+
+            {active && stage !== "objective_submitted" && (
+              <div className="grid gap-6 lg:grid-cols-[1fr_290px] lg:items-start">
+                <div className="space-y-4">
+                  {practiceMode === "chill" && stage === "draft" && questions.length > 1 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] border border-[#E9EAE5] bg-white px-4 py-3">
+                      <span className="text-xs font-bold text-[#55585C]">
+                        Chế độ hiển thị (Vừa học vừa chill):
+                      </span>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setChillSingleView(true)}
+                          className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                            chillSingleView
+                              ? "bg-[#CBF71F] text-[#161514]"
+                              : "bg-[#F8F9F4] text-[#55585C]"
+                          }`}
+                        >
+                          Làm từng câu 1
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setChillSingleView(false)}
+                          className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                            !chillSingleView
+                              ? "bg-[#CBF71F] text-[#161514]"
+                              : "bg-[#F8F9F4] text-[#55585C]"
+                          }`}
+                        >
+                          Xem toàn bộ đề
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {visibleQuestions.map((q) => (
+                    <fieldset
+                      key={q.id}
+                      id={`q-${q.id}`}
+                      className="min-w-0 space-y-4 rounded-[24px] border border-[#E9EAE5] bg-white p-5 sm:p-6"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-full bg-[#161514] px-3.5 py-1 text-xs font-bold text-[#CBF71F]">
+                          Câu {q.position}
+                        </span>
+                        <span className="text-xs font-semibold text-[#55585C]">
+                          {q.submission_type === "true_false"
+                            ? "Đúng / Sai"
+                            : q.submission_type === "written"
+                              ? "Tự luận"
+                              : "Trắc nghiệm"}
+                        </span>
+                      </div>
+                      <div className="text-sm leading-relaxed text-[#161514] sm:text-base">
+                        <LatexText text={q.problem_text} />
+                      </div>
+                      {stage === "draft" && q.submission_type === "true_false" && q.options && !Array.isArray(q.options) ? (
+                        <TrueFalseGroup
+                          questionId={q.id}
+                          statements={q.options.statements}
+                          selected={groupAnswer(answers[q.id])}
+                          disabled={busy}
+                          onPick={(label, value) =>
+                            setAnswers((current) => ({
+                              ...current,
+                              [q.id]: { ...groupAnswer(current[q.id]), [label]: value },
+                            }))
+                          }
+                        />
+                      ) : stage === "draft" ? (
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          {Array.isArray(q.options) &&
+                            q.options.map((o) => {
+                              const picked = answers[q.id] === o.label;
+                              return (
+                                <label
+                                  key={o.label}
+                                  className={`methus-choice flex gap-3 ${
+                                    picked
+                                      ? "border-[#161514] bg-[#161514] text-white"
+                                      : "hover:border-[var(--methus-olive)]"
+                                  }`}
+                                >
+                                  <input
+                                    type="radio"
+                                    name={q.id}
+                                    className="shrink-0 accent-[var(--methus-olive)]"
+                                    checked={picked}
+                                    onChange={() =>
+                                      setAnswers((a) => ({ ...a, [q.id]: o.label }))
+                                    }
+                                  />
+                                  <span
+                                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${
+                                      picked
+                                        ? "bg-[#CBF71F] text-[#161514]"
+                                        : "bg-[#F8F9F4] text-[#161514]"
+                                    }`}
+                                  >
+                                    {o.label}
+                                  </span>
+                                  <LatexText text={o.text} />
+                                </label>
+                              );
+                            })}
+                        </div>
+                      ) : (
+                        <textarea
+                          className={field}
+                          rows={4}
+                          aria-label={`Trả lời câu ${q.position}`}
+                          placeholder="Nhập lời giải chi tiết của bạn..."
+                          value={scalarAnswer(answers[q.id])}
+                          onChange={(event) =>
+                            setAnswers((a) => ({
+                              ...a,
+                              [q.id]: event.target.value,
+                            }))
+                          }
+                        />
+                      )}
+                    </fieldset>
+                  ))}
+
+                  {isChillStepMode && (
+                    <div className="flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        disabled={safeChillIdx <= 0}
+                        onClick={() => setChillQuestionIdx((i) => Math.max(0, i - 1))}
+                        className="methus-button methus-button-outline disabled:opacity-40"
+                      >
+                        ← Câu trước
+                      </button>
+                      <span className="text-xs font-bold text-[#55585C]">
+                        Câu {safeChillIdx + 1} / {questions.length}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safeChillIdx >= questions.length - 1}
+                        onClick={() =>
+                          setChillQuestionIdx((i) => Math.min(questions.length - 1, i + 1))
+                        }
+                        className="methus-button methus-button-outline disabled:opacity-40"
+                      >
+                        Câu tiếp →
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Sticky Question Navigator (Figma 51:2079) */}
+                <aside className="space-y-4 rounded-[24px] border border-[#E9EAE5] bg-white p-5 lg:sticky lg:top-[88px]">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-extrabold text-[#161514]">
+                      Bảng câu hỏi
+                    </h2>
+                    <span className="rounded-full bg-[#F2FFC4] px-2.5 py-0.5 text-xs font-bold text-[#161514]">
+                      {answeredCount}/{questions.length}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-2">
+                    {questions.map((q, idx) => {
+                      const val = answers[q.id];
+                      const stmts = groupStatements(q);
+                      const grp = groupAnswer(val);
+                      const isDone = stmts
+                        ? stmts.every(({ label }) => grp?.[label] != null)
+                        : Boolean(scalarAnswer(val).trim());
+                      const isCurrent = isChillStepMode && idx === safeChillIdx;
+
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => {
+                            if (isChillStepMode) {
+                              setChillQuestionIdx(idx);
+                            } else {
+                              document
+                                .getElementById(`q-${q.id}`)
+                                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                            }
+                          }}
+                          className={`flex h-9 items-center justify-center rounded-xl text-xs font-extrabold transition ${
+                            isCurrent
+                              ? "ring-2 ring-[#161514] bg-[#CBF71F] text-[#161514]"
+                              : isDone
+                                ? "bg-[#161514] text-[#CBF71F]"
+                                : "border border-[#E9EAE5] bg-[#F8F9F4] text-[#55585C] hover:border-[#161514]"
+                          }`}
+                        >
+                          {q.position}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    className={`w-full ${primaryBtn}`}
+                    disabled={
+                      busy ||
+                      !detail.canWrite ||
+                      (stage === "viva_completed" && answeredCount !== questions.length)
+                    }
+                    onClick={() =>
+                      change(stage === "draft" ? "objective" : "written", {
+                        answers: Object.fromEntries(
+                          questions.map((q) => [q.id, answerPayload(q, answers[q.id])])
+                        ),
+                      })
+                    }
+                  >
+                    {stage === "draft" ? "Nộp & sang Vấn đáp AI" : "Nộp bài Tự luận"}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </aside>
+              </div>
+            )}
+
+            {attempt && !active && (
+              <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-6">
+                <Result attempt={attempt} />
+                {attempt.status === "written_submitted" && !attempt.written_assessment && (
+                  <button
+                    type="button"
+                    className={`mt-4 ${primaryBtn}`}
+                    onClick={() => change("written")}
+                    disabled={busy || !detail.canWrite}
+                  >
+                    Thử lại đánh giá tự luận
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       <div>
@@ -437,7 +953,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                       <span className="mt-2 block text-xl font-extrabold">{subject.title}</span>
                       <span className={`mt-1 block text-sm ${selected ? "text-white/80" : "text-[var(--methus-muted)]"}`}>{subject.description}</span>
                     </span>
-                    {selected && <PuzzleCornerLime className="h-14 w-14 shrink-0 rotate-12 sm:h-20 sm:w-20" />}
+                    {selected && <PuzzleMixLime className="h-14 w-14 shrink-0 rotate-12 sm:h-20 sm:w-20" />}
                   </button>
                 );
               })}
@@ -497,19 +1013,28 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                       Trắc nghiệm {item.scoring.multiple_choice}đ · Đúng/sai {item.scoring.true_false}đ · Tự luận {item.scoring.written}đ
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-expanded={isSelected}
-                    aria-controls={isSelected ? "selected-exam" : undefined}
-                    onClick={() => {
-                      if (isSelected) detailHeadingRef.current?.focus();
-                      else void execute(() => open(item.id));
-                    }}
-                    className="methus-button methus-button-primary w-fit"
-                  >
-                    {lecturer ? "Xem kíp thi" : "Xem đề"} <ArrowRight size={16} aria-hidden="true" />
-                  </button>
+                  {lecturer ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-expanded={isSelected}
+                      aria-controls={isSelected ? "selected-exam" : undefined}
+                      onClick={() => {
+                        if (isSelected) detailHeadingRef.current?.focus();
+                        else void execute(() => open(item.id));
+                      }}
+                      className="methus-button methus-button-primary w-fit"
+                    >
+                      Xem kíp thi <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <Link
+                      href={`/sv/kip-thi/${item.id}`}
+                      className="methus-button methus-button-primary w-fit"
+                    >
+                      Làm bài <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
+                  )}
                 </article>
               );
             })}
@@ -901,8 +1426,8 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
             <p className="mt-1 text-sm text-[var(--methus-muted)]">Chọn môn bạn đang học và xem đề trước khi bắt đầu.</p>
           </div>
           <div className="flex shrink-0" aria-hidden="true">
-            <PuzzleLockPink size={62} />
-            <MascotCubeCyan size={62} />
+            <PuzzleCornerPink size={68} />
+            <MascotCubeCyan size={68} />
           </div>
         </section>
       )}

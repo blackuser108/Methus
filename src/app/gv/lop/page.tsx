@@ -12,6 +12,11 @@ import {
 } from "@/components/lecturer/ClassFormModal";
 import { Modal } from "@/components/ui/Modal";
 import {
+  MascotWaveBlack,
+  PixelHeart,
+  PuzzleCream,
+} from "@/components/ui/MethusMascots";
+import {
   type ClassModel,
   type CourseModel,
   getClassCodeLabel,
@@ -123,13 +128,13 @@ export default function LecturerClassesPage() {
 
   return (
     <LecturerShell onRefresh={() => void loadData()} isRefreshing={isLoading}>
-      <div className="space-y-5">
+      <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#111827]">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#161514] sm:text-4xl">
               Lớp học của tôi ({classes.length})
             </h1>
-            <p className="mt-0.5 text-sm text-[#6B7280]">
+            <p className="mt-1.5 text-sm text-[#55585C] sm:text-base">
               Quản lý sinh viên theo MSSV, bài tập, kíp thi và năng lực từng
               lớp.
             </p>
@@ -146,7 +151,7 @@ export default function LecturerClassesPage() {
               setEditingClass(null);
               setModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#142D23]"
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-[#161514] px-5 text-sm font-bold text-white transition hover:bg-[#3A3834]"
           >
             <Plus className="h-4 w-4" />
             Tạo lớp
@@ -155,70 +160,70 @@ export default function LecturerClassesPage() {
 
         {classes.length > 0 && (
           <div className="relative max-w-md">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#55585C]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm theo tên lớp, mã lớp, học phần, học kỳ..."
-              className="w-full rounded-xl border border-[#CFD8D3] bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-[#1B3B2E]"
+              className="h-12 w-full rounded-full border border-[#E9EAE5] bg-white pl-11 pr-4 text-sm text-[#161514] outline-none transition focus:border-[#161514]"
             />
           </div>
         )}
 
         {isLoading ? (
-          <div className="flex justify-center py-14">
-            <Loader2 className="h-7 w-7 animate-spin text-[#1B3B2E]" />
+          <div className="flex justify-center rounded-[24px] border border-[#E9EAE5] bg-white py-14">
+            <Loader2 className="h-7 w-7 animate-spin text-[#161514]" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E8E4] bg-white p-10 text-center text-sm text-[#6B7280]">
+          <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-10 text-center text-sm text-[#55585C]">
             {classes.length === 0
               ? 'Chưa có lớp học nào. Nhấn "Tạo lớp" để bắt đầu và thêm sinh viên bằng MSSV.'
               : "Không tìm thấy lớp học phù hợp."}
           </div>
         ) : (
-          <div className="grid gap-3.5 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             {filtered.map((cls) => {
               const studentCount = studentCountByClass[cls.id] ?? 0;
               const courseName = cls.course?.name.trim() ?? "";
               return (
                 <div
                   key={cls.id}
-                  className="flex flex-col justify-between rounded-2xl border border-[#E2E8E4] bg-white p-5 transition hover:border-[#1B3B2E]"
+                  className="flex flex-col justify-between rounded-[24px] border border-[#E9EAE5] bg-white p-6 transition hover:border-[#161514]"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <Link
                         href={`/gv/lop/${cls.id}`}
-                        className="text-base font-bold text-[#111827] hover:text-[#1B3B2E]"
+                        className="text-base font-extrabold text-[#161514] hover:underline"
                       >
                         Mã lớp: {getClassCodeLabel(cls)}
                         {courseName ? ` - Môn: ${courseName}` : ""}
                       </Link>
-                      <span className="shrink-0 rounded-full bg-[#EDF6ED] px-2.5 py-0.5 text-[11px] font-bold text-[#1B3B2E]">
+                      <span className="shrink-0 rounded-full bg-[#CBF71F] px-3 py-0.5 text-[11px] font-bold text-[#161514]">
                         {getClassStatusLabel(cls.status)}
                       </span>
                     </div>
-                    <div className="mt-2 space-y-1 text-xs text-[#374151]">
+                    <div className="mt-2.5 space-y-1 text-xs text-[#55585C]">
                       <p>
-                        <strong>Lớp:</strong> {cls.name}
+                        <strong className="text-[#161514]">Lớp:</strong> {cls.name}
                       </p>
                       <p>
-                        <strong>Học kì:</strong> {cls.semester}
+                        <strong className="text-[#161514]">Học kì:</strong> {cls.semester}
                         {cls.room ? ` • Phòng: ${cls.room}` : ""}
                       </p>
                       <p>
-                        <strong>Số sinh viên:</strong> {studentCount}
+                        <strong className="text-[#161514]">Số sinh viên:</strong> {studentCount}
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E2E8E4] pt-3">
+                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-[#E9EAE5] pt-4">
                     <Link
                       href={`/gv/lop/${cls.id}`}
-                      className="rounded-xl bg-[#EDF6ED] px-3.5 py-2 text-xs font-bold text-[#1B3B2E] transition hover:bg-[#DBEDDB]"
+                      className="inline-flex h-9 items-center rounded-full bg-[#CBF71F] px-4 text-xs font-bold text-[#161514] transition hover:bg-[#B7E010]"
                     >
-                      Mở lớp & Thêm sinh viên
+                      Mở lớp &amp; Thêm sinh viên
                     </Link>
                     <div className="flex items-center gap-1">
                       <button
@@ -227,7 +232,7 @@ export default function LecturerClassesPage() {
                           setEditingClass(cls);
                           setModalOpen(true);
                         }}
-                        className="rounded-lg p-2 text-[#50635D] hover:bg-[#F3F6F4] hover:text-[#1B3B2E]"
+                        className="rounded-full p-2 text-[#55585C] transition hover:bg-[#F8F9F4] hover:text-[#161514]"
                         title="Sửa lớp học"
                       >
                         <Edit3 className="h-4 w-4" />
@@ -235,7 +240,7 @@ export default function LecturerClassesPage() {
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(cls)}
-                        className="rounded-lg p-2 text-[#DC2626] hover:bg-[#FEF2F2]"
+                        className="rounded-full p-2 text-[#DC2626] transition hover:bg-[#FEF2F2]"
                         title="Xoá lớp học"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -247,6 +252,23 @@ export default function LecturerClassesPage() {
             })}
           </div>
         )}
+
+        {/* Bottom Cyan Mascot Banner (Figma 106:271) */}
+        <section className="relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-[24px] bg-[#35C8F4] px-7 py-7 sm:flex-row sm:items-center sm:px-10">
+          <div className="relative z-10">
+            <h2 className="text-xl font-extrabold text-[#161514] sm:text-2xl">
+              Quản lý lớp gọn gàng!
+            </h2>
+            <p className="mt-1.5 text-sm text-[#161514]/80">
+              Chọn bất kỳ lớp nào để quản lý sinh viên theo MSSV, giao bài tập và theo dõi năng lực.
+            </p>
+          </div>
+          <div className="relative z-10 flex shrink-0 items-center gap-2" aria-hidden="true">
+            <PixelHeart size={24} className="self-start mt-2" />
+            <MascotWaveBlack size={92} />
+            <PuzzleCream size={92} />
+          </div>
+        </section>
       </div>
 
       <ClassFormModal

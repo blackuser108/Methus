@@ -26,6 +26,16 @@ import { LecturerShell } from "@/components/lecturer/LecturerShell";
 import { Modal } from "@/components/ui/Modal";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
+  MascotDomeLime,
+  MascotDropPink,
+  MascotHandCyan,
+  PixelHeart,
+  PixelStar,
+  PuzzleCornerPink,
+  PuzzleLockBlue,
+  PuzzleMixYellow,
+} from "@/components/ui/MethusMascots";
+import {
   type AssignmentModel,
   type ClassModel,
   type ClassStudentModel,
@@ -379,24 +389,24 @@ export default function LecturerClassDetailPage() {
 
   return (
     <LecturerShell onRefresh={() => void loadData()} isRefreshing={isLoading}>
-      <div className="space-y-5">
+      <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <Link
               href="/gv/lop"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#50635D] hover:text-[#1B3B2E]"
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-[#55585C] transition hover:text-[#161514]"
             >
               <ArrowLeft className="h-4 w-4" />
               Quay lại danh sách lớp
             </Link>
-            <h1 className="mt-2 text-2xl font-extrabold text-[#111827]">
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#161514] sm:text-3xl">
               {classModel
                 ? `Mã lớp ${getClassCodeLabel(classModel)} — ${classModel.name}`
                 : "Chi tiết lớp học"}
             </h1>
             {classModel && (
-              <p className="text-sm text-[#6B7280]">
+              <p className="mt-1 text-sm text-[#55585C]">
                 HK {classModel.semester}
                 {classModel.course ? ` • ${classModel.course.name}` : ""}
                 {classModel.room ? ` • Phòng ${classModel.room}` : ""}
@@ -408,7 +418,7 @@ export default function LecturerClassDetailPage() {
             <button
               type="button"
               onClick={() => openAssignmentModal()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#142D23]"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#161514] px-5 text-sm font-bold text-white transition hover:bg-[#3A3834]"
             >
               <Plus className="h-4 w-4" />
               Tạo bài tập
@@ -416,8 +426,8 @@ export default function LecturerClassDetailPage() {
           )}
         </div>
 
-        {/* Sub-Tabs */}
-        <div className="flex gap-1 border-b border-[#E2E8E4]">
+        {/* Sub-Tabs (Figma 106:455 / 106:647 / 106:901) */}
+        <div className="flex flex-wrap gap-2">
           <TabButton
             active={activeTab === "students"}
             onClick={() => setActiveTab("students")}
@@ -439,22 +449,22 @@ export default function LecturerClassDetailPage() {
         </div>
 
         {isLoading ? (
-          <div className="flex justify-center py-14">
-            <Loader2 className="h-7 w-7 animate-spin text-[#1B3B2E]" />
+          <div className="flex justify-center rounded-[24px] border border-[#E9EAE5] bg-white py-14">
+            <Loader2 className="h-7 w-7 animate-spin text-[#161514]" />
           </div>
         ) : activeTab === "students" ? (
-          <div className="space-y-5">
+          <div className="space-y-6">
             {/* Add Students Card */}
-            <div className="rounded-2xl border border-[#E2E8E4] bg-white p-5">
+            <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-base font-bold text-[#111827]">
+                <h2 className="text-base font-extrabold text-[#161514]">
                   Thêm sinh viên vào lớp bằng MSSV
                 </h2>
                 <button
                   type="button"
                   disabled={isImportingExcel}
                   onClick={openStudentPicker}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8E4] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1B3B2E] transition hover:bg-[#EDF6ED]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#161514] bg-white px-4 text-xs font-bold text-[#161514] transition hover:bg-[#F2FFC4]"
                 >
                   <Search className="h-3.5 w-3.5" />
                   Tìm SV
@@ -464,19 +474,19 @@ export default function LecturerClassDetailPage() {
               {/* Quick single MSSV add */}
               <form
                 onSubmit={(e) => void handleQuickAddMssv(e)}
-                className="mt-3.5 flex gap-2"
+                className="mt-4 flex gap-2.5"
               >
                 <input
                   type="text"
                   value={quickMssv}
                   onChange={(e) => setQuickMssv(e.target.value)}
                   placeholder="Nhập MSSV (VD: 100001)..."
-                  className="flex-1 rounded-xl border border-[#CFD8D3] bg-[#F9FAFB] px-3.5 py-2 text-sm outline-none focus:border-[#1B3B2E] focus:bg-white"
+                  className="h-11 flex-1 rounded-full border border-[#E9EAE5] bg-[#F8F9F4] px-4 text-sm text-[#161514] outline-none transition focus:border-[#161514] focus:bg-white"
                 />
                 <button
                   type="submit"
                   disabled={addingMssv || !quickMssv.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3B2E] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#142D23] disabled:opacity-50"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#161514] px-5 text-sm font-bold text-white transition hover:bg-[#3A3834] disabled:opacity-50"
                 >
                   {addingMssv ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -488,7 +498,7 @@ export default function LecturerClassDetailPage() {
               </form>
 
               {/* Excel import + Template download */}
-              <div className="mt-3.5 grid gap-3 sm:grid-cols-[1fr_auto]">
+              <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
                 <input
                   ref={excelInputRef}
                   type="file"
@@ -500,9 +510,9 @@ export default function LecturerClassDetailPage() {
                   type="button"
                   disabled={isImportingExcel}
                   onClick={() => excelInputRef.current?.click()}
-                  className="flex items-center gap-3 rounded-2xl border border-[#B7D8BA] bg-[#EDF6ED] p-3.5 text-left transition hover:bg-[#E1F1E1] disabled:opacity-60"
+                  className="flex items-center gap-3.5 rounded-[20px] border border-[#CBF71F] bg-[#F2FFC4] p-4 text-left transition hover:bg-[#E7F9A9] disabled:opacity-60"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1B3B2E] text-white">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#161514] text-[#CBF71F]">
                     {isImportingExcel ? (
                       <Loader2 className="h-5 w-5 animate-spin" />
                     ) : (
@@ -510,10 +520,10 @@ export default function LecturerClassDetailPage() {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-[#1B3B2E]">
+                    <p className="text-sm font-extrabold text-[#161514]">
                       Nhập danh sách lớp bằng mã số sinh viên
                     </p>
-                    <p className="text-xs text-[#50635D]">
+                    <p className="text-xs text-[#55585C]">
                       {isImportingExcel
                         ? `Đang nhập ${importProgress.done}/${importProgress.total} MSSV...`
                         : "Chọn file Excel (.xlsx)"}
@@ -524,7 +534,7 @@ export default function LecturerClassDetailPage() {
                 <a
                   href="/templates/lecture_mssv.xlsx"
                   download="lecture_mssv.xlsx"
-                  className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-[#E2E8E4] bg-[#F7F9F7] px-5 py-3 text-xs font-bold text-[#1B3B2E] transition hover:bg-[#EDF6ED]"
+                  className="flex flex-col items-center justify-center gap-1 rounded-[20px] border border-[#E9EAE5] bg-[#F8F9F4] px-5 py-3 text-xs font-bold text-[#161514] transition hover:border-[#161514] hover:bg-[#F2FFC4]"
                 >
                   <Download className="h-5 w-5" />
                   Tải file mẫu
@@ -534,24 +544,24 @@ export default function LecturerClassDetailPage() {
 
             {/* Active Students */}
             <div>
-              <h3 className="mb-2.5 text-sm font-extrabold text-[#111827]">
+              <h3 className="mb-3 text-base font-extrabold text-[#161514]">
                 Sinh viên đang học ({activeStudents.length})
               </h3>
               {activeStudents.length === 0 ? (
-                <div className="rounded-2xl border border-[#E2E8E4] bg-white p-8 text-center text-sm text-[#6B7280]">
+                <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-8 text-center text-sm text-[#55585C]">
                   Chưa có sinh viên nào trong lớp.
                   <br />
                   Nhập file Excel MSSV hoặc nhấn &quot;Tìm SV&quot; để thêm sinh
                   viên.
                 </div>
               ) : (
-                <div className="divide-y divide-[#E2E8E4] overflow-hidden rounded-2xl border border-[#E2E8E4] bg-white">
+                <div className="divide-y divide-[#E9EAE5] overflow-hidden rounded-[24px] border border-[#E9EAE5] bg-white">
                   {activeStudents.map((item) => {
                     const stu = item.student;
                     return (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-3 px-4 py-3"
+                        className="flex items-center justify-between gap-3 px-5 py-3.5"
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <UserAvatar
@@ -560,10 +570,10 @@ export default function LecturerClassDetailPage() {
                             size="md"
                           />
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-bold text-[#111827]">
+                            <p className="truncate text-sm font-bold text-[#161514]">
                               {stu?.fullName ?? item.studentId}
                             </p>
-                            <p className="truncate text-xs text-[#6B7280]">
+                            <p className="truncate text-xs text-[#55585C]">
                               MSSV: {getStudentCodeText(stu)} - {stu?.email ?? ""}
                             </p>
                           </div>
@@ -572,7 +582,7 @@ export default function LecturerClassDetailPage() {
                           type="button"
                           onClick={() => void handleRemoveStudent(item)}
                           title="Xoá khỏi lớp"
-                          className="rounded-lg p-2 text-[#6B7280] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                          className="rounded-full p-2 text-[#55585C] transition hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                         >
                           <UserMinus className="h-4 w-4" />
                         </button>
@@ -586,22 +596,22 @@ export default function LecturerClassDetailPage() {
             {/* Inactive Students */}
             {inactiveStudents.length > 0 && (
               <div>
-                <h3 className="mb-2.5 text-sm font-extrabold text-[#6B7280]">
+                <h3 className="mb-2.5 text-sm font-extrabold text-[#55585C]">
                   Đã xoá / rút lớp ({inactiveStudents.length})
                 </h3>
-                <div className="divide-y divide-[#E2E8E4] overflow-hidden rounded-2xl border border-[#E2E8E4] bg-[#F9FAF9]">
+                <div className="divide-y divide-[#E9EAE5] overflow-hidden rounded-[24px] border border-[#E9EAE5] bg-[#F8F9F4]">
                   {inactiveStudents.map((item) => {
                     const stu = item.student;
                     return (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-3 px-4 py-3"
+                        className="flex items-center justify-between gap-3 px-5 py-3.5"
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-[#374151]">
+                          <p className="truncate text-sm font-semibold text-[#161514]">
                             {stu?.fullName ?? item.studentId}
                           </p>
-                          <p className="truncate text-xs text-[#6B7280]">
+                          <p className="truncate text-xs text-[#55585C]">
                             MSSV: {getStudentCodeText(stu)} • Trạng thái:{" "}
                             {item.status}
                           </p>
@@ -609,7 +619,7 @@ export default function LecturerClassDetailPage() {
                         <button
                           type="button"
                           onClick={() => void handleRestoreStudent(item)}
-                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#1B3B2E] hover:bg-[#EDF6ED]"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-[#161514] transition hover:bg-[#CBF71F]"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                           Khôi phục
@@ -620,11 +630,29 @@ export default function LecturerClassDetailPage() {
                 </div>
               </div>
             )}
+
+            {/* Bottom Lime-Pale Mascot Banner (Figma 106:455) */}
+            <section className="flex flex-col items-start justify-between gap-4 rounded-[24px] bg-[#F2FFC4] px-7 py-6 sm:flex-row sm:items-center sm:px-9">
+              <div>
+                <h3 className="text-lg font-extrabold text-[#161514]">
+                  Thêm sinh viên thật nhanh!
+                </h3>
+                <p className="mt-1 text-sm text-[#55585C]">
+                  Nhập hàng loạt bằng file Excel MSSV hoặc tìm kiếm sinh viên trực tiếp.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2" aria-hidden="true">
+                <PixelHeart size={22} />
+                <MascotDropPink size={80} />
+                <PuzzleMixYellow size={80} />
+                <PixelStar size={22} />
+              </div>
+            </section>
           </div>
         ) : activeTab === "assignments" ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {assignments.length === 0 ? (
-              <div className="rounded-2xl border border-[#E2E8E4] bg-white p-10 text-center text-sm text-[#6B7280]">
+              <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-10 text-center text-sm text-[#55585C]">
                 Chưa có bài tập nào. Nhấn &quot;Tạo bài tập&quot; để thêm mới.
               </div>
             ) : (
@@ -643,31 +671,31 @@ export default function LecturerClassDetailPage() {
                 return (
                   <div
                     key={assignment.id}
-                    className="flex flex-col gap-3 rounded-2xl border border-[#E2E8E4] bg-white p-4 transition hover:border-[#1B3B2E] sm:flex-row sm:items-center"
+                    className="flex flex-col gap-3 rounded-[24px] border border-[#E9EAE5] bg-white p-5 transition hover:border-[#161514] sm:flex-row sm:items-center"
                   >
-                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EDF6ED] text-sm font-extrabold text-[#1B3B2E]">
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#CBF71F] text-sm font-extrabold text-[#161514]">
                       {idx + 1}
                     </span>
                     <Link
                       href={`/gv/lop/${classId}/bai-tap/${assignment.id}`}
                       className="min-w-0 flex-1"
                     >
-                      <h3 className="text-base font-bold text-[#111827] hover:text-[#1B3B2E]">
+                      <h3 className="text-base font-extrabold text-[#161514] hover:underline">
                         {assignment.title}
                       </h3>
-                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-[#374151]">
+                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-[#55585C]">
                         <span>
-                          <strong>Điểm tối đa:</strong> {assignment.maxScore}
+                          <strong className="text-[#161514]">Điểm tối đa:</strong> {assignment.maxScore}
                         </span>
                         <span>
-                          <strong>Số câu hỏi:</strong> {cfg.questions.length}
+                          <strong className="text-[#161514]">Số câu hỏi:</strong> {cfg.questions.length}
                         </span>
                         <span>
-                          <strong>Bài nộp:</strong> {subCount}/
+                          <strong className="text-[#161514]">Bài nộp:</strong> {subCount}/
                           {activeStudents.length}
                         </span>
                         <span>
-                          <strong>Kíp thi:</strong> {scheduleText}
+                          <strong className="text-[#161514]">Kíp thi:</strong> {scheduleText}
                         </span>
                       </div>
                     </Link>
@@ -675,15 +703,15 @@ export default function LecturerClassDetailPage() {
                     <div className="flex shrink-0 items-center gap-1.5">
                       <Link
                         href={`/gv/lop/${classId}/bai-tap/${assignment.id}`}
-                        className="rounded-xl bg-[#EDF6ED] px-3 py-2 text-xs font-bold text-[#1B3B2E] hover:bg-[#DBEDDB]"
+                        className="rounded-full bg-[#CBF71F] px-4 py-2 text-xs font-bold text-[#161514] transition hover:bg-[#B7E010]"
                       >
-                        Kíp thi & Bài nộp
+                        Kíp thi &amp; Bài nộp
                       </Link>
                       <button
                         type="button"
                         onClick={() => openAssignmentModal(assignment)}
                         title="Sửa bài tập"
-                        className="rounded-lg p-2 text-[#50635D] hover:bg-[#F3F6F4] hover:text-[#1B3B2E]"
+                        className="rounded-full p-2 text-[#55585C] transition hover:bg-[#F8F9F4] hover:text-[#161514]"
                       >
                         <Edit3 className="h-4 w-4" />
                       </button>
@@ -691,7 +719,7 @@ export default function LecturerClassDetailPage() {
                         type="button"
                         onClick={() => void handleDeleteAssignment(assignment)}
                         title="Xoá bài tập"
-                        className="rounded-lg p-2 text-[#DC2626] hover:bg-[#FEF2F2]"
+                        className="rounded-full p-2 text-[#DC2626] transition hover:bg-[#FEF2F2]"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -700,50 +728,82 @@ export default function LecturerClassDetailPage() {
                 );
               })
             )}
+
+            {/* Bottom Pink-Soft Mascot Banner (Figma 106:647) */}
+            <section className="flex flex-col items-start justify-between gap-4 rounded-[24px] bg-[#FFD6F5] px-7 py-6 sm:flex-row sm:items-center sm:px-9">
+              <div>
+                <h3 className="text-lg font-extrabold text-[#161514]">
+                  Giao bài &amp; theo dõi tiến độ nộp bài!
+                </h3>
+                <p className="mt-1 text-sm text-[#161514]/80">
+                  Mở từng bài tập để chấm bài, xem vấn đáp AI và chốt điểm sinh viên.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2" aria-hidden="true">
+                <PuzzleCornerPink size={80} />
+                <MascotHandCyan size={80} />
+              </div>
+            </section>
           </div>
         ) : (
-          /* Analytics Tab */
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-[#E2E8E4] bg-white p-6">
-              <h2 className="text-base font-extrabold text-[#111827]">
-                Tổng quan:
+          /* Analytics Tab (Figma 106:901) */
+          <div className="space-y-5">
+            <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-6">
+              <h2 className="text-base font-extrabold text-[#161514]">
+                Tổng quan năng lực lớp
               </h2>
               <div className="mt-4 grid grid-cols-3 gap-4 text-center">
-                <div className="rounded-xl border border-[#E2E8E4] bg-[#F9FAF9] p-4">
-                  <p className="text-3xl font-extrabold text-[#1B3B2E]">
+                <div className="rounded-[20px] border border-[#E9EAE5] bg-[#F8F9F4] p-5">
+                  <p className="text-3xl font-extrabold text-[#161514]">
                     {activeStudents.length}
                   </p>
-                  <p className="mt-1 text-xs font-medium text-[#6B7280]">
+                  <p className="mt-1 text-xs font-semibold text-[#55585C]">
                     Sĩ số hiện tại
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2E8E4] bg-[#F9FAF9] p-4">
-                  <p className="text-3xl font-extrabold text-[#1B3B2E]">
+                <div className="rounded-[20px] border border-[#E9EAE5] bg-[#F8F9F4] p-5">
+                  <p className="text-3xl font-extrabold text-[#161514]">
                     {Math.round(completionRate * 100)}%
                   </p>
-                  <p className="mt-1 text-xs font-medium text-[#6B7280]">
+                  <p className="mt-1 text-xs font-semibold text-[#55585C]">
                     Tỉ lệ nộp bài
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E2E8E4] bg-[#F9FAF9] p-4">
-                  <p className="text-3xl font-extrabold text-[#1B3B2E]">
+                <div className="rounded-[20px] border border-[#E9EAE5] bg-[#F8F9F4] p-5">
+                  <p className="text-3xl font-extrabold text-[#161514]">
                     {avgScore == null ? "--" : avgScore.toFixed(1)}
                   </p>
-                  <p className="mt-1 text-xs font-medium text-[#6B7280]">
+                  <p className="mt-1 text-xs font-semibold text-[#55585C]">
                     Điểm TB
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#C9DEC2] bg-[#EDF6ED] p-5">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-[#1B3B2E]" />
-                <h3 className="text-sm font-extrabold text-[#1B3B2E]">
-                  Phân tích lớp học bằng AI
+            <div className="rounded-[24px] bg-[#CBF71F] px-6 py-4">
+              <div className="flex items-center gap-2.5">
+                <Sparkles className="h-5 w-5 text-[#161514]" />
+                <h3 className="text-sm font-extrabold text-[#161514]">
+                  Phân tích lớp học bằng AI · Tự động tổng hợp từ các bài nộp &amp; vấn đáp
                 </h3>
               </div>
             </div>
+
+            {/* Bottom Yellow Mascot Banner (Figma 106:901) */}
+            <section className="flex flex-col items-start justify-between gap-4 rounded-[24px] bg-[#FFD43B] px-7 py-6 sm:flex-row sm:items-center sm:px-9">
+              <div>
+                <h3 className="text-lg font-extrabold text-[#161514]">
+                  Nắm bắt lỗ hổng toàn lớp!
+                </h3>
+                <p className="mt-1 text-sm text-[#161514]/80">
+                  Theo dõi tỷ lệ hoàn thành và điểm trung bình để điều chỉnh bài giảng kịp thời.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2" aria-hidden="true">
+                <MascotDomeLime size={82} />
+                <PuzzleLockBlue size={82} />
+              </div>
+            </section>
           </div>
         )}
       </div>
@@ -944,10 +1004,11 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-2 border-b-[2.5px] px-4 py-2.5 text-sm font-bold transition ${active
-        ? "border-[#1B3B2E] text-[#1B3B2E]"
-        : "border-transparent text-[#6B7280] hover:text-[#111827]"
-        }`}
+      className={`inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-bold transition ${
+        active
+          ? "bg-[#161514] text-white"
+          : "border border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514] hover:text-[#161514]"
+      }`}
     >
       {icon}
       {label}
