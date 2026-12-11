@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpenText, Loader2 } from "lucide-react";
 import { authenticatedFetch } from "@/lib/services/ai-fetch";
+import { examImportTemplate, MAX_EXAM_IMPORT_BYTES, readExamImport } from "@/lib/services/exam-import";
 import type { VivaTurn, VivaView } from "@/lib/services/exam-viva";
 import { LatexText } from "@/components/ui/LatexText";
 import {
@@ -18,6 +19,8 @@ import {
   PuzzleLockPink,
 } from "@/components/ui/MethusMascots";
 type Scoring = { multiple_choice: number; true_false: number; written: number };
+type Collection = "shared" | "private";
+type ExamClass = { id: string; name: string };
 type Exam = {
   id: string;
   title: string;
@@ -25,8 +28,12 @@ type Exam = {
   subject: string;
   status: string;
   scoring: Scoring;
+  focus_item_ids?: string[];
+  visibility?: "assigned" | "shared" | "class";
+  class_id?: string | null;
 };
 type Bank = { id: string; title: string; code: string };
+type ExamList = { exams: Exam[]; banks: Bank[]; classes?: ExamClass[]; supportsExamScope?: boolean; canWrite?: boolean };
 type Choice = { label: string; text: string };
 type TrueFalse = "true" | "false";
 type GroupAnswer = Record<string, TrueFalse | null | undefined>;
@@ -61,8 +68,16 @@ type Detail = {
   attempts: Attempt[];
   vivaProgress: VivaView | null;
   canWrite: boolean;
+  canManage?: boolean;
+  supportsFocusConfig?: boolean;
 };
 
+const defaultScoring: Scoring = { multiple_choice: 4, true_false: 2, written: 4 };
+const scoringLabels: Record<keyof Scoring, string> = {
+  multiple_choice: "Trắc nghiệm",
+  true_false: "Đúng/Sai",
+  written: "Tự luận",
+};
 const SUBJECTS = [
   { id: "calculus_1", title: "Giải tích 1", description: "Giới hạn, đạo hàm và tích phân" },
   { id: "linear_algebra", title: "Đại số tuyến tính", description: "Ma trận, định thức và không gian vectơ" },
@@ -108,6 +123,26 @@ function answerPayload(question: Question, answer?: ExamAnswer) {
   return Object.fromEntries(statements.map(({ label }) => [label, selected?.[label] ?? null]));
 }
 
+function formScoring(form: FormData): Scoring | null {
+  const scoring = {
+    multiple_choice: Number(form.get("multiple_choice")),
+    true_false: Number(form.get("true_false")),
+    written: Number(form.get("written")),
+  };
+  const totalCents = Object.values(scoring).reduce((sum, value) => sum + Math.round(value * 100), 0);
+  return scoring.multiple_choice >= 0.01 && scoring.true_false >= 0.01 && scoring.written >= 0.03 && totalCents === 1000
+    ? scoring : null;
+}
+
+function downloadImportTemplate() {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(examImportTemplate(), null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "methus-mau-de.json";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 async function examRequest<T>(path: `/api/${string}`, data?: object): Promise<T> {
   const response = await authenticatedFetch(
     path,
@@ -125,7 +160,7 @@ async function examRequest<T>(path: `/api/${string}`, data?: object): Promise<T>
 }
 
 export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
-  const [list, setList] = useState<{ exams: Exam[]; banks: Bank[] }>({
+  const [list, setList] = useState<ExamList>({
     exams: [],
     banks: [],
   });
@@ -138,7 +173,10 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
   const [examFilter, setExamFilter] = useState("");
   const [listFailed, setListFailed] = useState(false);
   const [scoringError, setScoringError] = useState("");
+  const [importError, setImportError] = useState("");
+  const [selectedCollection, setSelectedCollection] = useState<Collection | null>(null);
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
+  const classes = list.classes ?? [];
 
   const execute = useCallback(async (work: () => Promise<void>) => {
     setBusy(true);
@@ -158,9 +196,8 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
     setListFailed(false);
     void execute(async () => {
       try {
-        const next = await examRequest<{ exams: Exam[]; banks: Bank[] }>("/api/exams");
+        const next = await examRequest<ExamList>("/api/exams");
         setList(next);
-        setSubjectFilter((current) => current ?? SUBJECTS.find((subject) => next.exams.some((item) => item.subject === subject.id))?.id ?? "");
       } catch (cause) {
         setListFailed(true);
         throw cause;
@@ -184,6 +221,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
 
   const exam = detail?.exam;
   const attempt = detail?.attempts[0];
+  const canManage = lecturer && detail?.canManage === true;
 
   function change(action: string, args: object = {}) {
     if (!exam) return;
@@ -194,6 +232,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
         attemptId: attempt?.id,
         ...args,
       });
+      if (action === "publish") setList(await examRequest<ExamList>("/api/exams"));
       await open(exam.id);
     });
   }
@@ -202,12 +241,9 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
     event.preventDefault();
     if (!exam) return;
     const form = new FormData(event.currentTarget);
-    const scoring = Object.fromEntries(
-      Object.keys(exam.scoring).map((key) => [key, Number(form.get(key))])
-    );
-    const totalCents = Object.values(scoring).reduce((sum, value) => sum + Math.round(value * 100), 0);
-    if (totalCents !== 1000) {
-      setScoringError("Tổng điểm của ba phần phải bằng 10.");
+    const scoring = formScoring(form);
+    if (!scoring) {
+      setScoringError("Kiểm tra điểm từng phần và tổng bằng 10.");
       return;
     }
     setScoringError("");
@@ -219,9 +255,52 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
         sourceId: exam.id,
         title: form.get("title"),
         code: form.get("code"),
+        classId: form.get("classId") ?? undefined,
         scoring,
       });
-      setList(await examRequest("/api/exams"));
+      setList(await examRequest<ExamList>("/api/exams"));
+      setSelectedCollection("private");
+      await open(examId);
+    });
+  }
+
+  function importExam(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const file = form.get("examFile");
+    const scoring = formScoring(form);
+    if (!scoring) {
+      setImportError("Kiểm tra điểm từng phần và tổng bằng 10.");
+      return;
+    }
+    if (!(file instanceof File) || !file.size || file.size > MAX_EXAM_IMPORT_BYTES) {
+      setImportError("Chọn một tệp JSON có dung lượng tối đa 150 KiB.");
+      return;
+    }
+    setImportError("");
+    const examId = crypto.randomUUID();
+    void execute(async () => {
+      let contents: unknown;
+      try {
+        contents = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+      } catch {
+        setImportError("Không đọc được tệp. Hãy kiểm tra cú pháp JSON.");
+        return;
+      }
+      const items = readExamImport(contents);
+      if (!items) {
+        setImportError("Tệp phải có đúng 13 câu theo mẫu và có đủ dữ liệu đề, đáp án, tiêu chí chấm.");
+        return;
+      }
+      await examRequest("/api/exams", {
+        action: "import", examId, items, scoring,
+        classId: form.get("classId"),
+        code: form.get("code"),
+        title: form.get("title"),
+        subject: form.get("subject"),
+      });
+      setList(await examRequest<ExamList>("/api/exams"));
+      setSelectedCollection("private");
       await open(examId);
     });
   }
@@ -235,9 +314,12 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
     detail?.items.filter(
       (q) => (stage === "viva_completed") === (q.submission_type === "written")
     ) ?? [];
-  const subjectExams = !lecturer && subjectFilter
-    ? list.exams.filter((item) => item.subject === subjectFilter)
-    : list.exams;
+  const collection = selectedCollection ?? (list.exams.some((item) => item.visibility === "shared") ? "shared" : "private");
+  const collectionExams = list.exams.filter((item) => (item.visibility === "shared") === (collection === "shared"));
+  const activeSubject = subjectFilter ?? SUBJECTS.find(({ id }) => collectionExams.some((item) => item.subject === id))?.id ?? "";
+  const subjectExams = !lecturer && activeSubject
+    ? collectionExams.filter((item) => item.subject === activeSubject)
+    : collectionExams;
   const shownExams = !lecturer && examFilter
     ? subjectExams.filter((item) => item.id === examFilter)
     : subjectExams;
@@ -267,6 +349,27 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
         </p>
       </div>
 
+      <div role="group" aria-label="Phạm vi kho đề" className="flex flex-wrap gap-2">
+        {([["shared", "Kho đề chung"], ["private", "Đề riêng theo lớp"]] as const).map(([scope, label]) => (
+          <button
+            key={scope}
+            type="button"
+            aria-pressed={collection === scope}
+            disabled={busy}
+            className={`methus-button methus-button-outline ${collection === scope ? "bg-[#CBF71F] font-bold" : ""}`}
+            onClick={() => {
+              setSelectedCollection(scope);
+              setSubjectFilter(null);
+              setExamFilter("");
+              setDetail(undefined);
+              setAnswers({});
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {error && (
         <p
           role="alert"
@@ -285,13 +388,42 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
         </div>
       )}
 
+      {lecturer && collection === "private" && list.supportsExamScope && (
+        <details className={card}>
+          <summary className="cursor-pointer text-base font-extrabold">Tải đề riêng lên</summary>
+          <form onSubmit={importExam} className="space-y-4 pt-2">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ExamNameFields />
+              <ClassPicker classes={classes} disabled={busy} />
+              <label className="block text-xs font-bold">
+                Môn học
+                <select name="subject" className={`mt-1.5 ${field}`}>
+                  {SUBJECTS.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+                </select>
+              </label>
+            </div>
+            <ScoringFields scoring={defaultScoring} />
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold">
+                Tệp đề JSON
+                <input name="examFile" type="file" accept=".json,application/json" className={`mt-1.5 ${field}`} required />
+              </label>
+              <p className="text-xs text-[var(--methus-muted)]">Thay nội dung trong mẫu. Giữ thứ tự 5 câu trắc nghiệm, 5 câu đúng/sai và 3 câu tự luận.</p>
+              <button type="button" className="methus-button methus-button-outline" onClick={downloadImportTemplate}>Tải mẫu JSON</button>
+            </div>
+            {importError && <p role="alert" className="text-sm font-semibold text-[#991B1B]">{importError}</p>}
+            <button className={primaryBtn} disabled={busy || !list.canWrite || classes.length === 0}>Tải lên và tạo kíp nháp</button>
+          </form>
+        </details>
+      )}
+
       {!lecturer && (
         <>
           <section className="space-y-3">
             <h2 className="text-base font-bold">Bước 1 · Chọn môn học</h2>
             <div role="group" aria-label="Lọc kho đề theo môn" className="grid gap-4 sm:grid-cols-2">
               {SUBJECTS.map((subject) => {
-                const selected = subjectFilter === subject.id;
+                const selected = activeSubject === subject.id;
                 return (
                   <button
                     key={subject.id}
@@ -328,7 +460,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-extrabold text-[#161514]">
             {lecturer
-              ? `Danh sách kíp thi (${list.exams.length})`
+              ? `Danh sách kíp thi (${shownExams.length})`
               : `Bước 3 · Danh sách đề (${shownExams.length})`}
           </h2>
         </div>
@@ -340,7 +472,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
         ) : shownExams.length === 0 ? (
           !busy && (
             <p className="methus-panel p-5 text-sm text-[var(--methus-muted)]">
-              {subjectFilter ? "Chưa có kíp thi mở cho môn này." : "Chưa có kíp thi trong tài khoản này."}
+              {activeSubject && !lecturer ? "Chưa có đề mở cho môn này." : collection === "private" ? "Chưa có đề riêng dành cho tài khoản này." : "Chưa có đề trong kho chung."}
             </p>
           )
         ) : (
@@ -348,6 +480,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
             {shownExams.map((item, index) => {
               const isSelected = detail?.exam.id === item.id;
               const subject = SUBJECTS.find((entry) => entry.id === item.subject)?.title;
+              const className = classes.find((entry) => entry.id === item.class_id)?.name;
               return (
                 <article key={item.id} className={`methus-panel flex flex-col justify-between gap-4 p-5 ${!lecturer && index === 0 ? "bg-[#F2FFC4]" : ""}`}>
                   <div>
@@ -359,6 +492,7 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                       </span>
                     </p>
                     <h3 className="mt-3 break-words text-lg font-bold leading-snug">{item.title}</h3>
+                    {className && <p className="mt-1 text-xs font-semibold">Lớp {className}</p>}
                     <p className="mt-2 text-sm text-[var(--methus-muted)]">
                       Trắc nghiệm {item.scoring.multiple_choice}đ · Đúng/sai {item.scoring.true_false}đ · Tự luận {item.scoring.written}đ
                     </p>
@@ -460,83 +594,55 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
             </p>
           )}
 
+          {(lecturer || !attempt) && <ExamPreview items={detail.items} />}
+
           {lecturer ? (
             <div className="space-y-5">
-              {exam.status === "published" && (
+              {exam.status === "published" && (canManage || exam.visibility === "shared") && (
                 <form
                   key={exam.id}
                   onSubmit={create}
                   className="space-y-3 rounded-[20px] bg-[#F8F9F4] p-5"
                 >
                   <h3 className="text-sm font-extrabold text-[#161514]">
-                    Tạo kíp từ đề này
+                    {list.supportsExamScope ? "Tạo đề riêng từ đề này" : "Tạo kíp từ đề này"}
                   </h3>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-xs font-bold text-[#161514]">
-                      Mã kíp
-                      <input name="code" className={`mt-1.5 ${field}`} required />
-                    </label>
-                    <label className="block text-xs font-bold text-[#161514]">
-                      Tên kíp
-                      <input
-                        name="title"
-                        className={`mt-1.5 ${field}`}
-                        required
-                      />
-                    </label>
+                    <ExamNameFields />
+                    {list.supportsExamScope && <ClassPicker classes={classes} disabled={busy} />}
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {Object.entries(exam.scoring).map(([kind, points]) => (
-                      <label
-                        key={kind}
-                        className="block text-xs font-bold text-[#161514]"
-                      >
-                        {
-                          (
-                            {
-                              multiple_choice: "Trắc nghiệm",
-                              true_false: "Đúng/Sai",
-                              written: "Tự luận",
-                            } as Record<string, string>
-                          )[kind]
-                        }
-                        <input
-                          type="number"
-                          name={kind}
-                          min="0.01"
-                          max="10"
-                          step="0.01"
-                          defaultValue={points}
-                          aria-describedby="scoring-rule"
-                          aria-invalid={scoringError ? true : undefined}
-                          className={`mt-1.5 ${field}`}
-                          required
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  <p id="scoring-rule" className="text-sm text-[var(--methus-muted)]">Điểm từng phần phải lớn hơn 0 và tổng bằng 10.</p>
+                  <ScoringFields scoring={exam.scoring} error={Boolean(scoringError)} />
                   {scoringError && <p role="alert" data-tone="error" className="text-sm font-semibold">{scoringError}</p>}
                   <button
                     className={primaryBtn}
-                    disabled={busy || !detail.canWrite}
+                    disabled={busy || !detail.canWrite || (list.supportsExamScope && classes.length === 0)}
                   >
                     Tạo kíp nháp
                   </button>
                 </form>
               )}
 
-              {exam.status === "draft" && (
+              {canManage && exam.status === "draft" && (
                 <button
                   className={primaryBtn}
                   disabled={busy || !detail.canWrite}
                   onClick={() => change("publish", { scoring: exam.scoring })}
                 >
-                  Phát hành kíp thi
+                  {exam.visibility === "class" ? "Phát hành cho lớp" : "Phát hành kíp thi"}
                 </button>
               )}
 
-              <form
+              {canManage && detail.supportsFocusConfig !== false && (
+                <FocusQuestionsForm
+                  key={`${exam.id}-${(exam.focus_item_ids ?? []).join(",")}`}
+                  items={detail.items.filter((q) => q.submission_type !== "written")}
+                  initialFocusIds={exam.focus_item_ids ?? []}
+                  disabled={busy || !detail.canWrite}
+                  onSave={(focusItemIds) => change("set_focus", { focusItemIds })}
+                />
+              )}
+
+              {canManage && (!exam.visibility || exam.visibility === "assigned") && <form
                 onSubmit={(event) => {
                   event.preventDefault();
                   change("enroll", {
@@ -555,9 +661,9 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                 >
                   Thêm vào kíp
                 </button>
-              </form>
+              </form>}
 
-              {detail.attempts.map((item) => (
+              {canManage && detail.attempts.map((item) => (
                 <section
                   key={item.id}
                   className="min-w-0 space-y-3 rounded-xl border border-[var(--methus-border)] bg-[var(--methus-bg)] p-4 sm:p-5"
@@ -804,6 +910,78 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
   );
 }
 
+function ExamNameFields() {
+  return (
+    <>
+      <label className="block text-xs font-bold">
+        Mã kíp
+        <input name="code" className={`mt-1.5 ${field}`} required />
+      </label>
+      <label className="block text-xs font-bold">
+        Tên kíp
+        <input name="title" className={`mt-1.5 ${field}`} required />
+      </label>
+    </>
+  );
+}
+
+function ClassPicker({ classes, disabled }: { classes: ExamClass[]; disabled: boolean }) {
+  return (
+    <label className="block text-xs font-bold">
+      Lớp được xem đề
+      <select name="classId" defaultValue="" disabled={disabled || !classes.length} required className={`mt-1.5 ${field}`}>
+        <option value="" disabled>{classes.length ? "Chọn lớp" : "Chưa có lớp đang hoạt động"}</option>
+        {classes.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function ScoringFields({ scoring, error }: { scoring: Scoring; error?: boolean }) {
+  const fields = Object.entries(scoringLabels) as [keyof Scoring, string][];
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {fields.map(([kind, label]) => (
+          <label key={kind} className="block text-xs font-bold">
+            {label}
+            <input
+              type="number" name={kind} min={kind === "written" ? "0.03" : "0.01"}
+              max="10" step="0.01" defaultValue={scoring[kind]} aria-invalid={error ? true : undefined}
+              className={`mt-1.5 ${field}`} required
+            />
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-[var(--methus-muted)]">Tổng điểm 10. Phần tự luận tối thiểu 0,03 điểm.</p>
+    </>
+  );
+}
+
+function ExamPreview({ items }: { items: Question[] }) {
+  if (items.length === 0) return null;
+  return (
+    <details className="rounded-[16px] bg-[#F8F9F4] p-4 text-sm">
+      <summary className="cursor-pointer font-bold">Xem nội dung đề ({items.length} câu)</summary>
+      <ol className="mt-3 list-decimal space-y-3 pl-6">
+        {items.map((item) => {
+          const options = Array.isArray(item.options) ? item.options : groupStatements(item);
+          return (
+            <li key={item.id} className="pl-1">
+              <LatexText text={item.problem_text} />
+              {options && <ul className="mt-1 space-y-1">
+                {options.map(({ label, text }) => (
+                  <li key={label}><LatexText text={text} prefix={label === "true" || label === "false" ? undefined : `${label}. `} /></li>
+                ))}
+              </ul>}
+            </li>
+          );
+        })}
+      </ol>
+    </details>
+  );
+}
+
 function TrueFalseGroup({ questionId, statements, selected, disabled, onPick }: {
   questionId: string;
   statements: Choice[];
@@ -878,6 +1056,9 @@ function VivaQuestion({ progress, question, selected, disabled, reload, submit }
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); if (!disabled && answer.trim()) submit(answer, false); }}>
       <p className="text-sm text-[var(--methus-muted)]" role="status">
+        {progress.selectionSummary && progress.selectionSummary.selectedCount < progress.selectionSummary.totalObjective
+          ? `Vấn đáp chọn lọc ${progress.selectionSummary.selectedCount}/${progress.selectionSummary.totalObjective} câu · `
+          : ""}
         Đã hoàn thành {progress.completedItems}/{progress.totalItems} câu · {progress.revision} lượt đã lưu
       </p>
       <fieldset className="min-w-0 space-y-3 rounded-xl border border-[var(--methus-border)] bg-[var(--methus-bg)] p-4 sm:p-5">
@@ -919,6 +1100,66 @@ function VivaQuestion({ progress, question, selected, disabled, reload, submit }
         <button type="button" className="methus-button" disabled={disabled} onClick={reload}>Tải lại lượt</button>
       </div>
     </form>
+  );
+}
+
+function FocusQuestionsForm({
+  items,
+  initialFocusIds,
+  disabled,
+  onSave,
+}: {
+  items: Question[];
+  initialFocusIds: string[];
+  disabled: boolean;
+  onSave: (focusItemIds: string[]) => void;
+}) {
+  const [selected, setSelected] = useState<string[]>(initialFocusIds);
+  const toggle = (id: string) =>
+    setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+
+  return (
+    <details className="rounded-[20px] bg-[#F8F9F4] p-4 text-sm">
+      <summary className="cursor-pointer font-extrabold text-[#161514]">
+        Câu trọng tâm ưu tiên vấn đáp ({selected.length}/{items.length} câu đã chọn)
+      </summary>
+      <p className="mt-2 text-xs text-[var(--methus-muted)]">
+        Mọi câu sinh viên làm sai/bỏ trống đều được hỏi. Với câu làm đúng, hệ thống ưu tiên câu trọng tâm trước khi xét tỉ lệ sai lịch sử và số kỹ năng áp dụng.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {items.map((item) => {
+          const checked = selected.includes(item.id);
+          return (
+            <label
+              key={item.id}
+              className={`flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                checked ? "border-[#161514] bg-[#F2FFC4]" : "border-[var(--methus-border)] bg-white"
+              }`}
+            >
+              <input
+                type="checkbox"
+                className="mt-0.5 accent-[var(--methus-olive)]"
+                checked={checked}
+                disabled={disabled}
+                onChange={() => toggle(item.id)}
+              />
+              <span className="min-w-0 flex-1">
+                <strong>Câu {item.position}.</strong>{" "}
+                <span className="line-clamp-1"><LatexText text={item.problem_text} /></span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className={`mt-3 ${primaryBtn}`}
+        disabled={disabled}
+        onClick={() => onSave(selected)}
+      >
+        Lưu câu trọng tâm
+      </button>
+    </details>
   );
 }
 

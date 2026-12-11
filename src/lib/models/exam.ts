@@ -22,6 +22,10 @@ export interface ExamQuestion {
   type: ExamQuestionType;
   /** Chủ đề ngắn hiển thị trên thẻ câu hỏi (VD: "GIỚI HẠN DẠNG 0/0") */
   topic?: string | null;
+  /** Giảng viên đánh dấu câu trọng tâm ưu tiên vấn đáp (A05, tương thích ngược) */
+  isFocus?: boolean;
+  /** Danh sách mã kiến thức/kỹ năng áp dụng (tùy chọn, dùng xếp hạng ưu tiên vấn đáp) */
+  skills?: string[];
 }
 
 export interface EssayQuestion {
@@ -132,6 +136,8 @@ export interface VivaExamItem {
   options: ExamOption[];
   expectedAnswer: string;
   studentStep1Summary: string;
+  /** Lý do câu này được chọn vào phiên vấn đáp chọn lọc (A05) */
+  selectionReasons?: string[];
 }
 
 export interface EssayGradeItem {
@@ -333,6 +339,8 @@ export function examQuestionToMap(q: ExamQuestion): Record<string, unknown> {
     question: q.question,
     ...(q.type === "trueFalse" ? { type: "trueFalse" } : {}),
     ...(q.topic && q.topic.trim() ? { topic: q.topic.trim() } : {}),
+    ...(q.isFocus === true ? { isFocus: true } : {}),
+    ...(Array.isArray(q.skills) && q.skills.length > 0 ? { skills: q.skills } : {}),
     options: q.options.map(examOptionToMap),
   };
 }
@@ -358,6 +366,10 @@ export function examQuestionFromMap(
       ? "trueFalse"
       : "singleChoice";
 
+  const rawSkills = Array.isArray(map.skills)
+    ? map.skills.map((s) => String(s).trim()).filter(Boolean)
+    : undefined;
+
   return {
     number:
       typeof map.number === "number"
@@ -367,6 +379,8 @@ export function examQuestionFromMap(
     options,
     type: inferredType,
     topic: map.topic != null ? String(map.topic) : null,
+    isFocus: map.isFocus === true || map.is_focus === true,
+    ...(rawSkills && rawSkills.length > 0 ? { skills: rawSkills } : {}),
   };
 }
 

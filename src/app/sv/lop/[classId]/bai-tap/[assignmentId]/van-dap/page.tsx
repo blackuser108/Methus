@@ -230,6 +230,7 @@ export default function StudentExamInterviewPage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               action: "init",
+              assignmentId: a.id,
               assignmentTitle: a.title,
               questions: resolvedQs,
               answers: quiz?.answers ?? {},
@@ -306,6 +307,7 @@ export default function StudentExamInterviewPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "init",
+            assignmentId: a.id,
             assignmentTitle: a.title,
             questions: finalQs,
             answers: existingDraft.answers,

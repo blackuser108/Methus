@@ -15,7 +15,8 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 interface GradeRequestBody {
-  studentName: string;
+  /** Không gửi lên Gemini (chỉ giữ tùy chọn để tương thích ngược client cũ) */
+  studentName?: string;
   assignmentTitle: string;
   objectiveScore: number;
   objectiveMaxScore: number;
@@ -26,6 +27,14 @@ interface GradeRequestBody {
   essayAnswers: EssaySubmissionItem[];
   vivaRecords: InterviewQuestionRecord[];
   vivaUnderstandingPct?: number | null;
+}
+
+function scrubPiiForAi(text: string): string {
+  return text
+    .replace(/\b(h[oọ]\s*(v[aà]\s*)?t[eê]n|full\s*name|mssv|m[aã]\s*s[oố]\s*sinh\s*vi[eê]n|student\s*id|sinh\s*vi[eê]n|email|cccd|cmnd)\s*[:：][^\n]*/gi, "[đã ẩn thông tin cá nhân]")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email đã ẩn]")
+    .replace(/(?<!\d)(?:\+?84|0)(?:[\s.-]?\d){9,10}(?!\d)/g, "[sđt đã ẩn]")
+    .replace(/(?<![\d.])\d{8,12}(?![\d.])/g, "[mã số đã ẩn]");
 }
 
 function roundScore(val: number, max: number): number {
@@ -232,12 +241,10 @@ function buildFallbackGrade(body: GradeRequestBody): {
     });
   });
 
-  const firstName =
-    body.studentName.trim().split(/\s+/).slice(-1)[0] || "Sinh viên";
   const strongClause =
     strongNotes.length > 0
-      ? `${firstName} nắm tốt ${strongNotes.join(" và ")}.`
-      : `${firstName} đã hoàn thành các phần thi theo quy định.`;
+      ? `Sinh viên nắm tốt ${strongNotes.join(" và ")}.`
+      : "Sinh viên đã hoàn thành các phần thi theo quy định.";
   const weakClause =
     weakNotes.length > 0
       ? ` Cần rèn lại ${weakNotes.join("; ")}.`
@@ -274,20 +281,20 @@ export async function POST(request: Request) {
           const ans = body.essayAnswers.find(
             (a) => a.questionNumber === eq.number
           );
-          return `- Câu ${eq.number} (${eq.maxPoints}đ): ${eq.question}\n  Bản OCR SV xác nhận: ${ans?.ocrText || "(Chưa nộp)"}`;
+          return `- Câu ${eq.number} (${eq.maxPoints}đ): ${scrubPiiForAi(eq.question)}\n  Bản OCR SV xác nhận: ${scrubPiiForAi(ans?.ocrText || "(Chưa nộp)")}`;
         })
         .join("\n");
 
       const vivaBlock = (body.vivaRecords ?? [])
         .map(
           (r) =>
-            `- Vấn đáp ${r.number}: ${r.question} | SV trả lời: ${r.studentAnswer || "(Trống)"} | AI nhận xét: ${r.aiFeedback || ""}`
+            `- Vấn đáp ${r.number}: ${scrubPiiForAi(r.question)} | SV trả lời: ${scrubPiiForAi(r.studentAnswer || "(Trống)")} | AI nhận xét: ${scrubPiiForAi(r.aiFeedback || "")}`
         )
         .join("\n");
 
       const prompt = `Bạn là trợ lý chấm điểm cho Giảng viên đại học trên nền tảng Methus.
-Sinh viên: ${body.studentName}
-Đề thi: ${body.assignmentTitle}
+Thí sinh: ẩn danh (không sử dụng thông tin cá nhân)
+Đề thi: ${scrubPiiForAi(body.assignmentTitle)}
 1. Phần Trắc nghiệm & Đúng/Sai (đã khóa): ${body.objectiveScore}/${body.objectiveMaxScore}đ
 2. Phần Vấn đáp AI (tối đa ${body.vivaMaxScore}đ, Hiểu bản chất ${body.vivaUnderstandingPct ?? "--"}%):
 ${vivaBlock || "(Không có)"}

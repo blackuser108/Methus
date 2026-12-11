@@ -68,3 +68,14 @@ Chi tiết bảng quy tắc Tầng 3, kết quả đánh giá offline trên tậ
 Gửi `verify_type: "condition"` để đối chiếu tập nghiệm thực bằng SymPy. `problem_spec.variable` là tên tham số (mặc định `m`) và `problem_spec.condition` là điều kiện đối chiếu nếu có. Ví dụ `m^2 - 4 != 0`, `m ≠ -2 và m ≠ 2` và `m ∈ ℝ \ {-2,2}` mô tả cùng một tập. Khi đáp số chuẩn và điều kiện đối chiếu mâu thuẫn, kết quả là `unverifiable`.
 
 Tự động kiểm phương trình và bất đẳng thức đa thức một tham số, tối đa bậc bốn, khoảng thực, tập điểm hữu hạn và phần bù trong tập số thực. Với phân thức theo tham số, nhiều tham số hoặc nội dung không đọc được, dịch vụ trả `unverifiable`. Kho vấn đáp dùng các câu điều kiện đã đối chiếu trước cho Tầng 2–3 của chủ đề này.
+
+## 7. Bổ sung A05: Cô lập tiến trình SymPy và ổn định đầu ra
+Chỉ bổ sung tương thích ngược, không đổi hoặc xóa trường cũ.
+
+- **Cô lập quá giờ SymPy (`sympy_runner.py`):** Mọi lời gọi kiểm toán SymPy mặc định chạy trong tiến trình con riêng (`SYMPY_ISOLATION=process`) giao tiếp qua ống dẫn stdio JSON (không cần `/dev/shm`, chạy đồng nhất trên Windows và Vercel Serverless `ai-service/app.py`). Khi gặp biểu thức nặng vượt `SYMPY_TIMEOUT_SEC`, tiến trình con bị ngắt dứt điểm (`kill`) để không làm nghẽn request tiếp theo, API trả HTTP `200`, `ok: true`, `overall_status: "unverifiable"`, `is_final_equivalent: null`, `parse_error: "SymPy timeout"`.
+- **`GET /v1/meta`** bổ sung trường tùy chọn `sympy_isolation_mode` (`"process"` hoặc `"thread"`).
+- **Nhất quán đầu ra chưa xác minh / dự phòng:**
+  - `/v1/verify/sympy`: mọi ca `overall_status: "unverifiable"` đều có `is_final_equivalent: null` và `parse_error` rõ lý do.
+  - `/v1/viva/generate`: khi dùng dự phòng luôn ghi `tier1.source: "template_fallback"` / `tier2.source: "verified_bank_fallback"` kèm `fallback_reason` không rỗng.
+  - `/v1/viva/evaluate`: ca chưa xác minh luôn trả `verdict: "unverifiable"` và `normalized_score: null`; không quy thành 0 điểm.
+- Chi tiết kết quả hồi quy hai môn và hướng dẫn chạy một lệnh: [A05_REPORT.md](A05_REPORT.md).
