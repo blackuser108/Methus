@@ -25,6 +25,7 @@ type Exam = {
   subject: string;
   status: string;
   scoring: Scoring;
+  focus_item_ids?: string[];
 };
 type Bank = { id: string; title: string; code: string };
 type Choice = { label: string; text: string };
@@ -61,6 +62,7 @@ type Detail = {
   attempts: Attempt[];
   vivaProgress: VivaView | null;
   canWrite: boolean;
+  supportsFocusConfig?: boolean;
 };
 
 const SUBJECTS = [
@@ -536,6 +538,16 @@ export function ExamWorkspace({ lecturer }: { lecturer: boolean }) {
                 </button>
               )}
 
+              {detail.supportsFocusConfig !== false && (
+                <FocusQuestionsForm
+                  key={`${exam.id}-${(exam.focus_item_ids ?? []).join(",")}`}
+                  items={detail.items.filter((q) => q.submission_type !== "written")}
+                  initialFocusIds={exam.focus_item_ids ?? []}
+                  disabled={busy || !detail.canWrite}
+                  onSave={(focusItemIds) => change("set_focus", { focusItemIds })}
+                />
+              )}
+
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -878,6 +890,9 @@ function VivaQuestion({ progress, question, selected, disabled, reload, submit }
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); if (!disabled && answer.trim()) submit(answer, false); }}>
       <p className="text-sm text-[var(--methus-muted)]" role="status">
+        {progress.selectionSummary && progress.selectionSummary.selectedCount < progress.selectionSummary.totalObjective
+          ? `Vấn đáp chọn lọc ${progress.selectionSummary.selectedCount}/${progress.selectionSummary.totalObjective} câu · `
+          : ""}
         Đã hoàn thành {progress.completedItems}/{progress.totalItems} câu · {progress.revision} lượt đã lưu
       </p>
       <fieldset className="min-w-0 space-y-3 rounded-xl border border-[var(--methus-border)] bg-[var(--methus-bg)] p-4 sm:p-5">
@@ -919,6 +934,66 @@ function VivaQuestion({ progress, question, selected, disabled, reload, submit }
         <button type="button" className="methus-button" disabled={disabled} onClick={reload}>Tải lại lượt</button>
       </div>
     </form>
+  );
+}
+
+function FocusQuestionsForm({
+  items,
+  initialFocusIds,
+  disabled,
+  onSave,
+}: {
+  items: Question[];
+  initialFocusIds: string[];
+  disabled: boolean;
+  onSave: (focusItemIds: string[]) => void;
+}) {
+  const [selected, setSelected] = useState<string[]>(initialFocusIds);
+  const toggle = (id: string) =>
+    setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+
+  return (
+    <details className="rounded-[20px] bg-[#F8F9F4] p-4 text-sm">
+      <summary className="cursor-pointer font-extrabold text-[#161514]">
+        Câu trọng tâm ưu tiên vấn đáp ({selected.length}/{items.length} câu đã chọn)
+      </summary>
+      <p className="mt-2 text-xs text-[var(--methus-muted)]">
+        Mọi câu sinh viên làm sai/bỏ trống đều được hỏi. Với câu làm đúng, hệ thống ưu tiên câu trọng tâm trước khi xét tỉ lệ sai lịch sử và số kỹ năng áp dụng.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {items.map((item) => {
+          const checked = selected.includes(item.id);
+          return (
+            <label
+              key={item.id}
+              className={`flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                checked ? "border-[#161514] bg-[#F2FFC4]" : "border-[var(--methus-border)] bg-white"
+              }`}
+            >
+              <input
+                type="checkbox"
+                className="mt-0.5 accent-[var(--methus-olive)]"
+                checked={checked}
+                disabled={disabled}
+                onChange={() => toggle(item.id)}
+              />
+              <span className="min-w-0 flex-1">
+                <strong>Câu {item.position}.</strong>{" "}
+                <span className="line-clamp-1"><LatexText text={item.problem_text} /></span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className={`mt-3 ${primaryBtn}`}
+        disabled={disabled}
+        onClick={() => onSave(selected)}
+      >
+        Lưu câu trọng tâm
+      </button>
+    </details>
   );
 }
 

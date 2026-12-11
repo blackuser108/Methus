@@ -1,12 +1,100 @@
 import { NextResponse } from "next/server";
 import { evaluateEvidence, mapAssessment, type GradingContext } from "@/lib/services/exam-assessment";
-import { assessVivaTurn, formatVivaPrompt, readVivaInput, vivaView, VivaUnavailable, type VivaState } from "@/lib/services/exam-viva";
+import {
+  assessVivaTurn,
+  formatVivaPrompt,
+  planExamVivaItems,
+  readVivaInput,
+  vivaView,
+  VivaUnavailable,
+  type VivaState,
+} from "@/lib/services/exam-viva";
+import { computeHistoricalErrorRates, type HistoricalErrorStat } from "@/lib/services/viva-selection.mjs";
 import { getServiceClient, requireSession } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const reply = (error: string, status: number) => NextResponse.json({ error }, { status });
+
+type ExamSessionRow = {
+  id: string;
+  code: string;
+  title: string;
+  subject: string;
+  status: string;
+  scoring: Record<string, number>;
+  lecturer_id: string;
+  focus_item_ids?: string[];
+};
+
+function isMissingSchemaFeature(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const code = error.code ?? "";
+  const msg = error.message ?? "";
+  return code === "42703" || code === "42883" || code === "PGRST202" || code === "PGRST204" ||
+    /focus_item_ids|p_selected_items|methus_exam_set_focus/i.test(msg);
+}
+
+async function loadExamSession(
+  client: NonNullable<Awaited<ReturnType<typeof requireSession>>["client"]>,
+  examId: string
+): Promise<{ data: ExamSessionRow | null; error: unknown; supportsSelectiveDb: boolean }> {
+  const withFocus = await client
+    .from("methus_exam_sessions")
+    .select("id,code,title,subject,status,scoring,lecturer_id,focus_item_ids")
+    .eq("id", examId)
+    .maybeSingle();
+  if (!withFocus.error) {
+    return {
+      data: withFocus.data as ExamSessionRow | null,
+      error: null,
+      supportsSelectiveDb: true,
+    };
+  }
+  if (!isMissingSchemaFeature(withFocus.error)) {
+    return { data: null, error: withFocus.error, supportsSelectiveDb: false };
+  }
+  const legacy = await client
+    .from("methus_exam_sessions")
+    .select("id,code,title,subject,status,scoring,lecturer_id")
+    .eq("id", examId)
+    .maybeSingle();
+  return {
+    data: legacy.data ? { ...(legacy.data as ExamSessionRow), focus_item_ids: [] } : null,
+    error: legacy.error,
+    supportsSelectiveDb: false,
+  };
+}
+
+async function loadHistoricalExamErrors(
+  service: NonNullable<ReturnType<typeof getServiceClient>>,
+  examId: string,
+  excludeAttemptId: string
+): Promise<Record<string, HistoricalErrorStat>> {
+  try {
+    const { data, error } = await service
+      .from("methus_exam_attempts")
+      .select("id,objective_result")
+      .eq("exam_id", examId)
+      .neq("id", excludeAttemptId)
+      .not("objective_result", "is", null);
+    if (error || !Array.isArray(data)) return {};
+    const outcomes: Array<Record<string, boolean>> = [];
+    for (const row of data) {
+      const items = (row.objective_result as { items?: Record<string, { correct?: boolean }> } | null)?.items;
+      if (!items || typeof items !== "object") continue;
+      const map: Record<string, boolean> = {};
+      for (const [itemId, entry] of Object.entries(items)) {
+        map[itemId] = entry?.correct === true;
+      }
+      if (Object.keys(map).length > 0) outcomes.push(map);
+    }
+    return computeHistoricalErrorRates(outcomes);
+  } catch {
+    return {};
+  }
+}
 
 export async function GET(request: Request) {
   const session = await requireSession(request);
@@ -38,25 +126,42 @@ export async function GET(request: Request) {
     if (exams.error || banks.error) return reply("Không thể tải danh sách kíp thi và ngân hàng đề.", 503);
     return NextResponse.json({ exams: exams.data, banks: banks.data });
   }
-  const [exam, items, attempts] = await Promise.all([
-    client.from("methus_exam_sessions").select("id,code,title,subject,status,scoring,lecturer_id").eq("id", examId).maybeSingle(),
+  const [examRes, items, attempts] = await Promise.all([
+    loadExamSession(client, examId),
     client.from("methus_exam_items").select("id,code,position,submission_type,title,problem_text,problem_latex,options").eq("exam_id", examId).order("position"),
     client.from("methus_exam_attempts").select("id,student_id,status,objective_result,viva_result,written_answers,written_assessment,final_score,final_feedback").eq("exam_id", examId),
   ]);
-  if (exam.error || items.error || attempts.error) return reply("Không thể đọc kíp thi.", 503);
-  if (!exam.data) return reply("Kíp thi không có trong phạm vi truy cập.", 404);
+  if (examRes.error || items.error || attempts.error) return reply("Không thể đọc kíp thi.", 503);
+  if (!examRes.data) return reply("Kíp thi không có trong phạm vi truy cập.", 404);
   let progress = null;
   const current = attempts.data.find((attempt) => attempt.student_id === user.id);
   if (service && current?.status === "objective_submitted") {
     const identity = { p_actor_id: user.id, p_attempt_id: current.id };
-    const [context, saved] = await Promise.all([
+    const [context, saved, historicalErrors] = await Promise.all([
       service.rpc("methus_exam_get_grading_context", identity),
       service.rpc("methus_exam_viva_read", identity),
+      loadHistoricalExamErrors(service, examId, current.id),
     ]);
     if (context.error || saved.error) return reply("Không thể tải câu hỏi vấn đáp. Hãy tải lại kíp thi.", 503);
-    progress = vivaView(items.data.filter((item) => item.submission_type !== "written"), context.data as GradingContext, saved.data as VivaState | null);
+    const objectiveItems = items.data.filter((item) => item.submission_type !== "written");
+    const state = saved.data as VivaState | null;
+    const selectedIds = examRes.supportsSelectiveDb
+      ? planExamVivaItems(objectiveItems, context.data as GradingContext, {
+          focusItemIds: examRes.data.focus_item_ids ?? [],
+          historicalErrors,
+          savedSelectedItems: state?.selectedItems,
+        }).selectedIds
+      : null;
+    progress = vivaView(objectiveItems, context.data as GradingContext, state, selectedIds);
   }
-  return NextResponse.json({ exam: exam.data, items: items.data, attempts: attempts.data, vivaProgress: progress, canWrite: Boolean(service) }, {
+  return NextResponse.json({
+    exam: examRes.data,
+    items: items.data,
+    attempts: attempts.data,
+    vivaProgress: progress,
+    canWrite: Boolean(service),
+    supportsFocusConfig: examRes.supportsSelectiveDb,
+  }, {
     headers: { "Cache-Control": "private, no-store" },
   });
 }
@@ -68,7 +173,7 @@ export async function POST(request: Request) {
   if (!service) return reply("Máy chủ chưa cấu hình kết nối ghi kíp thi.", 503);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return reply("Dữ liệu không hợp lệ.", 400);
-  const { action, examId, attemptId, studentId, sourceId, answers, score, scoring, code, title } = body;
+  const { action, examId, attemptId, studentId, sourceId, answers, score, scoring, code, title, focusItemIds } = body;
   const actor = { p_actor_id: session.user.id };
   const exam = { ...actor, p_exam_id: examId };
   const attempt = { ...actor, p_attempt_id: attemptId };
@@ -86,6 +191,21 @@ export async function POST(request: Request) {
     return rpc("methus_exam_create", { ...exam, p_source_exam_id: sourceId, p_code: code, p_title: title, p_scoring: scoring });
   }
   if (action === "publish") return rpc("methus_exam_configure", { ...exam, p_scoring: scoring, p_publish: true });
+  if (action === "set_focus") {
+    if (!Array.isArray(focusItemIds) || !focusItemIds.every((id) => typeof id === "string" && uuid.test(id))) {
+      return reply("Danh sách câu trọng tâm không hợp lệ.", 400);
+    }
+    const res = await service.rpc("methus_exam_set_focus", { ...exam, p_focus_item_ids: focusItemIds });
+    if (res.error) {
+      if (res.error.code === "42501") return reply("Tài khoản không có quyền cập nhật câu trọng tâm.", 403);
+      if (isMissingSchemaFeature(res.error)) {
+        return reply("Cơ sở dữ liệu chưa cập nhật migration chọn câu trọng tâm (A05).", 503);
+      }
+      if (res.error.code === "22023") return reply("Câu trọng tâm phải thuộc danh sách câu khách quan của kíp thi.", 409);
+      return reply("Không thể lưu câu trọng tâm.", 503);
+    }
+    return NextResponse.json({ data: res.data });
+  }
   if (action === "enroll" && typeof studentId === "string" && uuid.test(studentId)) return rpc("methus_exam_enroll", { ...exam, p_student_id: studentId });
   if (typeof attemptId !== "string" || !uuid.test(attemptId)) return reply("Mã lượt thi không hợp lệ.", 400);
   if (action === "start") return rpc("methus_exam_start", { ...exam, p_attempt_id: attemptId });
@@ -100,24 +220,59 @@ export async function POST(request: Request) {
     if (existing.data.status !== "objective_submitted") return reply("Lượt thi đã qua bước vấn đáp. Hãy tải lại kíp thi.", 409);
     const input = readVivaInput(body);
     if (!input || !uuid.test(input.itemId)) return reply("Câu trả lời hoặc mã lượt không hợp lệ.", 400);
-    const [grading, saved, info, questions] = await Promise.all([
+    const [grading, saved, examRes, questions, historicalErrors] = await Promise.all([
       service.rpc("methus_exam_get_grading_context", attempt),
       service.rpc("methus_exam_viva_read", attempt),
-      session.client.from("methus_exam_sessions").select("subject").eq("id", examId).single(),
-      session.client.from("methus_exam_items").select("id,problem_text,problem_latex").eq("exam_id", examId).neq("submission_type", "written").order("position"),
+      loadExamSession(session.client, examId),
+      session.client.from("methus_exam_items").select("id,position,problem_text,problem_latex").eq("exam_id", examId).neq("submission_type", "written").order("position"),
+      loadHistoricalExamErrors(service, examId, attemptId),
     ]);
-    if (grading.error || saved.error || info.error || questions.error) return reply("Không thể đọc ngữ cảnh vấn đáp. Hãy tải lại kíp thi.", 503);
+    if (grading.error || saved.error || examRes.error || !examRes.data || questions.error) {
+      return reply("Không thể đọc ngữ cảnh vấn đáp. Hãy tải lại kíp thi.", 503);
+    }
     const state = saved.data as VivaState | null;
     const context = grading.data as GradingContext;
     const items = questions.data;
-    const view = vivaView(items, context, state);
+    const selectedIds = examRes.supportsSelectiveDb
+      ? planExamVivaItems(items, context, {
+          focusItemIds: examRes.data.focus_item_ids ?? [],
+          historicalErrors,
+          savedSelectedItems: state?.selectedItems,
+        }).selectedIds
+      : null;
+    const view = vivaView(items, context, state, selectedIds);
     if (input.revision !== view.revision || !view.current || input.itemId !== view.current.itemId || input.tier !== view.current.tier) {
       return reply("Lượt vấn đáp đã thay đổi. Hãy tải lại kíp thi.", 409);
     }
     try {
       const { turn, pending, results } = await assessVivaTurn({
-        attemptId, subject: info.data.subject, items, context, state, current: view.current, answer: input.answer,
+        attemptId,
+        subject: examRes.data.subject,
+        items,
+        context,
+        state,
+        current: view.current,
+        answer: input.answer,
+        selectedItemIds: selectedIds,
       });
+      if (examRes.supportsSelectiveDb && selectedIds) {
+        const res = await service.rpc("methus_exam_viva_advance", {
+          ...attempt,
+          p_revision: input.revision,
+          p_turn: turn,
+          p_pending: pending,
+          p_results: results,
+          p_selected_items: input.revision === 0 ? selectedIds : null,
+        });
+        if (!res.error) return NextResponse.json({ data: res.data });
+        if (!isMissingSchemaFeature(res.error)) {
+          if (res.error.code === "42501") return reply("Tài khoản không có quyền thực hiện thao tác này.", 403);
+          if (res.error.code === "22023" || res.error.code === "23505" || res.error.code === "22P02") {
+            return reply("Dữ liệu chưa hợp lệ hoặc lượt thi đã chuyển bước. Hãy tải lại và kiểm tra.", 409);
+          }
+          return reply("Không thể cập nhật kíp thi.", 503);
+        }
+      }
       return await rpc("methus_exam_viva_advance", {
         ...attempt, p_revision: input.revision, p_turn: turn, p_pending: pending, p_results: results,
       });

@@ -168,7 +168,6 @@ export function SubmissionGradingWorkspace({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            studentName: params.studentName,
             assignmentTitle: params.assignmentTitle,
             objectiveScore: params.objectiveScore,
             objectiveMaxScore: params.objectiveMaxScore,

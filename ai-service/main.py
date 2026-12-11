@@ -50,7 +50,7 @@ from security import (
 )
 from sympy_verifier import check_answer, is_parseable, verify_submission
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 # httpx logs every full request URL at INFO, which would leak signed image URLs.
 for _name in ("httpx", "httpx2", "httpcore"):
@@ -120,11 +120,13 @@ def health():
 
 @app.get("/v1/meta", dependencies=[Depends(auth)])
 def meta():
+    s = get_settings()
     return {"ok": True, "error": None, "data": {
         "recommended_weights": RECOMMENDED_WEIGHTS,
         "tier3_session_limit_sec": TIER3_SESSION_LIMIT_SEC,
         "verified_bank_size": len(question_bank.BANK),
         "supported_verify_types": [*question_bank.TOPICS, *question_bank.LINEAR_ALGEBRA_TOPICS],
+        "sympy_isolation_mode": s.sympy_isolation_mode,
     }}
 
 

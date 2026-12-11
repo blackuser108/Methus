@@ -1,25 +1,37 @@
-import { requireSession } from "@/lib/supabase/server";
+import { getServiceClient, requireSession } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import {
   type EssaySubmissionItem,
   type ExamQuestion,
   type VivaExamItem,
   getEssayItemImages,
+  resolveQuizDataFromSubmission,
 } from "@/lib/models/exam";
+import { submissionFromMap } from "@/lib/models/domain";
 import type {
   InterviewQuestionRecord,
   InterviewRating,
 } from "@/lib/models/interview";
+import {
+  buildSelectiveClassroomViva,
+  isClassroomStudentCorrect,
+} from "@/lib/services/classroom-viva";
+import {
+  computeHistoricalErrorRates,
+  type HistoricalErrorStat,
+} from "@/lib/services/viva-selection.mjs";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 interface VivaInitRequest {
   action: "init";
+  assignmentId?: string;
   assignmentTitle: string;
   questions: ExamQuestion[];
   answers: Record<string, string>;
   trueFalseAnswers: Record<string, Record<string, boolean>>;
+  historicalWrongRates?: Record<string, HistoricalErrorStat>;
 }
 
 interface VivaEvaluateBatchRequest {
@@ -33,120 +45,41 @@ interface VivaEvaluateBatchRequest {
   essayAnswers?: Record<string, string>;
 }
 
-function summarizeStudentChoice(
-  q: ExamQuestion,
-  answers: Record<string, string>,
-  tfAnswers: Record<string, Record<string, boolean>>
-): string {
-  if (q.type === "trueFalse") {
-    const tf = tfAnswers[String(q.number)] ?? {};
-    const parts = Object.entries(tf)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, v]) => `${k}: ${v ? "Đúng" : "Sai"}`);
-    return parts.length > 0 ? parts.join(", ") : "Chưa chọn";
-  }
-  const picked = answers[String(q.number)];
-  if (!picked) return "Chưa chọn";
-  const opt = q.options.find(
-    (o) => o.label.toUpperCase() === picked.toUpperCase()
-  );
-  return opt ? `${opt.label}. ${opt.text}` : picked;
-}
-
-function isStudentCorrectOnQuestion(
-  q: ExamQuestion,
-  answers: Record<string, string>,
-  tfAnswers: Record<string, Record<string, boolean>>
-): boolean {
-  if (q.type === "trueFalse") {
-    const tf = tfAnswers[String(q.number)];
-    if (!tf || q.options.length === 0) return false;
-    return q.options.every(
-      (opt) => tf[opt.label.trim().toUpperCase()] === opt.isCorrect
-    );
-  }
-  const picked = answers[String(q.number)]?.trim().toUpperCase();
-  if (!picked) return false;
-  const right = q.options
-    .find((o) => o.isCorrect)
-    ?.label.trim()
-    .toUpperCase();
-  return Boolean(right && picked === right);
-}
-
-function formatCorrectAnswerText(q: ExamQuestion): string {
-  if (q.type === "trueFalse") {
-    return q.options
-      .map((opt) => `${opt.label}: ${opt.isCorrect ? "Đúng" : "Sai"}`)
-      .join(" | ");
-  }
-  const right = q.options.find((o) => o.isCorrect);
-  return right ? `${right.label}. ${right.text}` : "";
-}
-
-/**
- * Sinh đề Vấn đáp AI 2 phần:
- * - Phần I: Toàn bộ câu làm ĐÚNG ở Phần I & II -> giữ dạng Trắc nghiệm / Đúng-Sai (demo hỏi lại chính câu đã hỏi; AI backend sẽ thay số).
- * - Phần II: Toàn bộ câu làm SAI ở Phần I & II -> chuyển thành Tự luận viết tay (giống Phần III: tải nhiều ảnh + OCR):
- *     + Nếu câu gốc là Trắc nghiệm: ẩn đáp án A/B/C/D để SV tự giải viết tay.
- *     + Nếu câu gốc là Đúng/Sai: giữ đầy đủ các ý (thường 4 ý A/B/C/D) để SV làm tự luận giải thích cả 4 ý.
- */
-function buildTwoPartVivaExam(req: VivaInitRequest): VivaExamItem[] {
-  const qs = req.questions ?? [];
-  const correctItems: VivaExamItem[] = [];
-  const wrongItems: VivaExamItem[] = [];
-
-  qs.forEach((q, idx) => {
-    const displayNum = idx + 1;
-    const isCorrect = isStudentCorrectOnQuestion(
-      q,
-      req.answers ?? {},
-      req.trueFalseAnswers ?? {}
-    );
-    const step1Summary = summarizeStudentChoice(
-      q,
-      req.answers ?? {},
-      req.trueFalseAnswers ?? {}
-    );
-    const expectedAnswer = formatCorrectAnswerText(q);
-
-    if (isCorrect) {
-      correctItems.push({
-        number: 0,
-        sourceQuestionNumber: displayNum,
-        sourceQuestionType: q.type,
-        mode: "repeat_objective",
-        questionType: q.type,
-        topic: "",
-        question: q.question,
-        options: q.options,
-        expectedAnswer,
-        studentStep1Summary: step1Summary,
-      });
-    } else {
-      const isTf = q.type === "trueFalse";
-      wrongItems.push({
-        number: 0,
-        sourceQuestionNumber: displayNum,
-        sourceQuestionType: q.type,
-        mode: "convert_essay",
-        questionType: "essay",
-        topic: isTf
-          ? `Tự luận ${q.options.length} ý (Đúng/Sai)`
-          : "Tự luận viết tay",
-        question: q.question,
-        // Câu Đúng/Sai làm sai -> giữ toàn bộ 4 ý để sinh viên trình bày tự luận từng ý!
-        options: isTf ? q.options : [],
-        expectedAnswer,
-        studentStep1Summary: step1Summary,
-      });
+async function loadClassroomHistoricalErrors(
+  assignmentId: string | undefined,
+  currentUserId: string,
+  questions: ExamQuestion[]
+): Promise<Record<string, HistoricalErrorStat>> {
+  if (!assignmentId || questions.length === 0) return {};
+  const service = getServiceClient();
+  if (!service) return {};
+  try {
+    const { data, error } = await service
+      .from("submissions")
+      .select()
+      .eq("assignment_id", assignmentId)
+      .neq("student_id", currentUserId)
+      .limit(100);
+    if (error || !Array.isArray(data)) return {};
+    const outcomes: Array<Record<string, boolean>> = [];
+    for (const row of data) {
+      const sub = submissionFromMap(row as Record<string, unknown>);
+      const quiz = resolveQuizDataFromSubmission(sub);
+      if (!quiz) continue;
+      const map: Record<string, boolean> = {};
+      for (const q of questions) {
+        map[String(q.number)] = isClassroomStudentCorrect(
+          q,
+          quiz.answers ?? {},
+          quiz.trueFalseAnswers ?? {}
+        );
+      }
+      outcomes.push(map);
     }
-  });
-
-  return [...correctItems, ...wrongItems].map((item, idx) => ({
-    ...item,
-    number: idx + 1,
-  }));
+    return computeHistoricalErrorRates(outcomes);
+  } catch {
+    return {};
+  }
 }
 
 async function evaluateEssayBatchWithGemini(
@@ -264,10 +197,23 @@ export async function POST(request: Request) {
       | VivaEvaluateBatchRequest;
 
     if (body.action === "init") {
-      const items = buildTwoPartVivaExam(body);
+      const historicalErrors =
+        body.historicalWrongRates ??
+        (await loadClassroomHistoricalErrors(
+          body.assignmentId,
+          session.user.id,
+          body.questions ?? []
+        ));
+      const { items, selection } = buildSelectiveClassroomViva({
+        questions: body.questions ?? [],
+        answers: body.answers ?? {},
+        trueFalseAnswers: body.trueFalseAnswers ?? {},
+        historicalErrors,
+      });
       return NextResponse.json({
         provider: "methus_two_part_viva",
         items,
+        selection,
       });
     }
 

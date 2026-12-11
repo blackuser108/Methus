@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -33,6 +32,7 @@ from sympy.parsing.sympy_parser import (
 )
 
 from config import get_settings
+from sympy_runner import run_isolated
 
 
 class UnsafeExpressionError(ValueError):
@@ -92,8 +92,6 @@ _GLOBALS: dict[str, Any] = {
 _TRANSFORMS = standard_transformations + (
     implicit_multiplication, implicit_application, function_exponentiation, convert_xor,
 )
-
-_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="sympy")
 
 
 # --------------------------------------------------------------------------- parsing
@@ -396,9 +394,8 @@ class AnswerCheck:
 
 
 def _run_with_timeout(fn, *args, **kwargs):
-    timeout = get_settings().sympy_timeout_sec
-    fut = _EXECUTOR.submit(fn, *args, **kwargs)
-    return fut.result(timeout=timeout)
+    settings = get_settings()
+    return run_isolated(fn, args, kwargs, timeout=settings.sympy_timeout_sec, mode=settings.sympy_isolation_mode)
 
 
 def _check_answer_impl(expected: Optional[str], student: Optional[str], verify_type: str,

@@ -51,6 +51,7 @@ class Settings:
     image_allowed_hosts: tuple[str, ...]
     ocr_confidence_threshold: float
     sympy_timeout_sec: float
+    sympy_isolation_mode: str
 
     @property
     def is_production(self) -> bool:
@@ -89,4 +90,5 @@ def get_settings() -> Settings:
         image_allowed_hosts=hosts,
         ocr_confidence_threshold=_float("OCR_CONFIDENCE_THRESHOLD", 0.85),
         sympy_timeout_sec=_float("SYMPY_TIMEOUT_SEC", 6.0),
+        sympy_isolation_mode=os.getenv("SYMPY_ISOLATION", "process").strip().lower() or "process",
     )

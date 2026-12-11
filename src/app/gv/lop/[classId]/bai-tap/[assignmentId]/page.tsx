@@ -137,6 +137,7 @@ export default function LecturerAssignmentDetailPage() {
   const [reimportExpanded, setReimportExpanded] = useState(false);
   const [reimportConfirmOpen, setReimportConfirmOpen] = useState(false);
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
+  const [togglingFocusNumber, setTogglingFocusNumber] = useState<number | null>(null);
   const [isImportingDocx, setIsImportingDocx] = useState(false);
 
   const replaceDocxRef = useRef<HTMLInputElement>(null);
@@ -417,6 +418,32 @@ export default function LecturerAssignmentDetailPage() {
       toast.showError(extractErrorMessage(error));
     } finally {
       setIsSavingSchedule(false);
+    }
+  };
+
+  const handleToggleFocusQuestion = async (questionNumber: number) => {
+    if (!assignment || !examConfig || togglingFocusNumber != null) return;
+    setTogglingFocusNumber(questionNumber);
+    try {
+      const nextQuestions = examConfig.questions.map((item) =>
+        item.number === questionNumber
+          ? { ...item, isFocus: !item.isFocus }
+          : item
+      );
+      const nextConfig: AssignmentExamConfig = {
+        ...examConfig,
+        questions: nextQuestions,
+      };
+      const updated = await assignmentsService.update(assignment.id, {
+        description: encodeExamDescription(nextConfig),
+        questionsJson: encodeAssignmentQuestions(nextConfig),
+      });
+      setAssignment(updated);
+      setExamConfig(nextConfig);
+    } catch (error) {
+      toast.showError(extractErrorMessage(error));
+    } finally {
+      setTogglingFocusNumber(null);
     }
   };
 
@@ -1273,16 +1300,31 @@ export default function LecturerAssignmentDetailPage() {
                                 }
                               />
                             </div>
-                            <span
-                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isTrueFalseQuestion(q)
-                                ? "bg-[#EDF6ED] text-[#1B3B2E]"
-                                : "bg-[#F3F4F6] text-[#6B7280]"
-                                }`}
-                            >
-                              {isTrueFalseQuestion(q)
-                                ? "Đúng / Sai"
-                                : "Trắc nghiệm"}
-                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={togglingFocusNumber === q.number}
+                                onClick={() => void handleToggleFocusQuestion(q.number)}
+                                aria-pressed={Boolean(q.isFocus)}
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                                  q.isFocus
+                                    ? "bg-[#FEF3C7] text-[#92400E] ring-1 ring-[#F59E0B]"
+                                    : "border border-[#E2E8E4] bg-white text-[#6B7280] hover:border-[#1B3B2E] hover:text-[#1B3B2E]"
+                                } disabled:opacity-50`}
+                              >
+                                {q.isFocus ? "★ Trọng tâm" : "Đánh dấu trọng tâm"}
+                              </button>
+                              <span
+                                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isTrueFalseQuestion(q)
+                                  ? "bg-[#EDF6ED] text-[#1B3B2E]"
+                                  : "bg-[#F3F4F6] text-[#6B7280]"
+                                  }`}
+                              >
+                                {isTrueFalseQuestion(q)
+                                  ? "Đúng / Sai"
+                                  : "Trắc nghiệm"}
+                              </span>
+                            </div>
                           </div>
                           <div className="mt-3 space-y-1.5">
                             {q.options.map((opt) => (
