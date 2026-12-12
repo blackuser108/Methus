@@ -7,6 +7,9 @@ import {
   BookOpenCheck,
   AlertCircle,
   Settings,
+  Target,
+  ClipboardCheck,
+  History,
 } from "lucide-react";
 import { AppShell, type ShellNavItem } from "@/components/ui/AppShell";
 
@@ -16,6 +19,21 @@ const STUDENT_NAV: ShellNavItem[] = [
     label: "Tổng quan",
     icon: <LayoutDashboard className="h-4 w-4" />,
     exact: true,
+  },
+  {
+    href: "/sv/on-tap",
+    label: "Lỗ hổng & Lịch FSRS",
+    icon: <Target className="h-4 w-4" />,
+  },
+  {
+    href: "/sv/kiem-tra-tong",
+    label: "Bài kiểm tra tổng",
+    icon: <ClipboardCheck className="h-4 w-4" />,
+  },
+  {
+    href: "/sv/lich-su",
+    label: "Lịch sử đề đã làm",
+    icon: <History className="h-4 w-4" />,
   },
   {
     href: "/sv/kip-thi",
