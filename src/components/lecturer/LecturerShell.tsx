@@ -7,7 +7,7 @@ import { AppShell, type ShellNavItem } from "@/components/ui/AppShell";
 const LECTURER_NAV: ShellNavItem[] = [
   {
     href: "/gv",
-    label: "Tổng quan lớp",
+    label: "Tổng quan",
     icon: <LayoutDashboard className="h-4 w-4" />,
     exact: true,
   },

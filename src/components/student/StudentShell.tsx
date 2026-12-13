@@ -37,7 +37,7 @@ const STUDENT_NAV: ShellNavItem[] = [
   },
   {
     href: "/sv/kip-thi",
-    label: "Ngân hàng đề / Chẩn đoán",
+    label: "Kho đề",
     icon: <BookOpenCheck className="h-4 w-4" />,
   },
   {

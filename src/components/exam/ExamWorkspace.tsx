@@ -2,7 +2,18 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpenText, Clock, Loader2, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowRight,
+  BookOpenCheck,
+  BookOpenText,
+  CheckCircle2,
+  Clock,
+  Home,
+  Loader2,
+  Save,
+  X,
+} from "lucide-react";
 import { authenticatedFetch } from "@/lib/services/ai-fetch";
 import { examImportTemplate, MAX_EXAM_IMPORT_BYTES, readExamImport } from "@/lib/services/exam-import";
 import type { VivaTurn, VivaView } from "@/lib/services/exam-viva";
@@ -165,6 +176,77 @@ async function examRequest<T>(path: `/api/${string}`, data?: object): Promise<T>
   return payload as T;
 }
 
+type SavedExamProgress = {
+  examId: string;
+  practiceMode: PracticeMode;
+  answers: Record<string, ExamAnswer>;
+  chillQuestionIdx: number;
+  chillSingleView: boolean;
+  remainingSeconds: number;
+  updatedAt: number;
+};
+
+function examProgressStorageKey(examId: string): string {
+  return `methus_exam_progress_${examId}`;
+}
+
+function readSavedExamProgress(examId: string): SavedExamProgress | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(examProgressStorageKey(examId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedExamProgress>;
+    if (
+      parsed.examId !== examId ||
+      (parsed.practiceMode !== "chill" && parsed.practiceMode !== "strict")
+    ) {
+      return null;
+    }
+    return {
+      examId,
+      practiceMode: parsed.practiceMode,
+      answers:
+        parsed.answers && typeof parsed.answers === "object"
+          ? (parsed.answers as Record<string, ExamAnswer>)
+          : {},
+      chillQuestionIdx:
+        typeof parsed.chillQuestionIdx === "number" ? parsed.chillQuestionIdx : 0,
+      chillSingleView:
+        typeof parsed.chillSingleView === "boolean"
+          ? parsed.chillSingleView
+          : parsed.practiceMode === "chill",
+      remainingSeconds:
+        typeof parsed.remainingSeconds === "number" && parsed.remainingSeconds > 0
+          ? parsed.remainingSeconds
+          : 60 * 60,
+      updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedExamProgress(progress: SavedExamProgress): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      examProgressStorageKey(progress.examId),
+      JSON.stringify(progress)
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearSavedExamProgress(examId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(examProgressStorageKey(examId));
+  } catch {
+    // Ignore
+  }
+}
+
 function formatCountdown(seconds: number): string {
   const safe = Math.max(0, seconds);
   const mins = Math.floor(safe / 60);
@@ -179,6 +261,7 @@ export function ExamWorkspace({
   lecturer: boolean;
   focusedExamId?: string;
 }) {
+  const router = useRouter();
   const [list, setList] = useState<ExamList>({
     exams: [],
     banks: [],
@@ -198,6 +281,8 @@ export function ExamWorkspace({
   const [chillQuestionIdx, setChillQuestionIdx] = useState(0);
   const [chillSingleView, setChillSingleView] = useState(true);
   const [remainingSeconds, setRemainingSeconds] = useState(60 * 60);
+  const [savedProgress, setSavedProgress] = useState<SavedExamProgress | null>(null);
+  const [completionConfirmed, setCompletionConfirmed] = useState(false);
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
   const classes = list.classes ?? [];
 
@@ -363,6 +448,46 @@ export function ExamWorkspace({
   const viva = detail?.vivaProgress;
   const vivaQuestion = viva?.current && questions.find((question) => question.id === viva.current?.itemId);
 
+  // Load saved local progress when entering /sv/kip-thi/[examId]
+  useEffect(() => {
+    if (!focusedExamId || lecturer) return;
+    setSavedProgress(readSavedExamProgress(focusedExamId));
+  }, [focusedExamId, lecturer]);
+
+  // Auto-save progress to localStorage while working on the exam
+  useEffect(() => {
+    if (!focusedExamId || lecturer || !practiceMode || !active) return;
+    const nextProgress: SavedExamProgress = {
+      examId: focusedExamId,
+      practiceMode,
+      answers,
+      chillQuestionIdx,
+      chillSingleView,
+      remainingSeconds,
+      updatedAt: Date.now(),
+    };
+    writeSavedExamProgress(nextProgress);
+    setSavedProgress(nextProgress);
+  }, [
+    active,
+    answers,
+    chillQuestionIdx,
+    chillSingleView,
+    focusedExamId,
+    lecturer,
+    practiceMode,
+    remainingSeconds,
+  ]);
+
+  // Clear saved draft once exam attempt is finished
+  useEffect(() => {
+    if (!focusedExamId || lecturer) return;
+    if (attempt && !active) {
+      clearSavedExamProgress(focusedExamId);
+      setSavedProgress(null);
+    }
+  }, [active, attempt, focusedExamId, lecturer]);
+
   // Countdown timer for "Học thi nghiêm túc" (strict) mode
   useEffect(() => {
     if (!focusedExamId || practiceMode !== "strict" || stage !== "draft") return;
@@ -372,11 +497,39 @@ export function ExamWorkspace({
     return () => window.clearInterval(timer);
   }, [focusedExamId, practiceMode, stage]);
 
+  const handleRestartFromScratch = () => {
+    if (!focusedExamId) return;
+    clearSavedExamProgress(focusedExamId);
+    setSavedProgress(null);
+    setAnswers({});
+    setChillQuestionIdx(0);
+    setRemainingSeconds(60 * 60);
+    setCompletionConfirmed(false);
+  };
+
+  const handleResumeProgress = () => {
+    if (savedProgress) {
+      setAnswers(savedProgress.answers);
+      setChillQuestionIdx(savedProgress.chillQuestionIdx);
+      setChillSingleView(savedProgress.chillSingleView);
+      setRemainingSeconds(savedProgress.remainingSeconds);
+      setPracticeMode(savedProgress.practiceMode);
+    } else {
+      setPracticeMode("chill");
+    }
+  };
+
   const handleSelectMode = (mode: PracticeMode) => {
+    if (focusedExamId) {
+      clearSavedExamProgress(focusedExamId);
+      setSavedProgress(null);
+    }
+    setAnswers({});
     setPracticeMode(mode);
     setChillQuestionIdx(0);
     setChillSingleView(mode === "chill");
     setRemainingSeconds(60 * 60);
+    setCompletionConfirmed(false);
     if (!attempt && detail?.canWrite) {
       change("start", { attemptId: crypto.randomUUID() });
     }
@@ -409,6 +562,14 @@ export function ExamWorkspace({
 
     const scoringSummary = `Trắc nghiệm ${exam.scoring.multiple_choice}đ · Đúng/Sai ${exam.scoring.true_false}đ · Tự luận ${exam.scoring.written}đ`;
     const hasUnfinishedAttempt = Boolean(attempt && active);
+    const savedAnsweredCount = savedProgress
+      ? Object.values(savedProgress.answers).filter((v) =>
+          typeof v === "string"
+            ? v.trim().length > 0
+            : v && Object.values(v).some((x) => x != null)
+        ).length
+      : 0;
+    const hasResumableProgress = hasUnfinishedAttempt || Boolean(savedProgress);
 
     // Show DOL THPT-style mode selection screen first
     if (!practiceMode) {
@@ -418,11 +579,20 @@ export function ExamWorkspace({
           examCode={exam.code}
           questionCount={detail.items.length}
           scoringSummary={scoringSummary}
-          hasActiveAttempt={hasUnfinishedAttempt}
+          hasSavedProgress={hasResumableProgress}
+          savedAnsweredCount={savedAnsweredCount}
+          savedModeLabel={
+            savedProgress
+              ? savedProgress.practiceMode === "strict"
+                ? "Học thi nghiêm túc"
+                : "Vừa học vừa chill"
+              : undefined
+          }
           activeStageLabel={attempt ? statusLabel[attempt.status] ?? attempt.status : undefined}
           busy={busy}
           onSelectMode={handleSelectMode}
-          onResumeAttempt={() => setPracticeMode("chill")}
+          onResumeProgress={handleResumeProgress}
+          onRestartFromScratch={handleRestartFromScratch}
         />
       );
     }
@@ -461,6 +631,12 @@ export function ExamWorkspace({
             </div>
 
             <div className="flex items-center gap-2.5">
+              {active && (
+                <span className="hidden items-center gap-1 rounded-full bg-[#EEFBE8] px-3 py-1 text-[11px] font-bold text-[#161514] sm:inline-flex">
+                  <Save className="h-3 w-3 text-[#16A34A]" />
+                  Tự động lưu
+                </span>
+              )}
               <span
                 className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
                   practiceMode === "chill"
@@ -832,18 +1008,60 @@ export function ExamWorkspace({
             )}
 
             {attempt && !active && (
-              <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-6">
-                <Result attempt={attempt} />
-                {attempt.status === "written_submitted" && !attempt.written_assessment && (
-                  <button
-                    type="button"
-                    className={`mt-4 ${primaryBtn}`}
-                    onClick={() => change("written")}
-                    disabled={busy || !detail.canWrite}
-                  >
-                    Thử lại đánh giá tự luận
-                  </button>
-                )}
+              <div className="space-y-5">
+                <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-6">
+                  <Result attempt={attempt} />
+                  {attempt.status === "written_submitted" && !attempt.written_assessment && (
+                    <button
+                      type="button"
+                      className={`mt-4 ${primaryBtn}`}
+                      onClick={() => change("written")}
+                      disabled={busy || !detail.canWrite}
+                    >
+                      Thử lại đánh giá tự luận
+                    </button>
+                  )}
+                </div>
+
+                {/* Completion Confirmation Bar (Reviewer Feedback #3) */}
+                <section className="flex flex-col items-start justify-between gap-4 rounded-[24px] border border-[#CBF71F] bg-[#F2FFC4] p-6 sm:flex-row sm:items-center">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#161514] text-[#CBF71F]">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h2 className="text-base font-extrabold text-[#161514]">
+                        {completionConfirmed
+                          ? "Đã xác nhận lưu tiến trình!"
+                          : "Bạn đã hoàn thành toàn bộ đề thi"}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[#55585C]">
+                        Kết quả đã được đồng bộ lên hệ thống. Xác nhận lưu tiến trình để quay lại trang chủ hoặc chọn đề tiếp theo.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (focusedExamId) clearSavedExamProgress(focusedExamId);
+                        setCompletionConfirmed(true);
+                        router.push("/sv");
+                      }}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[#161514] px-5 text-xs font-bold text-white transition hover:bg-[#3A3834]"
+                    >
+                      <Home className="h-4 w-4" />
+                      Lưu tiến trình &amp; Về trang chủ
+                    </button>
+                    <Link
+                      href="/sv/kip-thi"
+                      className="inline-flex h-11 items-center gap-2 rounded-full border border-[#161514] bg-white px-5 text-xs font-bold text-[#161514] transition hover:bg-[#CBF71F]"
+                    >
+                      <BookOpenCheck className="h-4 w-4" />
+                      Quay lại Kho đề
+                    </Link>
+                  </div>
+                </section>
               </div>
             )}
           </div>

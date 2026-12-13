@@ -324,41 +324,41 @@ export function PuzzleCluster2x2({
   className?: string;
   size?: number;
 }) {
-  const scale = size / 270;
+  const scale = size / 304;
   return (
     <div
       className={`relative shrink-0 select-none ${className}`}
-      style={{ width: size, height: Math.round(256 * scale) }}
+      style={{ width: size, height: Math.round(292 * scale) }}
       aria-hidden="true"
     >
       <div
         className="relative origin-top-left"
         style={{
-          width: 270,
-          height: 256,
+          width: 304,
+          height: 292,
           transform: `scale(${scale})`,
         }}
       >
-        {/* Pixel Lime Star (Figma 50:236) */}
+        {/* Pixel Lime Star (left gap) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={FIGMA_ASSET.clusterPixelStarLime}
           alt=""
           draggable={false}
-          className="absolute left-[6px] top-[122px] h-[26px] w-[26px]"
+          className="absolute left-[2px] top-[130px] h-[24px] w-[24px]"
         />
 
-        {/* Pixel Pink Heart (Figma 50:255) */}
+        {/* Pixel Pink Heart (top-right) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={FIGMA_ASSET.clusterPixelHeartPink}
           alt=""
           draggable={false}
-          className="absolute left-[184px] top-[14px] h-[24px] w-[29px]"
+          className="absolute left-[242px] top-[6px] h-[24px] w-[28px]"
         />
 
-        {/* Top-Left Cyan Puzzle with built-in eyes (Figma 50:287, -23deg) */}
-        <div className="absolute left-[22px] top-[10px] h-[112px] w-[112px] -rotate-[23deg]">
+        {/* Top-Left Cyan Puzzle with built-in eyes (-18deg, separated) */}
+        <div className="absolute left-[20px] top-[12px] h-[104px] w-[104px] -rotate-[18deg]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={FIGMA_ASSET.clusterTlCyan}
@@ -368,8 +368,8 @@ export function PuzzleCluster2x2({
           />
         </div>
 
-        {/* Top-Right Lime Puzzle + Eyes (Figma 50:297, +12deg) */}
-        <div className="absolute left-[138px] top-[44px] h-[112px] w-[96px] rotate-[12deg]">
+        {/* Top-Right Lime Puzzle + Eyes (+12deg, separated from Cyan & Pink) */}
+        <div className="absolute left-[168px] top-[26px] h-[104px] w-[90px] rotate-[12deg]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={FIGMA_ASSET.clusterTrLime}
@@ -382,12 +382,12 @@ export function PuzzleCluster2x2({
             src={FIGMA_ASSET.clusterTrEyes}
             alt=""
             draggable={false}
-            className="pointer-events-none absolute left-[4px] top-[8px] h-[84px] w-[84px] object-contain"
+            className="pointer-events-none absolute left-[4px] top-[8px] h-[78px] w-[78px] object-contain"
           />
         </div>
 
-        {/* Bottom-Left Cream Puzzle + Eyes (Figma 50:307) */}
-        <div className="absolute left-[24px] top-[120px] h-[132px] w-[132px]">
+        {/* Bottom-Left Cream Puzzle + Eyes (separated from Cyan & Pink) */}
+        <div className="absolute left-[14px] top-[154px] h-[122px] w-[122px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={FIGMA_ASSET.clusterBlCream}
@@ -400,12 +400,12 @@ export function PuzzleCluster2x2({
             src={FIGMA_ASSET.clusterBlEyes}
             alt=""
             draggable={false}
-            className="pointer-events-none absolute left-[26px] top-[24px] h-[80px] w-[80px] object-contain"
+            className="pointer-events-none absolute left-[24px] top-[22px] h-[74px] w-[74px] object-contain"
           />
         </div>
 
-        {/* Bottom-Right Pink Puzzle + Eyes (Figma 50:317) */}
-        <div className="absolute left-[112px] top-[124px] h-[132px] w-[132px]">
+        {/* Bottom-Right Pink Puzzle + Eyes (separated from Cream & Lime) */}
+        <div className="absolute left-[164px] top-[160px] h-[122px] w-[122px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={FIGMA_ASSET.clusterBrPink}
@@ -418,7 +418,7 @@ export function PuzzleCluster2x2({
             src={FIGMA_ASSET.clusterBrEyes}
             alt=""
             draggable={false}
-            className="pointer-events-none absolute left-[26px] top-[24px] h-[80px] w-[80px] object-contain"
+            className="pointer-events-none absolute left-[24px] top-[22px] h-[74px] w-[74px] object-contain"
           />
         </div>
       </div>

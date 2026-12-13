@@ -23,7 +23,7 @@ import {
 import { extractErrorMessage } from "@/lib/utils/format";
 import { useToast } from "@/components/providers/ToastProvider";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { MethusLogo } from "@/components/ui/MethusLogo";
+import { MethusLogo, MethusLogoMark } from "@/components/ui/MethusLogo";
 import {
   DoodleBolt,
   DoodleSpark,
@@ -393,9 +393,7 @@ export default function AuthPage() {
         <section className="mx-auto w-full max-w-[480px] rounded-[24px] border border-[#E9EAE5] bg-white p-6 shadow-[0_8px_30px_rgba(22,21,20,0.05)] sm:p-10">
           {/* Card Header */}
           <div className="flex flex-col items-center text-center">
-            <span className="inline-grid h-14 w-14 place-items-center rounded-[16px] bg-[#CBF71F] text-2xl font-extrabold leading-none text-[#161514]">
-              m
-            </span>
+            <MethusLogoMark size={56} />
             <h1 className="mt-3.5 text-[30px] font-extrabold leading-tight tracking-tight text-[#161514]">
               {headerTitle}
             </h1>
