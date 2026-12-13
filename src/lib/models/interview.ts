@@ -1,4 +1,5 @@
 export type InterviewRating = "dat" | "kha" | "can_cai_thien";
+export type InterviewSectionKey = "mcq" | "true_false" | "essay";
 
 export interface InterviewUploadedImage {
   id: string;
@@ -50,6 +51,14 @@ export interface InterviewQuestionRecord {
   ocrConfidence?: number | null;
   ocrStatus?: "waiting" | "processing" | "needs_review" | "confirmed" | null;
   studentEditedOcr?: boolean | null;
+  /** Phần thi của câu vấn đáp cuốn chiếu (mcq | true_false | essay) */
+  section?: InterviewSectionKey | null;
+  /** Chiến lược vấn đáp từ Hybrid Orchestrator */
+  strategy?: string | null;
+  /** Các ý Đúng/Sai làm sai được nhắm trực tiếp */
+  wrongSubItems?: string[];
+  /** Lỗ hổng bước giải phát hiện từ OCR + SymPy */
+  stepGaps?: string[];
 }
 
 export function getInterviewRatingLabel(
@@ -120,6 +129,18 @@ export function interviewRecordToMap(
   }
   if (typeof record.studentEditedOcr === "boolean") {
     out.studentEditedOcr = record.studentEditedOcr;
+  }
+  if (record.section) {
+    out.section = record.section;
+  }
+  if (record.strategy && record.strategy.trim().length > 0) {
+    out.strategy = record.strategy.trim();
+  }
+  if (record.wrongSubItems && record.wrongSubItems.length > 0) {
+    out.wrongSubItems = record.wrongSubItems;
+  }
+  if (record.stepGaps && record.stepGaps.length > 0) {
+    out.stepGaps = record.stepGaps;
   }
   return out;
 }
@@ -245,6 +266,22 @@ export function interviewRecordFromMap(
       ? rawOcrStatus
       : null;
 
+  const rawSection = map.section != null ? String(map.section) : null;
+  const section: InterviewSectionKey | null =
+    rawSection === "mcq" || rawSection === "true_false" || rawSection === "essay"
+      ? rawSection
+      : null;
+
+  const rawWrongSubs = map.wrongSubItems ?? map.wrong_sub_items;
+  const wrongSubItems = Array.isArray(rawWrongSubs)
+    ? rawWrongSubs.map((s) => String(s ?? "").trim().toUpperCase()).filter(Boolean)
+    : undefined;
+
+  const rawStepGaps = map.stepGaps ?? map.step_gaps;
+  const stepGaps = Array.isArray(rawStepGaps)
+    ? rawStepGaps.map((s) => String(s ?? "").trim()).filter(Boolean)
+    : undefined;
+
   return {
     id: map.id != null ? String(map.id) : null,
     submissionId:
@@ -291,5 +328,9 @@ export function interviewRecordFromMap(
       typeof (map.studentEditedOcr ?? map.student_edited_ocr) === "boolean"
         ? Boolean(map.studentEditedOcr ?? map.student_edited_ocr)
         : null,
+    section,
+    strategy: map.strategy != null ? String(map.strategy) : null,
+    wrongSubItems: wrongSubItems && wrongSubItems.length > 0 ? wrongSubItems : undefined,
+    stepGaps: stepGaps && stepGaps.length > 0 ? stepGaps : undefined,
   };
 }

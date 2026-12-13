@@ -41,6 +41,7 @@ import {
   type AssignmentExamConfig,
   type EssayQuestion,
   type ExamQuestion,
+  type ExamTemplateId,
   SUBMIT_REASON_LEFT_SCREEN,
   applyEqualPointsToEssays,
   encodeAssignmentQuestions,
@@ -57,6 +58,7 @@ import {
   resolveQuizDataFromSubmission,
   resolveSubmissionScore,
 } from "@/lib/models/exam";
+import { EXAM_TEMPLATE_PRESETS } from "@/lib/services/viva-selection.mjs";
 import { assignmentsService } from "@/lib/services/assignments";
 import { submissionsService } from "@/lib/services/submissions";
 import {
@@ -127,8 +129,11 @@ export default function LecturerAssignmentDetailPage() {
   const [scCountStr, setScCountStr] = useState("");
   const [tfCountStr, setTfCountStr] = useState("");
   const [essayCountStr, setEssayCountStr] = useState("");
-  const [objScoreStr, setObjScoreStr] = useState("");
-  const [vivaScoreStr, setVivaScoreStr] = useState("");
+  const [examTemplate, setExamTemplate] = useState<ExamTemplateId | null>(null);
+  const [sectionLockedMode, setSectionLockedMode] = useState(true);
+  const [mcqScoreStr, setMcqScoreStr] = useState("");
+  const [tfScoreStr, setTfScoreStr] = useState("");
+  const [vivaScoreStr, setVivaScoreStr] = useState("0");
   const [essayScoreStr, setEssayScoreStr] = useState("");
   const [docxGuideOpen, setDocxGuideOpen] = useState(false);
 
@@ -138,6 +143,7 @@ export default function LecturerAssignmentDetailPage() {
   const [reimportConfirmOpen, setReimportConfirmOpen] = useState(false);
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [togglingFocusNumber, setTogglingFocusNumber] = useState<number | null>(null);
+  const [togglingFocusEssayNumber, setTogglingFocusEssayNumber] = useState<number | null>(null);
   const [isImportingDocx, setIsImportingDocx] = useState(false);
 
   const replaceDocxRef = useRef<HTMLInputElement>(null);
@@ -157,10 +163,13 @@ export default function LecturerAssignmentDetailPage() {
     setOpenAtStr(toDatetimeLocalValue(cfg.openAt));
     setCloseAtStr(toDatetimeLocalValue(cfg.closeAt));
     setDurationStr(String(cfg.durationMinutes ?? 45));
+    setExamTemplate(cfg.examTemplate ?? null);
+    setSectionLockedMode(cfg.sectionLockedMode !== false);
 
     const hasExplicitStructure =
       cfg.questionsPerExam != null ||
       cfg.trueFalseCount != null ||
+      cfg.examTemplate != null ||
       (cfg.questions.length === 0 && cfg.essayCountPerExam != null);
     const dist = getEffectiveDistribution(cfg);
     setScCountStr(hasExplicitStructure ? String(dist.singleChoice) : "");
@@ -174,18 +183,84 @@ export default function LecturerAssignmentDetailPage() {
     );
 
     const hasExplicitScores =
+      cfg.mcqMaxScore != null ||
+      cfg.trueFalseMaxScore != null ||
       cfg.objectiveMaxScore != null ||
       cfg.vivaMaxScore != null ||
-      cfg.essayMaxScore != null;
+      cfg.essayMaxScore != null ||
+      cfg.examTemplate != null;
     if (hasExplicitScores) {
       const alloc = getExamScoreAllocation(cfg, maxScore);
-      setObjScoreStr(String(alloc.objectiveMaxScore));
+      if (alloc.mcqMaxScore != null || alloc.trueFalseMaxScore != null) {
+        setMcqScoreStr(String(alloc.mcqMaxScore ?? 0));
+        setTfScoreStr(String(alloc.trueFalseMaxScore ?? 0));
+      } else if (dist.total > 0) {
+        const scShare = Number(
+          ((alloc.objectiveMaxScore * dist.singleChoice) / dist.total).toFixed(2)
+        );
+        const tfShare = Number(
+          Math.max(0, alloc.objectiveMaxScore - scShare).toFixed(2)
+        );
+        setMcqScoreStr(String(scShare));
+        setTfScoreStr(String(tfShare));
+      } else {
+        setMcqScoreStr("0");
+        setTfScoreStr("0");
+      }
       setVivaScoreStr(String(alloc.vivaMaxScore));
       setEssayScoreStr(String(alloc.essayMaxScore));
     } else {
-      setObjScoreStr("");
-      setVivaScoreStr("");
+      setMcqScoreStr("");
+      setTfScoreStr("");
+      setVivaScoreStr("0");
       setEssayScoreStr("");
+    }
+  };
+
+  const applyTemplatePreset = (templateId: ExamTemplateId) => {
+    if (!examConfig) return;
+    const preset = EXAM_TEMPLATE_PRESETS[templateId];
+    const bankTf = examConfig.questions.filter(isTrueFalseQuestion).length;
+    const bankSc = examConfig.questions.length - bankTf;
+    const bankEssay = examConfig.essayQuestions.length;
+
+    const targetSc = Math.min(preset.mcqCount, bankSc);
+    const targetTf = Math.min(preset.tfCount, bankTf);
+    const targetEssay =
+      templateId === "final"
+        ? bankEssay > 0
+          ? bankEssay
+          : 0
+        : Math.min(preset.writtenCount, bankEssay);
+
+    setExamTemplate(templateId);
+    setSectionLockedMode(true);
+    setScCountStr(String(targetSc));
+    setTfCountStr(String(targetTf));
+    setEssayCountStr(String(targetEssay));
+    setMcqScoreStr(String(preset.scoring.multiple_choice));
+    setTfScoreStr(String(preset.scoring.true_false));
+    setVivaScoreStr("0");
+    setEssayScoreStr(String(preset.scoring.written));
+
+    const shortages: string[] = [];
+    if (preset.mcqCount > 0 && bankSc < preset.mcqCount) {
+      shortages.push(`TN (${bankSc}/${preset.mcqCount})`);
+    }
+    if (preset.tfCount > 0 && bankTf < preset.tfCount) {
+      shortages.push(`Đ/S (${bankTf}/${preset.tfCount})`);
+    }
+    if (preset.writtenCount > 0 && templateId !== "final" && bankEssay < preset.writtenCount) {
+      shortages.push(`TL (${bankEssay}/${preset.writtenCount})`);
+    }
+    if (shortages.length > 0) {
+      toast.showSuccess(
+        `Đã áp dụng mẫu ${preset.label} (${preset.scoringScale}đ). Ngân hàng hiện có ${shortages.join(", ")} — bạn có thể chỉnh lại số câu/điểm trước khi lưu.`
+      );
+    } else {
+      toast.showSuccess(
+        `Đã áp dụng mẫu ${preset.label} · ${preset.scoringScale}đ (có thể tùy chỉnh thêm trước khi lưu).`
+      );
     }
   };
 
@@ -330,6 +405,8 @@ export default function LecturerAssignmentDetailPage() {
     }
 
     const objectiveInExamCount = dist.questionsPerExam ?? 0;
+    const effectiveTfCount = dist.trueFalseCount ?? 0;
+    const effectiveScCount = Math.max(0, objectiveInExamCount - effectiveTfCount);
     const effectiveEssayInExam = parsedEssayPerExam ?? 0;
     if (objectiveInExamCount + effectiveEssayInExam < 1) {
       toast.showError(
@@ -338,17 +415,20 @@ export default function LecturerAssignmentDetailPage() {
       return;
     }
 
-    const hasObjectiveInExam = objectiveInExamCount > 0;
-
-    const parsedObjScore = parseValidScore(objScoreStr, hasObjectiveInExam);
-    const parsedVivaScore = parseValidScore(vivaScoreStr, hasObjectiveInExam);
+    const parsedMcqScore = parseValidScore(mcqScoreStr, effectiveScCount > 0);
+    const parsedTfScore = parseValidScore(tfScoreStr, effectiveTfCount > 0);
+    const parsedVivaScore =
+      vivaScoreStr.trim() === ""
+        ? 0
+        : parseValidScore(vivaScoreStr, true);
     const parsedEssayScore = parseValidScore(
       essayScoreStr,
       effectiveEssayInExam > 0
     );
 
     if (
-      parsedObjScore === null ||
+      parsedMcqScore === null ||
+      parsedTfScore === null ||
       parsedVivaScore === null ||
       parsedEssayScore === null
     ) {
@@ -358,12 +438,13 @@ export default function LecturerAssignmentDetailPage() {
       return;
     }
 
+    const parsedObjScore = Number((parsedMcqScore + parsedTfScore).toFixed(2));
     const totalAllocated = Number(
       (parsedObjScore + parsedVivaScore + parsedEssayScore).toFixed(2)
     );
     if (totalAllocated <= 0) {
       toast.showError(
-        "Tổng điểm 3 phần (Trắc nghiệm + Vấn đáp + Tự luận) phải lớn hơn 0."
+        "Tổng điểm các phần (Trắc nghiệm + Đúng/Sai + Tự luận) phải lớn hơn 0."
       );
       return;
     }
@@ -389,7 +470,12 @@ export default function LecturerAssignmentDetailPage() {
         questionsPerExam: dist.questionsPerExam,
         trueFalseCount: dist.trueFalseCount,
         essayCountPerExam: parsedEssayPerExam,
-        objectiveMaxScore: Number(parsedObjScore.toFixed(2)),
+        examTemplate,
+        scoringScale: totalAllocated,
+        mcqMaxScore: Number(parsedMcqScore.toFixed(2)),
+        trueFalseMaxScore: Number(parsedTfScore.toFixed(2)),
+        sectionLockedMode,
+        objectiveMaxScore: parsedObjScore,
         vivaMaxScore: Number(parsedVivaScore.toFixed(2)),
         essayMaxScore: Number(parsedEssayScore.toFixed(2)),
         vivaEnabled: true,
@@ -408,16 +494,43 @@ export default function LecturerAssignmentDetailPage() {
       if (bankEssays.length > 0) {
         setEssayCountStr(String(parsedEssayPerExam ?? 0));
       }
-      setObjScoreStr(String(nextConfig.objectiveMaxScore));
+      setMcqScoreStr(String(nextConfig.mcqMaxScore));
+      setTfScoreStr(String(nextConfig.trueFalseMaxScore));
       setVivaScoreStr(String(nextConfig.vivaMaxScore));
       setEssayScoreStr(String(nextConfig.essayMaxScore));
       toast.showSuccess(
-        "Thành công"
+        "Đã lưu cấu hình đề thi thành công!"
       );
     } catch (error) {
       toast.showError(extractErrorMessage(error));
     } finally {
       setIsSavingSchedule(false);
+    }
+  };
+
+  const handleToggleFocusEssay = async (essayNumber: number) => {
+    if (!assignment || !examConfig || togglingFocusEssayNumber != null) return;
+    setTogglingFocusEssayNumber(essayNumber);
+    try {
+      const nextEssays = examConfig.essayQuestions.map((item) =>
+        item.number === essayNumber
+          ? { ...item, isFocus: !item.isFocus }
+          : item
+      );
+      const nextConfig: AssignmentExamConfig = {
+        ...examConfig,
+        essayQuestions: nextEssays,
+      };
+      const updated = await assignmentsService.update(assignment.id, {
+        description: encodeExamDescription(nextConfig),
+        questionsJson: encodeAssignmentQuestions(nextConfig),
+      });
+      setAssignment(updated);
+      setExamConfig(nextConfig);
+    } catch (error) {
+      toast.showError(extractErrorMessage(error));
+    } finally {
+      setTogglingFocusEssayNumber(null);
     }
   };
 
@@ -552,12 +665,16 @@ export default function LecturerAssignmentDetailPage() {
           nextConfig,
           assignment.maxScore
         );
-        setObjScoreStr(String(nextAlloc.objectiveMaxScore));
+        setMcqScoreStr(
+          String(nextAlloc.mcqMaxScore ?? nextAlloc.objectiveMaxScore)
+        );
+        setTfScoreStr(String(nextAlloc.trueFalseMaxScore ?? 0));
         setVivaScoreStr(String(nextAlloc.vivaMaxScore));
         setEssayScoreStr(String(nextAlloc.essayMaxScore));
       } else {
-        setObjScoreStr("");
-        setVivaScoreStr("");
+        setMcqScoreStr("");
+        setTfScoreStr("");
+        setVivaScoreStr("0");
         setEssayScoreStr("");
       }
       const parts: string[] = [];
@@ -656,37 +773,40 @@ export default function LecturerAssignmentDetailPage() {
   const draftGrandTotal = draftTotal + draftEssayCount;
   const isStructureValid = isCountsInputValid && draftGrandTotal >= 1;
 
-  const hasObjInPreview = isStructureValid
-    ? draftTotal > 0
-    : questions.length > 0;
+  const hasScInPreview = isStructureValid ? draftSc > 0 : scPool > 0;
+  const hasTfInPreview = isStructureValid ? draftTf > 0 : tfPool > 0;
   const hasEssayInPreview = isStructureValid
     ? draftEssayCount > 0
     : essayPool > 0;
 
-  const validObjScore = parseValidScore(objScoreStr, hasObjInPreview);
-  const validVivaScore = parseValidScore(vivaScoreStr, hasObjInPreview);
+  const validMcqScore = parseValidScore(mcqScoreStr, hasScInPreview);
+  const validTfScore = parseValidScore(tfScoreStr, hasTfInPreview);
+  const validVivaScore =
+    vivaScoreStr.trim() === "" ? 0 : parseValidScore(vivaScoreStr, true);
   const validEssayScore = parseValidScore(essayScoreStr, hasEssayInPreview);
 
   const isScoresInputValid =
-    validObjScore !== null &&
+    validMcqScore !== null &&
+    validTfScore !== null &&
     validVivaScore !== null &&
     validEssayScore !== null;
 
-  const draftObjectiveMax = validObjScore ?? 0;
+  const draftMcqMax = validMcqScore ?? 0;
+  const draftTfMax = validTfScore ?? 0;
   const draftVivaMax = validVivaScore ?? 0;
   const draftEssayMax = validEssayScore ?? 0;
   const draftAllocatedTotal = Number(
-    (draftObjectiveMax + draftVivaMax + draftEssayMax).toFixed(2)
+    (draftMcqMax + draftTfMax + draftVivaMax + draftEssayMax).toFixed(2)
   );
   const isAllocationValid = isScoresInputValid && draftAllocatedTotal > 0;
 
-  const scorePerQuestion =
-    isStructureValid && draftTotal >= 1 && validObjScore !== null
-      ? (draftObjectiveMax / draftTotal).toFixed(2)
+  const scorePerMcq =
+    isStructureValid && draftSc >= 1 && validMcqScore !== null
+      ? (draftMcqMax / draftSc).toFixed(2)
       : null;
-  const scorePerViva =
-    isStructureValid && draftTotal >= 1 && validVivaScore !== null
-      ? (draftVivaMax / draftTotal).toFixed(2)
+  const scorePerTf =
+    isStructureValid && draftTf >= 1 && validTfScore !== null
+      ? (draftTfMax / draftTf).toFixed(2)
       : null;
   const scorePerEssay =
     isStructureValid && draftEssayCount >= 1 && validEssayScore !== null
@@ -1033,12 +1153,72 @@ export default function LecturerAssignmentDetailPage() {
 
                   <hr className="border-[#E2E8E4]" />
 
-                  {/* 3. Số lượng câu hỏi */}
+                  {/* 3. Chọn mẫu đề & Số lượng câu hỏi */}
                   <div className="space-y-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-[15px] font-bold text-[#111827]">
-                        3. Số lượng câu hỏi
+                        3. Mẫu đề chuẩn &amp; Số lượng câu hỏi
                       </h3>
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#B7D8BA] bg-[#EDF6ED] px-3 py-1 text-xs font-bold text-[#1B3B2E]">
+                        <input
+                          type="checkbox"
+                          checked={sectionLockedMode}
+                          onChange={(e) => setSectionLockedMode(e.target.checked)}
+                          className="h-3.5 w-3.5 accent-[#1B3B2E]"
+                        />
+                        Khóa cuốn chiếu từng phần (P1 → VĐ P1 → P2 → VĐ P2 → P3 → VĐ P3)
+                      </label>
+                    </div>
+
+                    {/* 3 Template Preset Buttons */}
+                    <div className="grid gap-2.5 sm:grid-cols-3">
+                      {(
+                        [
+                          {
+                            id: "topic" as const,
+                            title: "Chuyên đề · 13đ",
+                            desc: "5 MCQ (5đ) + 5 Đ/S (5đ) + 3 TL (3đ)",
+                          },
+                          {
+                            id: "midterm" as const,
+                            title: "Giữa kì · 30đ",
+                            desc: "10 MCQ (20đ) + 5 Đ/S (10đ) · 2đ/câu",
+                          },
+                          {
+                            id: "final" as const,
+                            title: "Cuối kì · 10đ",
+                            desc: "100% Tự luận · Thang 10đ linh hoạt",
+                          },
+                        ]
+                      ).map((preset) => {
+                        const active = examTemplate === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => applyTemplatePreset(preset.id)}
+                            className={`rounded-xl border p-3 text-left transition ${
+                              active
+                                ? "border-[#1B3B2E] bg-[#EDF6ED] ring-1 ring-[#1B3B2E]"
+                                : "border-[#E2E8E4] bg-[#FAFBF9] hover:border-[#1B3B2E] hover:bg-white"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-xs font-extrabold text-[#1B3B2E]">
+                                {preset.title}
+                              </span>
+                              {active && (
+                                <span className="rounded-full bg-[#1B3B2E] px-2 py-0.5 text-[10px] font-bold text-[#CBF71F]">
+                                  Đang chọn
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-[11px] text-[#50635D]">
+                              {preset.desc}
+                            </p>
+                          </button>
+                        );
+                      })}
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-3">
@@ -1123,17 +1303,24 @@ export default function LecturerAssignmentDetailPage() {
                             )
                           </p>
                           <p className="mt-1 text-[#50635D]">
-                            {scorePerQuestion
-                              ? `TN/ĐS: ${draftObjectiveMax}đ (${scorePerQuestion}đ/câu)`
-                              : `TN/ĐS: ${draftObjectiveMax}đ`}
-                            {scorePerViva
-                              ? ` • Vấn đáp AI: ${draftVivaMax}đ (${scorePerViva}đ/câu)`
-                              : ` • Vấn đáp AI: ${draftVivaMax}đ`}
+                            {draftSc > 0
+                              ? scorePerMcq
+                                ? `P1 Trắc nghiệm: ${draftMcqMax}đ (${scorePerMcq}đ/câu)`
+                                : `P1 Trắc nghiệm: ${draftMcqMax}đ`
+                              : "P1 Trắc nghiệm: 0đ"}
+                            {draftTf > 0
+                              ? scorePerTf
+                                ? ` • P2 Đúng/Sai (all-or-nothing): ${draftTfMax}đ (${scorePerTf}đ/câu)`
+                                : ` • P2 Đúng/Sai: ${draftTfMax}đ`
+                              : ""}
                             {draftEssayCount > 0
                               ? scorePerEssay
-                                ? ` • Tự luận: ${draftEssayMax}đ (${scorePerEssay}đ/câu)`
-                                : ` • Tự luận: ${draftEssayMax}đ`
+                                ? ` • P3 Tự luận: ${draftEssayMax}đ (${scorePerEssay}đ/câu)`
+                                : ` • P3 Tự luận: ${draftEssayMax}đ`
                               : ""}
+                            {draftVivaMax > 0
+                              ? ` • Vấn đáp AI: ${draftVivaMax}đ`
+                              : " • Vấn đáp AI: % Độ hiểu bài (tách biệt điểm gốc)"}
                             .
                           </p>
                         </div>
@@ -1141,20 +1328,23 @@ export default function LecturerAssignmentDetailPage() {
 
                     <hr className="border-[#E2E8E4]" />
 
-                    {/* 4. Phân bổ điểm 3 phần (Tổng = Trắc nghiệm + Vấn đáp + Tự luận) */}
+                    {/* 4. Phân bổ điểm chi tiết theo phần */}
                     <div className="space-y-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-[15px] font-bold text-[#111827]">
-                          4. Phân bổ điểm 3 phần
+                          4. Phân bổ điểm theo phần (có thể chỉnh sửa)
                         </h3>
+                        <span className="text-xs font-semibold text-[#50635D]">
+                          Điểm làm bài gốc tách biệt với % Độ hiểu bài
+                        </span>
                       </div>
 
-                      {/* 3-Part Score Distribution Inputs */}
-                      <div className="grid gap-3 sm:grid-cols-3">
+                      {/* Separate P1 / P2 / P3 + optional Viva Score Inputs */}
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div className="rounded-xl border border-[#E2E8E4] bg-[#FAFBF9] p-3.5">
                           <label className="mb-1.5 block text-xs font-bold text-[#111827]">
-                            Điểm Trắc nghiệm &amp; Đúng/Sai{" "}
-                            {hasObjInPreview && (
+                            P1 · Điểm Trắc nghiệm{" "}
+                            {hasScInPreview && (
                               <span className="text-[#DC2626]">*</span>
                             )}
                           </label>
@@ -1163,10 +1353,10 @@ export default function LecturerAssignmentDetailPage() {
                               type="number"
                               step="0.25"
                               min={0}
-                              required={hasObjInPreview}
-                              disabled={!hasObjInPreview}
-                              value={!hasObjInPreview ? "" : objScoreStr}
-                              onChange={(e) => setObjScoreStr(e.target.value)}
+                              required={hasScInPreview}
+                              disabled={!hasScInPreview}
+                              value={!hasScInPreview ? "0" : mcqScoreStr}
+                              onChange={(e) => setMcqScoreStr(e.target.value)}
                               className="w-full rounded-xl border border-[#CFD8D3] bg-white px-3 py-2 text-sm font-bold text-[#111827] outline-none focus:border-[#1B3B2E] disabled:opacity-50"
                             />
                             <span className="text-xs font-bold text-[#6B7280]">
@@ -1177,8 +1367,8 @@ export default function LecturerAssignmentDetailPage() {
 
                         <div className="rounded-xl border border-[#E2E8E4] bg-[#FAFBF9] p-3.5">
                           <label className="mb-1.5 block text-xs font-bold text-[#111827]">
-                            Điểm Vấn đáp AI{" "}
-                            {hasObjInPreview && (
+                            P2 · Điểm Đúng/Sai{" "}
+                            {hasTfInPreview && (
                               <span className="text-[#DC2626]">*</span>
                             )}
                           </label>
@@ -1187,10 +1377,10 @@ export default function LecturerAssignmentDetailPage() {
                               type="number"
                               step="0.25"
                               min={0}
-                              required={hasObjInPreview}
-                              disabled={!hasObjInPreview}
-                              value={!hasObjInPreview ? "" : vivaScoreStr}
-                              onChange={(e) => setVivaScoreStr(e.target.value)}
+                              required={hasTfInPreview}
+                              disabled={!hasTfInPreview}
+                              value={!hasTfInPreview ? "0" : tfScoreStr}
+                              onChange={(e) => setTfScoreStr(e.target.value)}
                               className="w-full rounded-xl border border-[#CFD8D3] bg-white px-3 py-2 text-sm font-bold text-[#111827] outline-none focus:border-[#1B3B2E] disabled:opacity-50"
                             />
                             <span className="text-xs font-bold text-[#6B7280]">
@@ -1201,7 +1391,7 @@ export default function LecturerAssignmentDetailPage() {
 
                         <div className="rounded-xl border border-[#E2E8E4] bg-[#FAFBF9] p-3.5">
                           <label className="mb-1.5 block text-xs font-bold text-[#111827]">
-                            Điểm Tự luận{" "}
+                            P3 · Điểm Tự luận{" "}
                             {hasEssayInPreview && (
                               <span className="text-[#DC2626]">*</span>
                             )}
@@ -1213,9 +1403,28 @@ export default function LecturerAssignmentDetailPage() {
                               min={0}
                               required={hasEssayInPreview}
                               disabled={!hasEssayInPreview}
-                              value={!hasEssayInPreview ? "" : essayScoreStr}
+                              value={!hasEssayInPreview ? "0" : essayScoreStr}
                               onChange={(e) => setEssayScoreStr(e.target.value)}
                               className="w-full rounded-xl border border-[#CFD8D3] bg-white px-3 py-2 text-sm font-bold text-[#111827] outline-none focus:border-[#1B3B2E] disabled:opacity-50"
+                            />
+                            <span className="text-xs font-bold text-[#6B7280]">
+                              đ
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-[#E2E8E4] bg-[#FAFBF9] p-3.5">
+                          <label className="mb-1.5 block text-xs font-bold text-[#111827]">
+                            Điểm Vấn đáp (tùy chọn)
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              step="0.25"
+                              min={0}
+                              value={vivaScoreStr}
+                              onChange={(e) => setVivaScoreStr(e.target.value)}
+                              className="w-full rounded-xl border border-[#CFD8D3] bg-white px-3 py-2 text-sm font-bold text-[#111827] outline-none focus:border-[#1B3B2E]"
                             />
                             <span className="text-xs font-bold text-[#6B7280]">
                               đ
@@ -1227,7 +1436,10 @@ export default function LecturerAssignmentDetailPage() {
                       {isAllocationValid && (
                         <div className="rounded-xl border border-[#B7D8BA] bg-[#EDF6ED] p-3.5 text-xs text-[#1B3B2E]">
                           <p className="font-bold">
-                            Tổng điểm bài thi: {draftAllocatedTotal}đ.
+                            Tổng thang điểm bài thi: {draftAllocatedTotal}đ (P1:{" "}
+                            {draftMcqMax}đ + P2: {draftTfMax}đ + P3:{" "}
+                            {draftEssayMax}đ
+                            {draftVivaMax > 0 ? ` + VĐ: ${draftVivaMax}đ` : ""}).
                           </p>
                         </div>
                       )}
@@ -1312,7 +1524,9 @@ export default function LecturerAssignmentDetailPage() {
                                     : "border border-[#E2E8E4] bg-white text-[#6B7280] hover:border-[#1B3B2E] hover:text-[#1B3B2E]"
                                 } disabled:opacity-50`}
                               >
-                                {q.isFocus ? "★ Trọng tâm" : "Đánh dấu trọng tâm"}
+                                {q.isFocus
+                                  ? "★ Bắt buộc AI vấn đáp 100%"
+                                  : "Bắt buộc AI vấn đáp 100%"}
                               </button>
                               <span
                                 className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isTrueFalseQuestion(q)
@@ -1384,12 +1598,32 @@ export default function LecturerAssignmentDetailPage() {
                                 }
                               />
                             </div>
-                            <span className="shrink-0 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
-                              Tự luận · {eq.maxPoints}đ
-                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={togglingFocusEssayNumber === eq.number}
+                                onClick={() => void handleToggleFocusEssay(eq.number)}
+                                aria-pressed={Boolean(eq.isFocus)}
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                                  eq.isFocus
+                                    ? "bg-[#FEF3C7] text-[#92400E] ring-1 ring-[#F59E0B]"
+                                    : "border border-[#E2E8E4] bg-white text-[#6B7280] hover:border-[#1B3B2E] hover:text-[#1B3B2E]"
+                                } disabled:opacity-50`}
+                              >
+                                {eq.isFocus
+                                  ? "★ Bắt buộc AI vấn đáp 100%"
+                                  : "Bắt buộc AI vấn đáp 100%"}
+                              </button>
+                              <span className="shrink-0 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                                Tự luận · {eq.maxPoints}đ
+                              </span>
+                            </div>
                           </div>
                           <p className="mt-1.5 text-[11px] font-semibold text-[#50635D]">
                             Chủ đề: {eq.topic}
+                            {eq.expectedAnswerSympy
+                              ? ` • SymPy: ${eq.expectedAnswerSympy}`
+                              : ""}
                             {eq.rubricHint ? ` • Barem: ${eq.rubricHint}` : ""}
                           </p>
                         </div>

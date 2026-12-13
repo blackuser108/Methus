@@ -9,6 +9,7 @@ Endpoints (all /v1/* require header X-AI-Service-Key):
 Every response uses the envelope {ok, data, error}.
 """
 
+import inspect
 import logging
 from typing import Optional
 
@@ -17,8 +18,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+import essay_grader
 import question_bank
 import viva_logic
+import viva_orchestrator
 from config import get_settings
 from errors import ServiceError, ai_not_configured, ocr_blurry, ocr_no_math
 from gemini_client import get_gemini
@@ -27,6 +30,8 @@ from schemas import (
     RECOMMENDED_WEIGHTS,
     TIER3_SESSION_LIMIT_SEC,
     ApiResponse,
+    EssayGradeSympyRequest,
+    EssayGradeSympyResponse,
     EvidenceItem,
     MathStep,
     OcrParseData,
@@ -40,6 +45,8 @@ from schemas import (
     VivaEvaluateRequest,
     VivaGenerateData,
     VivaGenerateRequest,
+    VivaOrchestrateRequest,
+    VivaOrchestrateResponse,
 )
 from security import (
     is_evasive_answer,
@@ -217,6 +224,22 @@ def verify_sympy(payload: SympyVerifyRequest):
     return ApiResponse(ok=True, data=data)
 
 
+def _call_with_section_instructions(fn, *args, section_instructions: str = ""):
+    if not section_instructions:
+        return fn(*args)
+    try:
+        sig = inspect.signature(fn)
+        accepts = (
+            "section_instructions" in sig.parameters
+            or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+        )
+    except (TypeError, ValueError):
+        accepts = False
+    if accepts:
+        return fn(*args, section_instructions=section_instructions)
+    return fn(*args)
+
+
 # --------------------------------------------------------------------------- viva generate
 def _bank_question(topic: Optional[str], seed: str, reason: str, exclude: Optional[set[str]] = None,
                    prefer_mutation: Optional[str] = None,
@@ -250,6 +273,15 @@ def viva_generate(payload: VivaGenerateRequest):
     tier2: Optional[Tier2Question] = None
     fallback_reason: Optional[str] = None
 
+    section_rules = viva_logic.section_viva_prompt_rules(
+        payload.section_type,
+        payload.verify_status,
+        payload.viva_strategy,
+        payload.ocr_solution_text,
+        payload.sympy_diagnostics,
+        payload.wrong_sub_items,
+    )
+
     out = None
     reviewed_q03 = topic in question_bank.REVIEWED_Q03_TOPICS.get(payload.subject, ())
     gem = None if reviewed_q03 else get_gemini()
@@ -259,15 +291,31 @@ def viva_generate(payload: VivaGenerateRequest):
         fallback_reason = "gemini_not_configured"
     else:
         try:
-            out = gem.generate_viva(payload.problem_latex, steps, payload.verify_status,
-                                    topic or "calculus_1", payload.skill_ids)
+            out = _call_with_section_instructions(
+                gem.generate_viva,
+                payload.problem_latex,
+                steps,
+                payload.verify_status,
+                topic or "calculus_1",
+                payload.skill_ids,
+                section_instructions=section_rules,
+            )
         except ServiceError as exc:
             log.warning("viva_generate gemini failed: %s", exc.code)
             fallback_reason = f"gemini_{exc.code.lower()}"
 
     if out is not None and not viva_logic.is_off_topic(topic, out.tier1.prompt_text, context):
         rubric = viva_logic.normalise_rubric([r.model_dump() for r in out.tier1.rubric])
-        tpl = viva_logic.template_tier1(topic, steps)
+        tpl = viva_logic.template_tier1(
+            topic,
+            steps,
+            section_type=payload.section_type,
+            verify_status=payload.verify_status,
+            viva_strategy=payload.viva_strategy,
+            ocr_solution_text=payload.ocr_solution_text,
+            sympy_diagnostics=payload.sympy_diagnostics,
+            wrong_sub_items=payload.wrong_sub_items,
+        )
         target = out.tier1.target_step_id if out.tier1.target_step_id in step_ids else tpl["target_step_id"]
         tier1 = Tier1Question(
             question_id=str(uuid.uuid4()), target_step_id=target,
@@ -305,7 +353,16 @@ def viva_generate(payload: VivaGenerateRequest):
             log.info("tier2 fallback: %s (%s)", fallback_reason, scrub_pii(chk.parse_error))
 
     if tier1 is None:
-        tier1 = Tier1Question(**viva_logic.template_tier1(topic, steps))
+        tier1 = Tier1Question(**viva_logic.template_tier1(
+            topic,
+            steps,
+            section_type=payload.section_type,
+            verify_status=payload.verify_status,
+            viva_strategy=payload.viva_strategy,
+            ocr_solution_text=payload.ocr_solution_text,
+            sympy_diagnostics=payload.sympy_diagnostics,
+            wrong_sub_items=payload.wrong_sub_items,
+        ))
     if tier2 is None:
         tier2 = _bank_question(topic, seed, fallback_reason or "fallback")
         if tier2 is None:
@@ -373,6 +430,14 @@ def viva_evaluate(payload: VivaEvaluateRequest):
     injection = is_prompt_injection(text_stripped)
     evasive = (not injection) and is_evasive_answer(text_stripped)
 
+    eval_rules = viva_logic.section_evaluate_rules(
+        payload.section_type,
+        payload.viva_strategy,
+        payload.ocr_solution_text,
+        payload.sympy_diagnostics,
+        payload.wrong_sub_items,
+    )
+
     grade = None
     grade_err: Optional[ServiceError] = None
     gem = get_gemini()
@@ -380,8 +445,16 @@ def viva_evaluate(payload: VivaEvaluateRequest):
         grade_err = ai_not_configured()
     elif text_stripped:
         try:
-            grade = gem.grade_answer(payload.tier, payload.prompt_text, rubric, text_stripped,
-                                     payload.expected_answer_sympy, verify_type)
+            grade = _call_with_section_instructions(
+                gem.grade_answer,
+                payload.tier,
+                payload.prompt_text,
+                rubric,
+                text_stripped,
+                payload.expected_answer_sympy,
+                verify_type,
+                section_instructions=eval_rules,
+            )
         except ServiceError as exc:
             grade_err = exc
 
@@ -452,4 +525,18 @@ def viva_evaluate(payload: VivaEvaluateRequest):
         evidence_breakdown=[EvidenceItem(**e) for e in combo["evidence_breakdown"]],
         tier3_question=tier3_q, grader=combo["grader"],
     )
+    return ApiResponse(ok=True, data=data)
+
+
+# --------------------------------------------------------------------------- viva orchestrate
+@app.post("/v1/viva/orchestrate", response_model=ApiResponse[VivaOrchestrateResponse], dependencies=[Depends(auth)])
+def viva_orchestrate(payload: VivaOrchestrateRequest):
+    data = viva_orchestrator.orchestrate_viva(payload, get_gemini())
+    return ApiResponse(ok=True, data=data)
+
+
+# --------------------------------------------------------------------------- essay SymPy grader
+@app.post("/v1/essay/grade-sympy", response_model=ApiResponse[EssayGradeSympyResponse], dependencies=[Depends(auth)])
+def essay_grade_sympy(payload: EssayGradeSympyRequest):
+    data = essay_grader.grade_essay_sympy(payload, get_gemini())
     return ApiResponse(ok=True, data=data)

@@ -11,6 +11,15 @@ from pydantic import BaseModel, ConfigDict, Field
 T = TypeVar("T")
 
 SubjectCode = Literal["calculus_1", "linear_algebra"]
+SectionType = Literal["mcq", "true_false", "written"]
+BankScope = Literal["shared", "assigned"]
+VivaStrategy = Literal[
+    "diagnose_mistake",
+    "probe_key_step",
+    "similar_variant",
+    "counterexample_or_boundary",
+    "probe_ocr_step_gap",
+]
 VerifyType = Literal[
     "limit",
     "derivative",
@@ -200,6 +209,12 @@ class VivaGenerateRequest(_Req):
     # A02 optional hints (inferred from skill_ids / problem_latex when absent)
     verify_type: Optional[VerifyType] = None
     problem_spec: Optional[dict[str, Any]] = None
+    # Section-specific viva extensions (optional, backward compatible)
+    section_type: Optional[SectionType] = None
+    viva_strategy: Optional[str] = Field(default=None, max_length=64)
+    ocr_solution_text: Optional[str] = Field(default=None, max_length=8000)
+    sympy_diagnostics: Optional[dict[str, Any]] = None
+    wrong_sub_items: list[str] = Field(default_factory=list, max_length=10)
 
 
 class VivaGenerateData(BaseModel):
@@ -225,6 +240,12 @@ class VivaEvaluateRequest(_Req):
     rubric: list[RubricCriterion] = Field(default_factory=list)
     prior_tier1_verdict: Optional[Verdict] = None
     session_elapsed_sec: int = Field(default=0, ge=0)
+    # Section-specific viva extensions (optional, backward compatible)
+    section_type: Optional[SectionType] = None
+    viva_strategy: Optional[str] = Field(default=None, max_length=64)
+    ocr_solution_text: Optional[str] = Field(default=None, max_length=8000)
+    sympy_diagnostics: Optional[dict[str, Any]] = None
+    wrong_sub_items: list[str] = Field(default_factory=list, max_length=10)
 
 
 class EvidenceItem(BaseModel):
@@ -253,3 +274,69 @@ class VivaEvaluateData(BaseModel):
     evidence_breakdown: list[EvidenceItem] = Field(default_factory=list)
     tier3_question: Optional[Tier2Question] = None
     grader: Literal["sympy+gemini", "sympy_only", "gemini_only", "none"] = "none"
+
+
+# ---------------------------------------------------------------- Viva orchestrate
+class VivaOrchestrateItem(_Req):
+    item_id: str = Field(max_length=64)
+    code: Optional[str] = Field(default=None, max_length=64)
+    topic: Optional[str] = Field(default=None, max_length=128)
+    is_focus: bool = False
+    student_correct: Optional[bool] = None
+    student_skipped: bool = False
+    sympy_status: Optional[str] = Field(default=None, max_length=32)
+    step_gaps: list[str] = Field(default_factory=list, max_length=20)
+    historical_wrong_rate: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    skill_count: int = Field(default=1, ge=0, le=50)
+    wrong_sub_items: list[str] = Field(default_factory=list, max_length=10)
+
+
+class VivaOrchestrateRequest(_Req):
+    section_type: SectionType
+    bank_scope: BankScope
+    serious_sample_count: int = Field(default=0, ge=0)
+    max_extra_questions: int = Field(default=3, ge=0, le=3)
+    items: list[VivaOrchestrateItem] = Field(default_factory=list, max_length=100)
+
+
+class OrchestratedVivaItem(BaseModel):
+    item_id: str
+    mandatory: bool
+    reason: str
+    strategy: VivaStrategy
+    rationale_vi: str
+
+
+class VivaOrchestrateResponse(BaseModel):
+    section_type: SectionType
+    stats_eligible: bool
+    stats_used: bool
+    mandatory_count: int
+    extra_count: int
+    selected_items: list[OrchestratedVivaItem] = Field(default_factory=list)
+    orchestrator_mode: Literal["gemini_hybrid", "deterministic_fallback"]
+
+
+# ---------------------------------------------------------------- Essay SymPy grader
+class EssayGradeSympyRequest(_Req):
+    subject: SubjectCode
+    question_text: str = Field(max_length=4000)
+    expected_answer_sympy: str = Field(default="", max_length=1000)
+    rubric_steps: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+    student_solution_text: str = Field(max_length=12000)
+    max_points: float = Field(gt=0.0, le=100.0)
+    verify_type: Optional[VerifyType] = None
+    problem_spec: Optional[dict[str, Any]] = None
+
+
+class EssayGradeSympyResponse(BaseModel):
+    suggested_score: float = Field(ge=0.0)
+    max_points: float = Field(gt=0.0)
+    understanding_pct: int = Field(ge=0, le=100)
+    sympy_verdict: VerifyStatus
+    step_checks: list[StepCheckResult] = Field(default_factory=list)
+    step_gaps: list[str] = Field(default_factory=list)
+    feedback_vi: str
+    recommended_viva_prompt: str
+    extracted_final_sympy: Optional[str] = None
+    grader_mode: Literal["sympy+gemini", "sympy_deterministic"] = "sympy_deterministic"

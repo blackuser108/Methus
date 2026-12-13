@@ -1,5 +1,6 @@
 "use client";
 
+import { authenticatedFetch } from "@/lib/services/ai-fetch";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -27,6 +28,7 @@ import {
   type AssignmentExamConfig,
   type EssayQuestion,
   type EssaySubmissionItem,
+  type EssaySympyGradeSummary,
   type ExamQuestion,
   SUBMIT_REASON_LEFT_SCREEN,
   SUBMIT_REASON_MANUAL,
@@ -36,6 +38,8 @@ import {
   getEffectiveEssayCount,
   getEssayItemImages,
   getExamScoreAllocation,
+  isSectionedExamConfig,
+  isTrueFalseQuestion,
   parseAssignmentExamConfig,
   resolveQuizDataFromSubmission,
 } from "@/lib/models/exam";
@@ -178,7 +182,58 @@ export default function StudentExamEssayPage() {
           return;
         }
 
-        if (
+        if (existingDraft.step === "viva_mcq") {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap?section=mcq`);
+          return;
+        }
+        if (existingDraft.step === "viva_tf") {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap?section=true_false`);
+          return;
+        }
+        if (existingDraft.step === "viva_essay") {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap?section=essay`);
+          return;
+        }
+        if (existingDraft.step === "done") {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/ket-qua`);
+          return;
+        }
+
+        const byNum = new Map(cfg.questions.map((q) => [q.number, q]));
+        const resolvedQs = existingDraft.selectedQuestionNumbers
+          .map((n) => byNum.get(n))
+          .filter((q): q is ExamQuestion => Boolean(q));
+
+        // Enforce section locks strictly in sectionedLockedMode — even when vivaEnabled === false!
+        if (isSectionedExamConfig(cfg)) {
+          if (
+            existingDraft.step === "mcq" ||
+            existingDraft.step === "true_false" ||
+            existingDraft.step === "objective"
+          ) {
+            router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/lam-bai`);
+            return;
+          }
+          const locks = existingDraft.sectionLocks ?? {};
+          const hasMcq = resolvedQs.some((q) => !isTrueFalseQuestion(q));
+          const hasTf = resolvedQs.some((q) => isTrueFalseQuestion(q));
+          if (hasMcq && !locks.mcqLocked) {
+            router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/lam-bai`);
+            return;
+          }
+          if (cfg.vivaEnabled && hasMcq && !locks.mcqVivaDone) {
+            router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap?section=mcq`);
+            return;
+          }
+          if (hasTf && !locks.tfLocked) {
+            router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/lam-bai`);
+            return;
+          }
+          if (cfg.vivaEnabled && hasTf && !locks.tfVivaDone) {
+            router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap?section=true_false`);
+            return;
+          }
+        } else if (
           cfg.vivaEnabled &&
           !existingDraft.vivaCompleted &&
           existingDraft.step !== "essay"
@@ -191,11 +246,6 @@ export default function StudentExamEssayPage() {
           router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap`);
           return;
         }
-
-        const byNum = new Map(cfg.questions.map((q) => [q.number, q]));
-        const resolvedQs = existingDraft.selectedQuestionNumbers
-          .map((n) => byNum.get(n))
-          .filter((q): q is ExamQuestion => Boolean(q));
 
         const essayByNum = new Map(
           cfg.essayQuestions.map((eq) => [eq.number, eq])
@@ -298,6 +348,81 @@ export default function StudentExamEssayPage() {
       }
 
       try {
+        // Trong chế độ khóa cuốn chiếu (sectionLockedMode) + có bật Vấn đáp AI:
+        // Nộp Phần III -> gọi /api/ai/grade (SymPy + Rubric) để phát hiện stepGaps -> chuyển sang Vấn đáp Phần III!
+        if (
+          !autoSubmitted &&
+          isSectionedExamConfig(examConfig) &&
+          examConfig.vivaEnabled &&
+          !latestDraft.sectionLocks?.essayVivaDone
+        ) {
+          const alloc = getExamScoreAllocation(
+            examConfig,
+            assignment.maxScore,
+            attemptEssays
+          );
+          let essaySympyResults: Record<string, EssaySympyGradeSummary> = {};
+          try {
+            const lightweightAnswers = itemsRef.current.map((it) => ({
+              ...it,
+              images: getEssayItemImages(it).map((img) => ({
+                ...img,
+                imageUrl: img.imageUrl.startsWith("data:")
+                  ? "inline://attached"
+                  : img.imageUrl,
+              })),
+              imageUrl: null,
+            }));
+            const gradeRes = await authenticatedFetch("/api/ai/grade", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                assignmentTitle: assignment.title,
+                objectiveScore: 0,
+                objectiveMaxScore: alloc.objectiveMaxScore,
+                vivaMaxScore: 0,
+                essayMaxScore: alloc.essayMaxScore,
+                objectiveQuestionCount: attemptQuestions.length,
+                essayQuestions: attemptEssays,
+                essayAnswers: lightweightAnswers,
+                vivaRecords: [],
+              }),
+            });
+            if (gradeRes.ok) {
+              const gradeData = (await gradeRes.json()) as {
+                essaySympyResults?: Record<string, EssaySympyGradeSummary>;
+              };
+              if (gradeData.essaySympyResults) {
+                essaySympyResults = gradeData.essaySympyResults;
+              }
+            }
+          } catch {
+            // Fallback: vẫn mở Vấn đáp Phần III dù SymPy tạm gián đoạn
+          }
+
+          const nextDraft: ExamAttemptDraft = {
+            ...latestDraft,
+            step: "viva_essay",
+            essaySympyResults,
+            sectionLocks: {
+              ...(latestDraft.sectionLocks ?? {}),
+              mcqLocked: true,
+              tfLocked: true,
+              essayLocked: true,
+            },
+            updatedAtIso: new Date().toISOString(),
+          };
+          saveExamDraft(nextDraft);
+          hasSubmittedRef.current = true;
+          toast.showSuccess(
+            "Đã chấm sơ bộ Tự luận (SymPy) — chuyển sang Vấn đáp AI Phần III!"
+          );
+          router.replace(
+            `/sv/lop/${classId}/bai-tap/${assignment.id}/van-dap?section=essay`
+          );
+          return;
+        }
+
         await finalizeAndSubmitExam({
           assignmentId: assignment.id,
           assignmentTitle: assignment.title,
@@ -338,6 +463,7 @@ export default function StudentExamEssayPage() {
     },
     [
       assignment,
+      attemptEssays,
       attemptQuestions,
       classId,
       examConfig,
@@ -515,14 +641,23 @@ export default function StudentExamEssayPage() {
     draft?.vivaRecords.length ?? 0
   );
   const confirmedCount = essayItems.filter(
-    (it) => getEssayItemImages(it).length > 0 && it.ocrStatus === "confirmed"
+    (it) =>
+      (getEssayItemImages(it).length > 0 && it.ocrStatus === "confirmed") ||
+      (it.ocrText.trim().length > 0 && it.ocrStatus === "confirmed")
   ).length;
   const needsReviewCount = essayItems.filter(
     (it) => getEssayItemImages(it).length > 0 && it.ocrStatus === "needs_review"
   ).length;
   const missingUploadCount = essayItems.filter(
-    (it) => getEssayItemImages(it).length === 0
+    (it) => getEssayItemImages(it).length === 0 && !it.ocrText.trim()
   ).length;
+  const willRouteToEssayViva =
+    isSectionedExamConfig(examConfig) && examConfig.vivaEnabled;
+  const submitBtnLabel = pendingUploads > 0
+    ? "Đang xử lý ảnh"
+    : willRouteToEssayViva
+      ? "Chấm SymPy & Vấn đáp Phần III"
+      : "Nộp toàn bộ bài thi";
 
   return (
     <div className="min-h-screen bg-[#F8F9F4] pb-16">
@@ -577,7 +712,7 @@ export default function StudentExamEssayPage() {
               ) : (
                 <Send className="h-4 w-4 text-[#CBF71F]" />
               )}
-              {pendingUploads > 0 ? "Đang xử lý ảnh" : "Nộp toàn bộ bài thi"}
+              {submitBtnLabel}
             </button>
           </div>
         </div>
@@ -749,7 +884,7 @@ export default function StudentExamEssayPage() {
             ) : (
               <Send className="h-4 w-4 text-[#CBF71F]" />
             )}
-            {pendingUploads > 0 ? "Đang xử lý ảnh" : "Nộp toàn bộ bài thi"}
+            {submitBtnLabel}
           </button>
         </div>
       </main>

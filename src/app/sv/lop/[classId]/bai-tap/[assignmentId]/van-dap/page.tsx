@@ -1,8 +1,8 @@
 "use client";
 
 import { authenticatedFetch } from "@/lib/services/ai-fetch";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
@@ -29,6 +29,8 @@ import type { AssignmentModel, SubmissionModel } from "@/lib/models/domain";
 import type { InterviewQuestionRecord } from "@/lib/models/interview";
 import {
   type AssignmentExamConfig,
+  type ClassroomVivaFlag,
+  type ClassroomVivaSection,
   type EssaySubmissionItem,
   type ExamQuestion,
   type VivaExamItem,
@@ -36,7 +38,9 @@ import {
   SUBMIT_REASON_TIMEOUT,
   getEffectiveEssayCount,
   getEssayItemImages,
+  isTrueFalseQuestion,
   parseAssignmentExamConfig,
+  resolveEssaysForSubmission,
   resolveQuestionsForSubmission,
   resolveQuizDataFromSubmission,
 } from "@/lib/models/exam";
@@ -52,12 +56,32 @@ import {
 } from "@/lib/services/exam-draft";
 import { extractErrorMessage, formatCountdown } from "@/lib/utils/format";
 
-export default function StudentExamInterviewPage() {
+function parseSectionParam(raw: string | null): ClassroomVivaSection | null {
+  if (raw === "mcq" || raw === "true_false" || raw === "essay") return raw;
+  return null;
+}
+
+function StudentExamInterviewContent() {
   const params = useParams<{ classId: string; assignmentId: string }>();
   const { classId, assignmentId } = params;
+  const searchParams = useSearchParams();
+  const querySection = parseSectionParam(searchParams.get("section"));
   const router = useRouter();
   const { profile } = useAuth();
   const toast = useToast();
+
+  const [activeSection, setActiveSection] = useState<ClassroomVivaSection | null>(
+    querySection
+  );
+  const [orchestratorMeta, setOrchestratorMeta] = useState<{
+    mandatoryCount: number;
+    extraCount: number;
+    statsEligible: boolean;
+    statsUsed: boolean;
+    orchestratorMode: string;
+  } | null>(null);
+  const [textAnswers, setTextAnswers] = useState<Record<string, string>>({});
+  const [sectionEvalError, setSectionEvalError] = useState<string | null>(null);
 
   const [assignment, setAssignment] = useState<AssignmentModel | null>(null);
   const [examConfig, setExamConfig] = useState<AssignmentExamConfig | null>(
@@ -102,7 +126,16 @@ export default function StudentExamInterviewPage() {
   const itemsRef = useRef<VivaExamItem[]>([]);
   const mcRef = useRef(mcAnswers);
   const tfRef = useRef(tfAnswers);
+  const textRef = useRef(textAnswers);
+  const sectionRef = useRef<ClassroomVivaSection | null>(activeSection);
   const essaySubsRef = useRef(essaySubmissions);
+
+  useEffect(() => {
+    textRef.current = textAnswers;
+  }, [textAnswers]);
+  useEffect(() => {
+    sectionRef.current = activeSection;
+  }, [activeSection]);
 
   useEffect(() => {
     draftRef.current = draft;
@@ -127,16 +160,55 @@ export default function StudentExamInterviewPage() {
     (overrides?: Partial<ExamAttemptDraft>): ExamAttemptDraft | null => {
       const cur = draftRef.current;
       if (!cur) return null;
+      const sec = sectionRef.current;
+      const stepForSection: ExamAttemptDraft["step"] =
+        sec === "mcq"
+          ? "viva_mcq"
+          : sec === "true_false"
+            ? "viva_tf"
+            : sec === "essay"
+              ? "viva_essay"
+              : "viva";
       const updated: ExamAttemptDraft = {
         ...cur,
-        step: "viva",
+        step: stepForSection,
         focusViolations: violationsRef.current,
-        vivaExamItems: itemsRef.current,
-        vivaMcAnswers: { ...mcRef.current },
-        vivaTfAnswers: Object.fromEntries(
-          Object.entries(tfRef.current).map(([k, v]) => [k, { ...v }])
-        ),
-        vivaEssaySubmissions: { ...essaySubsRef.current },
+        vivaExamItems: sec ? cur.vivaExamItems : itemsRef.current,
+        vivaMcAnswers: sec ? cur.vivaMcAnswers : { ...mcRef.current },
+        vivaTfAnswers: sec
+          ? cur.vivaTfAnswers
+          : Object.fromEntries(
+              Object.entries(tfRef.current).map(([k, v]) => [k, { ...v }])
+            ),
+        vivaEssaySubmissions: sec
+          ? cur.vivaEssaySubmissions
+          : { ...essaySubsRef.current },
+        ...(sec
+          ? {
+              vivaItemsBySection: {
+                ...(cur.vivaItemsBySection ?? {}),
+                [sec]: itemsRef.current,
+              },
+              vivaTextAnswersBySection: {
+                ...(cur.vivaTextAnswersBySection ?? {}),
+                [sec]: { ...textRef.current },
+              },
+              vivaMcAnswersBySection: {
+                ...(cur.vivaMcAnswersBySection ?? {}),
+                [sec]: { ...mcRef.current },
+              },
+              vivaTfAnswersBySection: {
+                ...(cur.vivaTfAnswersBySection ?? {}),
+                [sec]: Object.fromEntries(
+                  Object.entries(tfRef.current).map(([k, v]) => [k, { ...v }])
+                ),
+              },
+              vivaEssaySubmissionsBySection: {
+                ...(cur.vivaEssaySubmissionsBySection ?? {}),
+                [sec]: { ...essaySubsRef.current },
+              },
+            }
+          : {}),
         ...overrides,
         updatedAtIso: new Date().toISOString(),
       };
@@ -162,6 +234,7 @@ export default function StudentExamInterviewPage() {
   }, [
     mcAnswers,
     tfAnswers,
+    textAnswers,
     essaySubmissions,
     focusViolations,
     isLoading,
@@ -249,10 +322,60 @@ export default function StudentExamInterviewPage() {
           return;
         }
 
-        if (existingDraft.step === "essay" && getEffectiveEssayCount(cfg) > 0) {
+        // Enforce section locks strictly from draft.step + sectionLocks — NEVER let ?section= override!
+        if (
+          existingDraft.step === "mcq" ||
+          existingDraft.step === "true_false" ||
+          existingDraft.step === "objective"
+        ) {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/lam-bai`);
+          return;
+        }
+        if (existingDraft.step === "essay") {
           router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/tu-luan`);
           return;
         }
+        if (existingDraft.step === "done") {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/ket-qua`);
+          return;
+        }
+
+        const resolvedSection: ClassroomVivaSection | null =
+          existingDraft.step === "viva_mcq"
+            ? "mcq"
+            : existingDraft.step === "viva_tf"
+              ? "true_false"
+              : existingDraft.step === "viva_essay"
+                ? "essay"
+                : null;
+
+        const locks = existingDraft.sectionLocks ?? {};
+        if (resolvedSection === "mcq" && !locks.mcqLocked) {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/lam-bai`);
+          return;
+        }
+        if (resolvedSection === "true_false" && !locks.tfLocked) {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/lam-bai`);
+          return;
+        }
+        if (resolvedSection === "essay" && !locks.essayLocked) {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/tu-luan`);
+          return;
+        }
+        if (querySection && resolvedSection && querySection !== resolvedSection) {
+          router.replace(
+            `/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap?section=${resolvedSection}`
+          );
+          return;
+        }
+        if (querySection && !resolvedSection) {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap`);
+          return;
+        }
+
+        setActiveSection(resolvedSection);
+        sectionRef.current = resolvedSection;
+        setSectionEvalError(null);
 
         const byNum = new Map(cfg.questions.map((q) => [q.number, q]));
         const resolvedQs = existingDraft.selectedQuestionNumbers
@@ -275,6 +398,123 @@ export default function StudentExamInterviewPage() {
           )
         );
         setRemainingSeconds(left);
+
+        // Chế độ Vấn đáp cuốn chiếu theo từng phần (mcq | true_false | essay)
+        if (resolvedSection) {
+          const savedSectionItems = existingDraft.vivaItemsBySection?.[resolvedSection];
+          const savedOrch = existingDraft.orchestratorBySection?.[resolvedSection] as
+            | {
+                mandatoryCount?: number;
+                extraCount?: number;
+                statsEligible?: boolean;
+                statsUsed?: boolean;
+                orchestratorMode?: string;
+              }
+            | undefined;
+
+          // Always isolate per-section state to prevent cross-section collision!
+          const nextText = existingDraft.vivaTextAnswersBySection?.[resolvedSection] ?? {};
+          const nextMc = existingDraft.vivaMcAnswersBySection?.[resolvedSection] ?? {};
+          const nextTf = existingDraft.vivaTfAnswersBySection?.[resolvedSection] ?? {};
+          const nextSubs =
+            existingDraft.vivaEssaySubmissionsBySection?.[resolvedSection] ?? {};
+          setTextAnswers(nextText);
+          textRef.current = nextText;
+          setMcAnswers(nextMc);
+          mcRef.current = nextMc;
+          setTfAnswers(nextTf);
+          tfRef.current = nextTf;
+          setEssaySubmissions(nextSubs);
+          essaySubsRef.current = nextSubs;
+          const initEdits: Record<number, boolean> = {};
+          for (const sub of Object.values(nextSubs)) {
+            if (sub.ocrStatus === "needs_review") {
+              initEdits[sub.questionNumber] = true;
+            }
+          }
+          setEditingMap(initEdits);
+
+          if (Array.isArray(savedSectionItems) && savedSectionItems.length > 0) {
+            setVivaItems(savedSectionItems);
+            itemsRef.current = savedSectionItems;
+            if (savedOrch) {
+              setOrchestratorMeta({
+                mandatoryCount: savedOrch.mandatoryCount ?? 0,
+                extraCount: savedOrch.extraCount ?? 0,
+                statsEligible: Boolean(savedOrch.statsEligible),
+                statsUsed: Boolean(savedOrch.statsUsed),
+                orchestratorMode: savedOrch.orchestratorMode ?? "deterministic_fallback",
+              });
+            }
+            setIsLoading(false);
+            return;
+          }
+
+          const resolvedEssays = resolveEssaysForSubmission(cfg, {
+            answers: existingDraft.answers,
+            trueFalseAnswers: existingDraft.trueFalseAnswers,
+            selectedQuestionNumbers: existingDraft.selectedQuestionNumbers,
+            selectedEssayNumbers: existingDraft.selectedEssayNumbers,
+            note: "",
+            autoSubmitted: false,
+            focusViolations: existingDraft.focusViolations,
+            interviewCompleted: false,
+            interviewRecords: [],
+            essayAnswers: existingDraft.essayAnswers,
+          });
+
+          const res = await authenticatedFetch("/api/ai/van_dap_ai", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "orchestrate_section",
+              assignmentId: a.id,
+              assignmentTitle: a.title,
+              section: resolvedSection,
+              questions: finalQs,
+              essayQuestions: resolvedEssays,
+              answers: existingDraft.answers,
+              trueFalseAnswers: existingDraft.trueFalseAnswers,
+              essayAnswers: existingDraft.essayAnswers,
+              essaySympyResults: existingDraft.essaySympyResults ?? {},
+            }),
+          });
+          const data = (await res.json()) as {
+            items?: VivaExamItem[];
+            plan?: {
+              mandatoryCount?: number;
+              extraCount?: number;
+              statsEligible?: boolean;
+              statsUsed?: boolean;
+              orchestratorMode?: string;
+            };
+          };
+          if (!active) return;
+
+          const builtItems = data.items ?? [];
+          const planMeta = {
+            mandatoryCount: data.plan?.mandatoryCount ?? 0,
+            extraCount: data.plan?.extraCount ?? 0,
+            statsEligible: Boolean(data.plan?.statsEligible),
+            statsUsed: Boolean(data.plan?.statsUsed),
+            orchestratorMode: data.plan?.orchestratorMode ?? "deterministic_fallback",
+          };
+          setVivaItems(builtItems);
+          itemsRef.current = builtItems;
+          setOrchestratorMeta(planMeta);
+          persistVivaDraft({
+            vivaItemsBySection: {
+              ...(existingDraft.vivaItemsBySection ?? {}),
+              [resolvedSection]: builtItems,
+            },
+            orchestratorBySection: {
+              ...(existingDraft.orchestratorBySection ?? {}),
+              [resolvedSection]: planMeta,
+            },
+          });
+          setIsLoading(false);
+          return;
+        }
 
         // Kiểm tra xem draft đã có vivaExamItems hợp lệ (kèm sourceQuestionType) chưa
         const savedItems = existingDraft.vivaExamItems;
@@ -332,12 +572,15 @@ export default function StudentExamInterviewPage() {
     return () => {
       active = false;
     };
-  }, [assignmentId, classId, persistVivaDraft, profile, router, toast]);
+  }, [assignmentId, classId, persistVivaDraft, profile, querySection, router, toast]);
 
-  // Chấm lô toàn bộ Vấn đáp AI (Phần I trắc nghiệm/Đ-S thay số + Phần II tự luận nhiều ảnh/OCR)
-  const evaluateAllVivaAnswers = useCallback(async (): Promise<{
+  // Chấm lô toàn bộ Vấn đáp AI (hỗ trợ cả chế độ cuốn chiếu theo phần lẫn chế độ 2 phần cũ)
+  const evaluateAllVivaAnswers = useCallback(async (options?: {
+    allowEmergencyFallback?: boolean;
+  }): Promise<{
     records: InterviewQuestionRecord[];
     understandingPct: number | null;
+    vivaFlags?: ClassroomVivaFlag[];
   }> => {
     // Rút gọn ảnh inline base64 nặng trước khi gửi lên API để không bao giờ vượt giới hạn body
     const lightweightEssaySubs: Record<string, EssaySubmissionItem> = {};
@@ -353,6 +596,91 @@ export default function StudentExamInterviewPage() {
         images: imgs,
         imageUrl: imgs[0]?.imageUrl ?? null,
       };
+    }
+
+    const sec = sectionRef.current;
+    if (sec) {
+      let apiErrorMsg =
+        "Dịch vụ chấm Vấn đáp AI tạm thời gián đoạn. Vui lòng thử bấm Hoàn tất lại (bài làm của bạn đã được lưu an toàn).";
+      try {
+        const res = await authenticatedFetch("/api/ai/van_dap_ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "evaluate_section_viva",
+            assignmentId,
+            assignmentTitle: assignment?.title ?? "Bài kiểm tra",
+            section: sec,
+            items: itemsRef.current,
+            textAnswers: textRef.current,
+            mcAnswers: mcRef.current,
+            tfAnswers: tfRef.current,
+            essaySubmissions: lightweightEssaySubs,
+            essaySympyResults: draftRef.current?.essaySympyResults ?? {},
+          }),
+        });
+        if (res.ok) {
+          setSectionEvalError(null);
+          const data = (await res.json()) as {
+            records?: InterviewQuestionRecord[];
+            understandingPct?: number | null;
+            vivaFlags?: ClassroomVivaFlag[];
+          };
+          const mergedRecords = (data.records ?? []).map((rec) => {
+            const origSub = essaySubsRef.current[String(rec.number)];
+            const origImgs = getEssayItemImages(origSub);
+            if (origImgs.length > 0) {
+              return { ...rec, images: origImgs };
+            }
+            return rec;
+          });
+          return {
+            records: mergedRecords,
+            understandingPct:
+              typeof data.understandingPct === "number"
+                ? data.understandingPct
+                : null,
+            vivaFlags: Array.isArray(data.vivaFlags) ? data.vivaFlags : [],
+          };
+        }
+        const errPayload = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (errPayload?.error) apiErrorMsg = errPayload.error;
+      } catch {
+        // Handled cleanly below without falling through to legacy evaluate_batch
+      }
+
+      // NEVER fall through to legacy evaluate_batch with sanitized items in sectioned mode!
+      if (!options?.allowEmergencyFallback) {
+        setSectionEvalError(apiErrorMsg);
+        throw new Error(apiErrorMsg);
+      }
+
+      const preservedRecords: InterviewQuestionRecord[] = itemsRef.current.map((item) => {
+        const key = String(item.number);
+        const origSub = essaySubsRef.current[key];
+        const origImgs = getEssayItemImages(origSub);
+        const txt = (textRef.current[key] ?? origSub?.ocrText ?? "").trim();
+        return {
+          number: item.number,
+          section: sec,
+          strategy: item.strategy ?? null,
+          wrongSubItems: item.wrongSubItems,
+          stepGaps: item.stepGaps,
+          mode: item.mode,
+          sourceQuestionType: item.sourceQuestionType ?? null,
+          question: item.vivaPrompt || item.question,
+          studentAnswer:
+            txt || (origImgs.length > 0 ? `(Đã nộp ${origImgs.length} ảnh viết tay)` : ""),
+          images: origImgs.length > 0 ? origImgs : undefined,
+          ocrText: origSub?.ocrText || null,
+          expectedAnswer: "",
+          isCorrect: null,
+          rating: null,
+          sourceQuestions: [item.sourceQuestionNumber],
+          aiFeedback: "Đã lưu bài làm vấn đáp khi nộp tự động — chờ giảng viên đối chiếu.",
+        };
+      });
+      return { records: preservedRecords, understandingPct: null, vivaFlags: [] };
     }
 
     try {
@@ -452,8 +780,8 @@ export default function StudentExamInterviewPage() {
         };
       }
     );
-    return { records: fallbackRecords, understandingPct: null };
-  }, []);
+    return { records: fallbackRecords, understandingPct: null, vivaFlags: [] };
+  }, [assignment?.title, assignmentId]);
 
   // Tự động nộp toàn bộ bài thi khi hết giờ hoặc vi phạm rời màn hình lần cuối
   const handleEmergencySubmit = useCallback(
@@ -471,7 +799,9 @@ export default function StudentExamInterviewPage() {
       completedRef.current = true;
 
       try {
-        const evaluated = await evaluateAllVivaAnswers();
+        const evaluated = await evaluateAllVivaAnswers({
+          allowEmergencyFallback: true,
+        });
         const latestDraft = persistVivaDraft({
           vivaRecords: evaluated.records,
           vivaUnderstandingPct: evaluated.understandingPct,
@@ -687,6 +1017,206 @@ export default function StudentExamInterviewPage() {
         return;
       }
 
+      const curDraft = draftRef.current;
+      const sec = sectionRef.current;
+
+      // Luồng khóa cuốn chiếu theo từng phần: mở khóa phần kế tiếp hoặc nộp bài!
+      if (sec && curDraft) {
+        const nextRecordsBySection = {
+          ...(curDraft.vivaRecordsBySection ?? {}),
+          [sec]: evaluated.records.map((r) => ({ ...r, section: sec })),
+        };
+        const mergedAllRecords: InterviewQuestionRecord[] = [];
+        for (const sKey of ["mcq", "true_false", "essay"] as const) {
+          const arr = nextRecordsBySection[sKey];
+          if (Array.isArray(arr)) mergedAllRecords.push(...arr);
+        }
+        const numberedRecords = mergedAllRecords.map((r, i) => ({
+          ...r,
+          number: i + 1,
+        }));
+
+        const nextSectionUnderstanding = {
+          ...(curDraft.sectionUnderstanding ?? {}),
+          [sec]: evaluated.understandingPct,
+        };
+        const validPcts = [
+          nextSectionUnderstanding.mcq,
+          nextSectionUnderstanding.true_false,
+          nextSectionUnderstanding.essay,
+        ].filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+        const overallPct =
+          validPcts.length > 0
+            ? Math.round(validPcts.reduce((a, b) => a + b, 0) / validPcts.length)
+            : evaluated.understandingPct;
+        nextSectionUnderstanding.overall = overallPct;
+
+        const flagSectionName = sec === "essay" ? "written" : sec;
+        const keptFlags = (curDraft.vivaFlags ?? []).filter(
+          (f) => f.section !== flagSectionName
+        );
+        const nextFlags = [...keptFlags, ...(evaluated.vivaFlags ?? [])];
+
+        const tfCountInAttempt = attemptQuestions.filter(isTrueFalseQuestion).length;
+        const curLocks = curDraft.sectionLocks ?? {};
+
+        if (sec === "mcq") {
+          const nextLocks = { ...curLocks, mcqLocked: true, mcqVivaDone: true };
+          if (tfCountInAttempt > 0) {
+            persistVivaDraft({
+              step: "true_false",
+              sectionLocks: nextLocks,
+              vivaRecordsBySection: nextRecordsBySection,
+              vivaRecords: numberedRecords,
+              sectionUnderstanding: nextSectionUnderstanding,
+              vivaUnderstandingPct: overallPct,
+              vivaFlags: nextFlags,
+              vivaAiSummary: summaryText,
+            });
+            toast.showSuccess(
+              "Đã hoàn tất Vấn đáp Phần I · Mở khóa Phần II (Đúng / Sai)!"
+            );
+            router.replace(`/sv/lop/${classId}/bai-tap/${assignment.id}/lam-bai`);
+            return;
+          }
+          if (totalEssayCount > 0) {
+            persistVivaDraft({
+              step: "essay",
+              sectionLocks: { ...nextLocks, tfLocked: true, tfVivaDone: true },
+              vivaRecordsBySection: nextRecordsBySection,
+              vivaRecords: numberedRecords,
+              sectionUnderstanding: nextSectionUnderstanding,
+              vivaUnderstandingPct: overallPct,
+              vivaFlags: nextFlags,
+              vivaAiSummary: summaryText,
+            });
+            toast.showSuccess(
+              `Đã hoàn tất Vấn đáp Phần I · Mở khóa ${totalEssayCount} câu Tự luận!`
+            );
+            router.replace(`/sv/lop/${classId}/bai-tap/${assignment.id}/tu-luan`);
+            return;
+          }
+          const finalDraft = persistVivaDraft({
+            step: "done",
+            sectionLocks: { ...nextLocks, tfLocked: true, essayLocked: true },
+            vivaRecordsBySection: nextRecordsBySection,
+            vivaRecords: numberedRecords,
+            sectionUnderstanding: nextSectionUnderstanding,
+            vivaUnderstandingPct: overallPct,
+            vivaFlags: nextFlags,
+            vivaCompleted: true,
+            vivaCompletedAtIso: new Date().toISOString(),
+            vivaAiSummary: summaryText,
+          });
+          if (finalDraft) {
+            await finalizeAndSubmitExam({
+              assignmentId: assignment.id,
+              assignmentTitle: assignment.title,
+              studentId: profile.id,
+              studentName: profile.fullName,
+              maxScore: assignment.maxScore,
+              examConfig,
+              attemptQuestions,
+              draft: finalDraft,
+              autoSubmitted: false,
+            });
+          }
+          toast.showSuccess("Đã hoàn tất bài thi & Vấn đáp AI!");
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignment.id}/ket-qua`);
+          return;
+        }
+
+        if (sec === "true_false") {
+          const nextLocks = {
+            ...curLocks,
+            mcqLocked: true,
+            tfLocked: true,
+            tfVivaDone: true,
+          };
+          if (totalEssayCount > 0) {
+            persistVivaDraft({
+              step: "essay",
+              sectionLocks: nextLocks,
+              vivaRecordsBySection: nextRecordsBySection,
+              vivaRecords: numberedRecords,
+              sectionUnderstanding: nextSectionUnderstanding,
+              vivaUnderstandingPct: overallPct,
+              vivaFlags: nextFlags,
+              vivaAiSummary: summaryText,
+            });
+            toast.showSuccess(
+              `Đã hoàn tất Vấn đáp Phần II · Mở khóa ${totalEssayCount} câu Tự luận!`
+            );
+            router.replace(`/sv/lop/${classId}/bai-tap/${assignment.id}/tu-luan`);
+            return;
+          }
+          const finalDraft = persistVivaDraft({
+            step: "done",
+            sectionLocks: { ...nextLocks, essayLocked: true },
+            vivaRecordsBySection: nextRecordsBySection,
+            vivaRecords: numberedRecords,
+            sectionUnderstanding: nextSectionUnderstanding,
+            vivaUnderstandingPct: overallPct,
+            vivaFlags: nextFlags,
+            vivaCompleted: true,
+            vivaCompletedAtIso: new Date().toISOString(),
+            vivaAiSummary: summaryText,
+          });
+          if (finalDraft) {
+            await finalizeAndSubmitExam({
+              assignmentId: assignment.id,
+              assignmentTitle: assignment.title,
+              studentId: profile.id,
+              studentName: profile.fullName,
+              maxScore: assignment.maxScore,
+              examConfig,
+              attemptQuestions,
+              draft: finalDraft,
+              autoSubmitted: false,
+            });
+          }
+          toast.showSuccess("Đã hoàn tất bài thi & Vấn đáp AI!");
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignment.id}/ket-qua`);
+          return;
+        }
+
+        // sec === "essay"
+        const finalDraft = persistVivaDraft({
+          step: "done",
+          sectionLocks: {
+            ...curLocks,
+            mcqLocked: true,
+            tfLocked: true,
+            essayLocked: true,
+            essayVivaDone: true,
+          },
+          vivaRecordsBySection: nextRecordsBySection,
+          vivaRecords: numberedRecords,
+          sectionUnderstanding: nextSectionUnderstanding,
+          vivaUnderstandingPct: overallPct,
+          vivaFlags: nextFlags,
+          vivaCompleted: true,
+          vivaCompletedAtIso: new Date().toISOString(),
+          vivaAiSummary: summaryText,
+        });
+        if (finalDraft) {
+          await finalizeAndSubmitExam({
+            assignmentId: assignment.id,
+            assignmentTitle: assignment.title,
+            studentId: profile.id,
+            studentName: profile.fullName,
+            maxScore: assignment.maxScore,
+            examConfig,
+            attemptQuestions,
+            draft: finalDraft,
+            autoSubmitted: false,
+          });
+        }
+        toast.showSuccess("Đã hoàn tất Vấn đáp Phần III & nộp toàn bộ bài thi!");
+        router.replace(`/sv/lop/${classId}/bai-tap/${assignment.id}/ket-qua`);
+        return;
+      }
+
       const updatedDraft = persistVivaDraft({
         step: totalEssayCount > 0 ? "essay" : "viva",
         vivaRecords: evaluated.records,
@@ -744,6 +1274,9 @@ export default function StudentExamInterviewPage() {
   const isItemAnswered = useCallback(
     (item: VivaExamItem): boolean => {
       const key = String(item.number);
+      if (activeSection) {
+        if ((textAnswers[key] ?? "").trim().length > 0) return true;
+      }
       if (item.mode === "convert_essay") {
         const sub = essaySubmissions[key];
         const imgs = getEssayItemImages(sub);
@@ -759,7 +1292,7 @@ export default function StudentExamInterviewPage() {
       }
       return Boolean(mcAnswers[key]);
     },
-    [essaySubmissions, mcAnswers, tfAnswers]
+    [activeSection, essaySubmissions, mcAnswers, textAnswers, tfAnswers]
   );
 
   const isItemPartial = useCallback(
@@ -810,11 +1343,32 @@ export default function StudentExamInterviewPage() {
   const totalAnswered = repeatAnswered + essayAnswered;
   const unansweredCount = Math.max(0, vivaItems.length - totalAnswered);
   const essayCount = getEffectiveEssayCount(examConfig);
+  const tfCountInAttempt = attemptQuestions.filter(isTrueFalseQuestion).length;
   const maxViolations = examConfig.maxFocusViolations ?? 3;
+  const sectionTitleLabel =
+    activeSection === "mcq"
+      ? "Vấn đáp AI · Phần I (Trắc nghiệm)"
+      : activeSection === "true_false"
+        ? "Vấn đáp AI · Phần II (Đúng / Sai)"
+        : activeSection === "essay"
+          ? "Vấn đáp AI · Phần III (Tự luận + SymPy)"
+          : `Vấn đáp AI · ${assignment.title}`;
   const ctaLabel =
-    essayCount > 0
-      ? "Hoàn thành"
-      : "Nộp bài thi";
+    activeSection === "mcq"
+      ? tfCountInAttempt > 0
+        ? "Hoàn tất & Mở Phần II (Đúng/Sai)"
+        : essayCount > 0
+          ? "Hoàn tất & Mở Phần III (Tự luận)"
+          : "Hoàn tất & Nộp bài thi"
+      : activeSection === "true_false"
+        ? essayCount > 0
+          ? "Hoàn tất & Mở Phần III (Tự luận)"
+          : "Hoàn tất & Nộp bài thi"
+        : activeSection === "essay"
+          ? "Hoàn tất & Nộp bài thi"
+          : essayCount > 0
+            ? "Hoàn thành"
+            : "Nộp bài thi";
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#F8F9F4] to-[#F2FFC4] pb-16">
@@ -827,12 +1381,12 @@ export default function StudentExamInterviewPage() {
             </span>
             <div className="min-w-0">
               <h1 className="truncate text-sm font-extrabold text-[#161514] sm:text-base">
-                Vấn đáp AI · {assignment.title}
+                {sectionTitleLabel}
               </h1>
               <p className="truncate text-xs font-medium text-[#55585C]">
-                Bước 2/3 · Đã lưu {attemptQuestions.length} câu Phần I &amp; II ·
-                Phần 1: Câu đúng ({repeatItems.length}) · Phần 2: Câu sai (
-                {essayItems.length})
+                {activeSection
+                  ? `${assignment.title} · ${orchestratorMeta ? `${orchestratorMeta.mandatoryCount} câu bắt buộc + ${orchestratorMeta.extraCount} câu kiểm tra hiểu sâu` : `${vivaItems.length} câu vấn đáp`} · Đánh giá % Độ hiểu bài (không trừ điểm gốc)`
+                  : `Bước 2/3 · Đã lưu ${attemptQuestions.length} câu Phần I & II · Phần 1: Câu đúng (${repeatItems.length}) · Phần 2: Câu sai (${essayItems.length})`}
               </p>
             </div>
           </div>
@@ -874,6 +1428,26 @@ export default function StudentExamInterviewPage() {
       {/* Main 2-Column Exam Workspace */}
       <div className="mx-auto mt-6 grid max-w-[1220px] gap-6 px-4 sm:px-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
+          {sectionEvalError && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-xs text-[#991B1B]">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
+                <div>
+                  <p className="font-bold">Chưa thể chấm Vấn đáp AI lúc này</p>
+                  <p className="mt-0.5">{sectionEvalError}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isFinishing}
+                onClick={() => void handleFinishViva()}
+                className="shrink-0 rounded-full bg-[#161514] px-4 py-1.5 text-xs font-extrabold text-white transition hover:bg-[#3A3834] disabled:opacity-60"
+              >
+                Thử chấm lại
+              </button>
+            </div>
+          )}
+
           {storageNotice && (
             <div className="flex items-start gap-2.5 rounded-[20px] bg-[#EEF9FE] px-4 py-3 text-xs text-[#2457D6]">
               <Cloud className="mt-0.5 h-4 w-4 shrink-0" />
@@ -965,6 +1539,40 @@ export default function StudentExamInterviewPage() {
                     <div className="mt-3.5 text-[15.5px] font-medium leading-relaxed text-[#161514]">
                       <LatexText text={item.question} />
                     </div>
+
+                    {activeSection && (
+                      <div className="mt-3.5 rounded-[16px] border border-[#C8DEC1] bg-[#EDF6ED]/70 p-3.5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-[#1B3B2E]">
+                          <span className="rounded-full bg-[#1B3B2E] px-2.5 py-0.5 text-[#CBF71F]">
+                            {item.mandatory ? "Bắt buộc 100%" : "Kiểm tra hiểu sâu"}
+                          </span>
+                          {item.rationaleVi && (
+                            <span className="font-semibold text-[#374151]">
+                              {item.rationaleVi}
+                            </span>
+                          )}
+                        </div>
+                        {item.vivaPrompt && (
+                          <div className="mt-2 text-sm font-semibold text-[#161514]">
+                            <LatexText text={item.vivaPrompt} />
+                          </div>
+                        )}
+                        <textarea
+                          rows={3}
+                          disabled={isFinishing}
+                          value={textAnswers[key] ?? ""}
+                          onChange={(e) => {
+                            setActiveNumber(item.number);
+                            setTextAnswers((prev) => ({
+                              ...prev,
+                              [key]: e.target.value,
+                            }));
+                          }}
+                          placeholder="Nhập lập luận ngắn gọn (công thức, bước biến đổi chính hoặc điều kiện biên)..."
+                          className="mt-2.5 w-full rounded-[12px] border border-[#CFD8D3] bg-white px-3 py-2 text-sm text-[#161514] outline-none focus:border-[#161514]"
+                        />
+                      </div>
+                    )}
 
                     {isTf ? (
                       <div className="mt-4 space-y-2.5">
@@ -1160,12 +1768,69 @@ export default function StudentExamInterviewPage() {
                       <LatexText text={item.question} />
                     </div>
 
+                    {activeSection && (
+                      <div className="mt-3.5 rounded-[16px] border border-[#F59E0B]/40 bg-[#FFFDF5] p-3.5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
+                          <span className="rounded-full bg-[#161514] px-2.5 py-0.5 text-[#CBF71F]">
+                            {item.mandatory ? "Bắt buộc 100%" : "Kiểm tra hiểu sâu"}
+                          </span>
+                          {item.wrongSubItems && item.wrongSubItems.length > 0 && (
+                            <span className="rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-[#B91C1C]">
+                              Ý sai Đúng/Sai: {item.wrongSubItems.join(", ")}
+                            </span>
+                          )}
+                          {item.sympyVerdict && (
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 ${
+                                item.sympyVerdict === "verified_correct"
+                                  ? "bg-[#DCFCE7] text-[#15803D]"
+                                  : item.sympyVerdict === "verified_incorrect"
+                                    ? "bg-[#FEE2E2] text-[#B91C1C]"
+                                    : "bg-[#FEF3C7] text-[#92400E]"
+                              }`}
+                            >
+                              SymPy: {item.sympyVerdict}
+                            </span>
+                          )}
+                        </div>
+                        {item.stepGaps && item.stepGaps.length > 0 && (
+                          <div className="mt-2 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#991B1B]">
+                            <strong>Lỗ hổng bước giải phát hiện:</strong>{" "}
+                            {item.stepGaps.join(" • ")}
+                          </div>
+                        )}
+                        {item.vivaPrompt && (
+                          <div className="mt-2 text-sm font-semibold text-[#161514]">
+                            <LatexText text={item.vivaPrompt} />
+                          </div>
+                        )}
+                        <textarea
+                          rows={3}
+                          disabled={isFinishing}
+                          value={textAnswers[key] ?? ""}
+                          onChange={(e) => {
+                            setActiveNumber(item.number);
+                            setTextAnswers((prev) => ({
+                              ...prev,
+                              [key]: e.target.value,
+                            }));
+                          }}
+                          placeholder={
+                            item.wrongSubItems && item.wrongSubItems.length > 0
+                              ? `Giải thích ngắn gọn các ý sai (${item.wrongSubItems.join(", ")})...`
+                              : "Nhập giải thích bước biến đổi / sửa lỗi của em (hoặc tải ảnh tự luận bên dưới)..."
+                          }
+                          className="mt-2.5 w-full rounded-[12px] border border-[#CFD8D3] bg-white px-3 py-2 text-sm text-[#161514] outline-none focus:border-[#161514]"
+                        />
+                      </div>
+                    )}
+
                     {isTfEssay && (
                       <div className="mt-3.5 rounded-[18px] bg-[#FFF6E0] p-4">
                         <p className="mb-2.5 text-xs font-bold text-[#92400E]">
-                          Yêu cầu trình bày tự luận, chứng minh / giải thích đầy
-                          đủ cả {item.options.length} ý dưới đây trên giấy rồi
-                          chụp ảnh nộp bài:
+                          {item.wrongSubItems && item.wrongSubItems.length > 0
+                            ? `Các ý em chọn chưa đúng (${item.wrongSubItems.join(", ")}) — chỉ cần giải thích trực tiếp đúng các ý này:`
+                            : `Yêu cầu trình bày tự luận, chứng minh / giải thích đầy đủ cả ${item.options.length} ý dưới đây trên giấy rồi chụp ảnh nộp bài:`}
                         </p>
                         <div className="space-y-2">
                           {item.options.map((opt) => (
@@ -1513,5 +2178,20 @@ export default function StudentExamInterviewPage() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+export default function StudentExamInterviewPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F8F9F4] text-[#55585C]">
+          <Loader2 className="h-8 w-8 animate-spin text-[#161514]" />
+          <p className="text-sm font-semibold">Đang tải phiên Vấn đáp AI...</p>
+        </div>
+      }
+    >
+      <StudentExamInterviewContent />
+    </Suspense>
   );
 }

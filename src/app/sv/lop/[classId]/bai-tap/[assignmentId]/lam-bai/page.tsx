@@ -25,10 +25,13 @@ import {
   SUBMIT_REASON_LEFT_SCREEN,
   SUBMIT_REASON_TIMEOUT,
   computeExamDeadlineFrom,
+  evaluateQuizSubmissionDetailed,
   generateAttemptEssays,
   generateAttemptQuestions,
   getEffectiveEssayCount,
+  getExamScoreAllocation,
   getExamWindowStatusAt,
+  isSectionedExamConfig,
   isTrueFalseQuestion,
   parseAssignmentExamConfig,
   resolveQuizDataFromSubmission,
@@ -37,6 +40,7 @@ import { assignmentsService } from "@/lib/services/assignments";
 import { submissionsService } from "@/lib/services/submissions";
 import {
   type ExamAttemptDraft,
+  type SectionLocksState,
   finalizeAndSubmitExam,
   loadExamDraft,
   saveExamDraft,
@@ -61,6 +65,7 @@ export default function StudentExamTakingPage() {
   >({});
   const [activeDisplayNumber, setActiveDisplayNumber] = useState<number>(1);
   const [focusViolations, setFocusViolations] = useState<number>(0);
+  const [sectionLocks, setSectionLocks] = useState<SectionLocksState>({});
 
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -82,7 +87,12 @@ export default function StudentExamTakingPage() {
   const assignmentRef = useRef(assignment);
   const configRef = useRef(examConfig);
   const violationsRef = useRef(focusViolations);
+  const sectionLocksRef = useRef(sectionLocks);
   const lastViolationTsRef = useRef(0);
+
+  useEffect(() => {
+    sectionLocksRef.current = sectionLocks;
+  }, [sectionLocks]);
 
   useEffect(() => {
     answersRef.current = answers;
@@ -104,7 +114,10 @@ export default function StudentExamTakingPage() {
   }, [focusViolations]);
 
   const buildCurrentDraft = useCallback(
-    (step: ExamAttemptDraft["step"]): ExamAttemptDraft | null => {
+    (
+      step: ExamAttemptDraft["step"],
+      overrides?: Partial<ExamAttemptDraft>
+    ): ExamAttemptDraft | null => {
       const curAssignment = assignmentRef.current;
       const curConfig = configRef.current;
       if (!profile || !curAssignment || !curConfig) return null;
@@ -148,6 +161,7 @@ export default function StudentExamTakingPage() {
       });
 
       return {
+        ...(existingDraft ?? {}),
         assignmentId: curAssignment.id,
         studentId: profile.id,
         step,
@@ -160,8 +174,14 @@ export default function StudentExamTakingPage() {
           Object.entries(tfAnswersRef.current).map(([k, v]) => [k, { ...v }])
         ),
         focusViolations: violationsRef.current,
+        sectionLocks: {
+          ...(existingDraft?.sectionLocks ?? {}),
+          ...sectionLocksRef.current,
+        },
         objectiveSavedAtIso:
-          step !== "objective" ? new Date().toISOString() : null,
+          step !== "objective" && step !== "mcq" && step !== "true_false"
+            ? new Date().toISOString()
+            : existingDraft?.objectiveSavedAtIso ?? null,
         vivaContext: existingDraft?.vivaContext ?? null,
         vivaRecords: existingDraft?.vivaRecords ?? [],
         vivaCompleted: existingDraft?.vivaCompleted ?? false,
@@ -169,6 +189,7 @@ export default function StudentExamTakingPage() {
         vivaUnderstandingPct: existingDraft?.vivaUnderstandingPct ?? null,
         vivaAiSummary: existingDraft?.vivaAiSummary ?? null,
         essayAnswers: defaultEssays,
+        ...overrides,
         updatedAtIso: new Date().toISOString(),
       };
     },
@@ -177,10 +198,17 @@ export default function StudentExamTakingPage() {
 
   // Tự động lưu bản nháp khi thí sinh chọn đáp án
   useEffect(() => {
-    if (!sessionReady || isLoading) return;
-    const draft = buildCurrentDraft("objective");
+    if (!sessionReady || isLoading || !configRef.current) return;
+    const isSec = isSectionedExamConfig(configRef.current);
+    const hasMcq = questionsRef.current.some((q) => !isTrueFalseQuestion(q));
+    const currentStep: ExamAttemptDraft["step"] = !isSec
+      ? "objective"
+      : hasMcq && !sectionLocksRef.current.mcqLocked
+        ? "mcq"
+        : "true_false";
+    const draft = buildCurrentDraft(currentStep);
     if (draft) saveExamDraft(draft);
-  }, [answers, trueFalseAnswers, focusViolations, sessionReady, isLoading, buildCurrentDraft]);
+  }, [answers, trueFalseAnswers, focusViolations, sectionLocks, sessionReady, isLoading, buildCurrentDraft]);
 
   const forceAutoSubmit = useCallback(
     async (reason: string) => {
@@ -244,6 +272,189 @@ export default function StudentExamTakingPage() {
     setConfirmNextOpen(false);
 
     try {
+      const isSectioned = isSectionedExamConfig(examConfig);
+      const scQs = questionsRef.current.filter((q) => !isTrueFalseQuestion(q));
+      const tfQs = questionsRef.current.filter((q) => isTrueFalseQuestion(q));
+      const essaysTotal = getEffectiveEssayCount(examConfig);
+
+      if (isSectioned) {
+        const alloc = getExamScoreAllocation(examConfig, assignment.maxScore);
+        const curLocks = sectionLocksRef.current;
+        const activeObjSection: "mcq" | "true_false" =
+          scQs.length > 0 && !curLocks.mcqLocked ? "mcq" : "true_false";
+
+        if (activeObjSection === "mcq") {
+          const mcqEval = evaluateQuizSubmissionDetailed(
+            {
+              answers: answersRef.current,
+              trueFalseAnswers: {},
+              selectedQuestionNumbers: scQs.map((q) => q.number),
+              note: "",
+              autoSubmitted: false,
+              focusViolations: violationsRef.current,
+              interviewCompleted: false,
+              interviewRecords: [],
+              essayAnswers: [],
+            },
+            scQs,
+            alloc.mcqMaxScore ?? alloc.objectiveMaxScore,
+            {
+              examTemplate: examConfig.examTemplate,
+              mcqMaxScore: alloc.mcqMaxScore ?? alloc.objectiveMaxScore,
+              trueFalseMaxScore: 0,
+              allOrNothingTrueFalse: true,
+            }
+          );
+          const nextLocks: SectionLocksState = { ...curLocks, mcqLocked: true };
+          const mcqResult = {
+            answeredCount: mcqEval.answeredCount,
+            correctCount: mcqEval.correctCount,
+            totalQuestions: scQs.length,
+            score: mcqEval.mcqScore ?? mcqEval.autoScore,
+            maxScore: mcqEval.mcqMaxScore ?? alloc.mcqMaxScore ?? alloc.objectiveMaxScore,
+            submittedAtIso: new Date().toISOString(),
+          };
+
+          if (examConfig.vivaEnabled) {
+            const draft = buildCurrentDraft("viva_mcq", {
+              sectionLocks: nextLocks,
+              mcqResult,
+            });
+            if (draft) saveExamDraft(draft);
+            router.replace(
+              `/sv/lop/${classId}/bai-tap/${assignment.id}/van-dap?section=mcq`
+            );
+            return;
+          }
+
+          if (tfQs.length > 0) {
+            sectionLocksRef.current = nextLocks;
+            setSectionLocks(nextLocks);
+            const draft = buildCurrentDraft("true_false", {
+              sectionLocks: nextLocks,
+              mcqResult,
+            });
+            if (draft) saveExamDraft(draft);
+            setIsTransitioning(false);
+            toast.showSuccess("Đã khóa Phần I · Mở khóa Phần II (Đúng / Sai).");
+            return;
+          }
+
+          if (essaysTotal > 0) {
+            const draft = buildCurrentDraft("essay", {
+              sectionLocks: { ...nextLocks, tfLocked: true },
+              mcqResult,
+              vivaCompleted: true,
+            });
+            if (draft) saveExamDraft(draft);
+            router.replace(`/sv/lop/${classId}/bai-tap/${assignment.id}/tu-luan`);
+            return;
+          }
+
+          const draft = buildCurrentDraft("done", {
+            sectionLocks: { ...nextLocks, tfLocked: true, essayLocked: true },
+            mcqResult,
+            vivaCompleted: true,
+          });
+          if (!draft) return;
+          await finalizeAndSubmitExam({
+            assignmentId: assignment.id,
+            assignmentTitle: assignment.title,
+            studentId: profile.id,
+            studentName: profile.fullName,
+            maxScore: assignment.maxScore,
+            examConfig,
+            attemptQuestions: questionsRef.current,
+            draft,
+          });
+          hasSubmittedRef.current = true;
+          toast.showSuccess("Đã nộp toàn bộ bài thi thành công!");
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignment.id}/ket-qua`);
+          return;
+        }
+
+        // activeObjSection === "true_false"
+        const tfEval = evaluateQuizSubmissionDetailed(
+          {
+            answers: {},
+            trueFalseAnswers: tfAnswersRef.current,
+            selectedQuestionNumbers: tfQs.map((q) => q.number),
+            note: "",
+            autoSubmitted: false,
+            focusViolations: violationsRef.current,
+            interviewCompleted: false,
+            interviewRecords: [],
+            essayAnswers: [],
+          },
+          tfQs,
+          alloc.trueFalseMaxScore ?? alloc.objectiveMaxScore,
+          {
+            examTemplate: examConfig.examTemplate,
+            mcqMaxScore: 0,
+            trueFalseMaxScore: alloc.trueFalseMaxScore ?? alloc.objectiveMaxScore,
+            allOrNothingTrueFalse: true,
+          }
+        );
+        const nextLocks: SectionLocksState = {
+          ...curLocks,
+          mcqLocked: true,
+          tfLocked: true,
+        };
+        const tfResult = {
+          answeredCount: tfEval.answeredCount,
+          correctCount: tfEval.correctCount,
+          totalQuestions: tfQs.length,
+          score: tfEval.trueFalseScore ?? tfEval.autoScore,
+          maxScore: tfEval.trueFalseMaxScore ?? alloc.trueFalseMaxScore ?? alloc.objectiveMaxScore,
+          submittedAtIso: new Date().toISOString(),
+        };
+
+        if (examConfig.vivaEnabled) {
+          const draft = buildCurrentDraft("viva_tf", {
+            sectionLocks: nextLocks,
+            tfResult,
+          });
+          if (draft) saveExamDraft(draft);
+          router.replace(
+            `/sv/lop/${classId}/bai-tap/${assignment.id}/van-dap?section=true_false`
+          );
+          return;
+        }
+
+        if (essaysTotal > 0) {
+          const draft = buildCurrentDraft("essay", {
+            sectionLocks: nextLocks,
+            tfResult,
+            vivaCompleted: true,
+          });
+          if (draft) saveExamDraft(draft);
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignment.id}/tu-luan`);
+          return;
+        }
+
+        const draft = buildCurrentDraft("done", {
+          sectionLocks: { ...nextLocks, essayLocked: true },
+          tfResult,
+          vivaCompleted: true,
+        });
+        if (!draft) return;
+        await finalizeAndSubmitExam({
+          assignmentId: assignment.id,
+          assignmentTitle: assignment.title,
+          studentId: profile.id,
+          studentName: profile.fullName,
+          maxScore: assignment.maxScore,
+          examConfig,
+          attemptQuestions: questionsRef.current,
+          draft,
+        });
+        hasSubmittedRef.current = true;
+        toast.showSuccess("Đã nộp toàn bộ bài thi thành công!");
+        router.replace(`/sv/lop/${classId}/bai-tap/${assignment.id}/ket-qua`);
+        return;
+      }
+
+      // Legacy non-sectioned mode
       if (examConfig.vivaEnabled) {
         const draft = buildCurrentDraft("viva");
         if (draft) saveExamDraft(draft);
@@ -253,7 +464,7 @@ export default function StudentExamTakingPage() {
         return;
       }
 
-      if (getEffectiveEssayCount(examConfig) > 0) {
+      if (essaysTotal > 0) {
         const draft = buildCurrentDraft("essay");
         if (draft) {
           draft.vivaCompleted = true;
@@ -345,6 +556,18 @@ export default function StudentExamTakingPage() {
           router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap`);
           return;
         }
+        if (existingDraft && existingDraft.step === "viva_mcq") {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap?section=mcq`);
+          return;
+        }
+        if (existingDraft && existingDraft.step === "viva_tf") {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap?section=true_false`);
+          return;
+        }
+        if (existingDraft && existingDraft.step === "viva_essay") {
+          router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/van-dap?section=essay`);
+          return;
+        }
         if (existingDraft && existingDraft.step === "essay") {
           router.replace(`/sv/lop/${classId}/bai-tap/${assignmentId}/tu-luan`);
           return;
@@ -387,8 +610,9 @@ export default function StudentExamTakingPage() {
             answers: {},
             trueFalseAnswers: {},
             focusViolations: 0,
+            sectionLocks: { mcqLocked: true, tfLocked: true, essayLocked: false },
             vivaRecords: [],
-            vivaCompleted: true,
+            vivaCompleted: !cfg.vivaEnabled || !isSectionedExamConfig(cfg),
             essayAnswers: pickedEssays.map((eq) => ({
               questionNumber: eq.number,
               imageUrl: null,
@@ -419,6 +643,12 @@ export default function StudentExamTakingPage() {
           setAnswers(existingDraft.answers ?? {});
           setTrueFalseAnswers(existingDraft.trueFalseAnswers ?? {});
           setFocusViolations(existingDraft.focusViolations ?? 0);
+          const restoredLocks = existingDraft.sectionLocks ?? {};
+          if (existingDraft.step === "true_false") {
+            restoredLocks.mcqLocked = true;
+          }
+          setSectionLocks(restoredLocks);
+          sectionLocksRef.current = restoredLocks;
           const left = Math.max(
             0,
             Math.floor((deadlineRef.current.getTime() - Date.now()) / 1000)
@@ -692,12 +922,55 @@ export default function StudentExamTakingPage() {
   }
 
   const isUrgent = remainingSeconds <= 60;
-  const unansweredObjective = questions.length - answeredCount;
-  const nextStepLabel = examConfig.vivaEnabled
-    ? "Hoàn thành"
-    : essayCount > 0
-      ? `Chuyển sang Phần III · Tự luận (${essayCount} câu)`
-      : "Nộp toàn bộ bài thi";
+  const isSectioned = isSectionedExamConfig(examConfig);
+  const activeObjSection: "mcq" | "true_false" | "all" = !isSectioned
+    ? "all"
+    : scEntries.length > 0 && !sectionLocks.mcqLocked
+      ? "mcq"
+      : tfEntries.length > 0
+        ? "true_false"
+        : "mcq";
+
+  const showMcqSection =
+    scEntries.length > 0 &&
+    (activeObjSection === "all" || activeObjSection === "mcq");
+  const showTfSection =
+    tfEntries.length > 0 &&
+    (activeObjSection === "all" || activeObjSection === "true_false");
+
+  const activeSectionTotal =
+    activeObjSection === "mcq"
+      ? scEntries.length
+      : activeObjSection === "true_false"
+        ? tfEntries.length
+        : questions.length;
+  const activeSectionAnswered =
+    activeObjSection === "mcq"
+      ? scAnswered
+      : activeObjSection === "true_false"
+        ? tfAnswered
+        : answeredCount;
+  const unansweredObjective = activeSectionTotal - activeSectionAnswered;
+
+  const nextStepLabel = isSectioned
+    ? activeObjSection === "mcq"
+      ? examConfig.vivaEnabled
+        ? "Nộp Phần I & Vấn đáp AI"
+        : tfEntries.length > 0
+          ? "Khóa Phần I & Mở Phần II (Đúng/Sai)"
+          : essayCount > 0
+            ? "Khóa Phần I & Sang Tự luận"
+            : "Nộp toàn bộ bài thi"
+      : examConfig.vivaEnabled
+        ? "Nộp Phần II & Vấn đáp AI"
+        : essayCount > 0
+          ? "Khóa Phần II & Sang Tự luận"
+          : "Nộp toàn bộ bài thi"
+    : examConfig.vivaEnabled
+      ? "Hoàn thành"
+      : essayCount > 0
+        ? `Chuyển sang Phần III · Tự luận (${essayCount} câu)`
+        : "Nộp toàn bộ bài thi";
 
   return (
     <div className="min-h-screen bg-[#F8F9F4] pb-16">
@@ -755,13 +1028,25 @@ export default function StudentExamTakingPage() {
           <div className="flex flex-col justify-between gap-4 rounded-[24px] bg-[#FFD43B] p-6 sm:flex-row sm:items-center">
             <div className="min-w-0">
               <span className="inline-flex rounded-full bg-[#161514] px-3 py-1 text-[11px] font-extrabold text-[#CBF71F]">
-                BƯỚC 1 · LÀM BÀI TRẮC NGHIỆM &amp; ĐÚNG/SAI
+                {activeObjSection === "mcq"
+                  ? "PHẦN I · TRẮC NGHIỆM (KHÓA CUỐN CHIẾU)"
+                  : activeObjSection === "true_false"
+                    ? "PHẦN II · ĐÚNG / SAI (ALL-OR-NOTHING)"
+                    : "BƯỚC 1 · LÀM BÀI TRẮC NGHIỆM & ĐÚNG/SAI"}
               </span>
               <h2 className="mt-2.5 text-xl font-extrabold tracking-tight text-[#161514] sm:text-2xl">
-                Bình tĩnh, làm từng câu nhé!
+                {activeObjSection === "mcq"
+                  ? "Hoàn thành Phần I · Trắc nghiệm trước nhé!"
+                  : activeObjSection === "true_false"
+                    ? "Phần II · Nhận định Đúng / Sai đã mở khóa!"
+                    : "Bình tĩnh, làm từng câu nhé!"}
               </h2>
               <p className="mt-1 text-xs font-semibold text-[#161514]/80 sm:text-sm">
-                Chọn đáp án cẩn thận — bạn đã hoàn thành {answeredCount}/{questions.length} câu hỏi khách quan.
+                {activeObjSection === "mcq"
+                  ? `Phần II và Phần III đang khóa — bạn đã làm ${scAnswered}/${scEntries.length} câu Trắc nghiệm.`
+                  : activeObjSection === "true_false"
+                    ? `Phần I đã khóa • Đúng/Sai chấm all-or-nothing — đã làm ${tfAnswered}/${tfEntries.length} câu.`
+                    : `Chọn đáp án cẩn thận — bạn đã hoàn thành ${answeredCount}/${questions.length} câu hỏi khách quan.`}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
@@ -771,7 +1056,7 @@ export default function StudentExamTakingPage() {
           </div>
 
           {/* Phần I · Trắc nghiệm khách quan */}
-          {scEntries.length > 0 && (
+          {showMcqSection && (
             <section className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#F2FFC4] px-5 py-3.5">
                 <h2 className="text-[15px] font-extrabold text-[#161514]">
@@ -858,7 +1143,7 @@ export default function StudentExamTakingPage() {
           )}
 
           {/* Phần II · Đúng / Sai */}
-          {tfEntries.length > 0 && (
+          {showTfSection && (
             <section className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#EEFBE8] px-5 py-3.5">
                 <h2 className="text-[15px] font-extrabold text-[#161514]">
@@ -1013,36 +1298,48 @@ export default function StudentExamTakingPage() {
                       Phần I · Trắc nghiệm ({scEntries[0].displayNumber}–
                       {scEntries[scEntries.length - 1].displayNumber})
                     </span>
-                    <span
-                      className={`font-extrabold ${scAnswered === scEntries.length
-                        ? "text-[#4D6300]"
-                        : "text-[#B45309]"
-                        }`}
-                    >
-                      {scAnswered}/{scEntries.length}
-                    </span>
+                    {isSectioned && sectionLocks.mcqLocked ? (
+                      <span className="rounded-full bg-[#EEFBE8] px-2 py-0.5 text-[11px] font-extrabold text-[#2F6A19]">
+                        Đã khóa ✓
+                      </span>
+                    ) : (
+                      <span
+                        className={`font-extrabold ${scAnswered === scEntries.length
+                          ? "text-[#4D6300]"
+                          : "text-[#B45309]"
+                          }`}
+                      >
+                        {scAnswered}/{scEntries.length}
+                      </span>
+                    )}
                   </div>
-                  <div className="mt-2.5 grid grid-cols-5 gap-1.5">
-                    {scEntries.map(({ q, displayNumber }) => {
-                      const done = isQuestionAnswered(q);
-                      const isActive = activeDisplayNumber === displayNumber;
-                      return (
-                        <button
-                          key={displayNumber}
-                          type="button"
-                          onClick={() => scrollToQuestion(displayNumber)}
-                          className={`flex h-9 items-center justify-center rounded-[12px] border text-xs font-extrabold transition ${isActive
-                            ? "border-[#161514] bg-[#161514] text-[#CBF71F]"
-                            : done
-                              ? "border-[#BCE39D] bg-[#CBF71F] text-[#161514]"
-                              : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514]"
-                            }`}
-                        >
-                          {displayNumber}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {isSectioned && sectionLocks.mcqLocked ? (
+                    <p className="mt-2 text-[11px] text-[#55585C]">
+                      Phần I &amp; Vấn đáp Phần I đã hoàn thành và khóa đáp án.
+                    </p>
+                  ) : (
+                    <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+                      {scEntries.map(({ q, displayNumber }) => {
+                        const done = isQuestionAnswered(q);
+                        const isActive = activeDisplayNumber === displayNumber;
+                        return (
+                          <button
+                            key={displayNumber}
+                            type="button"
+                            onClick={() => scrollToQuestion(displayNumber)}
+                            className={`flex h-9 items-center justify-center rounded-[12px] border text-xs font-extrabold transition ${isActive
+                              ? "border-[#161514] bg-[#161514] text-[#CBF71F]"
+                              : done
+                                ? "border-[#BCE39D] bg-[#CBF71F] text-[#161514]"
+                                : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514]"
+                              }`}
+                          >
+                            {displayNumber}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1053,39 +1350,64 @@ export default function StudentExamTakingPage() {
                       Phần II · Đúng / Sai ({tfEntries[0].displayNumber}–
                       {tfEntries[tfEntries.length - 1].displayNumber})
                     </span>
-                    <span
-                      className={`font-extrabold ${tfAnswered === tfEntries.length
-                        ? "text-[#4D6300]"
-                        : "text-[#B45309]"
-                        }`}
-                    >
-                      {tfAnswered}/{tfEntries.length}
-                    </span>
+                    {isSectioned && activeObjSection === "mcq" ? (
+                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#55585C]">
+                        Đang khóa
+                      </span>
+                    ) : (
+                      <span
+                        className={`font-extrabold ${tfAnswered === tfEntries.length
+                          ? "text-[#4D6300]"
+                          : "text-[#B45309]"
+                          }`}
+                      >
+                        {tfAnswered}/{tfEntries.length}
+                      </span>
+                    )}
                   </div>
-                  <div className="mt-2.5 grid grid-cols-5 gap-1.5">
-                    {tfEntries.map(({ q, displayNumber }) => {
-                      const done = isQuestionAnswered(q);
-                      const partial = isQuestionPartiallyAnswered(q);
-                      const isActive = activeDisplayNumber === displayNumber;
-                      return (
-                        <button
-                          key={displayNumber}
-                          type="button"
-                          onClick={() => scrollToQuestion(displayNumber)}
-                          className={`flex h-9 items-center justify-center rounded-[12px] border text-xs font-extrabold transition ${isActive
-                            ? "border-[#161514] bg-[#161514] text-[#CBF71F]"
-                            : done
-                              ? "border-[#BCE39D] bg-[#CBF71F] text-[#161514]"
-                              : partial
-                                ? "border-[#FFD43B] bg-[#FFD43B] text-[#161514]"
-                                : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514]"
-                            }`}
-                        >
-                          {displayNumber}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {isSectioned && activeObjSection === "mcq" ? (
+                    <>
+                      <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+                        {tfEntries.map(({ displayNumber }) => (
+                          <div
+                            key={displayNumber}
+                            className="flex h-9 items-center justify-center gap-0.5 rounded-[12px] border border-dashed border-[#D1D5DB] bg-white text-xs font-bold text-[#9CA3AF]"
+                          >
+                            <Lock className="h-3 w-3" />
+                            <span>{displayNumber}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="mt-2 text-[11px] text-[#55585C]">
+                        Mở khóa sau khi nộp Phần I &amp; hoàn thành Vấn đáp AI Phần I.
+                      </p>
+                    </>
+                  ) : (
+                    <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+                      {tfEntries.map(({ q, displayNumber }) => {
+                        const done = isQuestionAnswered(q);
+                        const partial = isQuestionPartiallyAnswered(q);
+                        const isActive = activeDisplayNumber === displayNumber;
+                        return (
+                          <button
+                            key={displayNumber}
+                            type="button"
+                            onClick={() => scrollToQuestion(displayNumber)}
+                            className={`flex h-9 items-center justify-center rounded-[12px] border text-xs font-extrabold transition ${isActive
+                              ? "border-[#161514] bg-[#161514] text-[#CBF71F]"
+                              : done
+                                ? "border-[#BCE39D] bg-[#CBF71F] text-[#161514]"
+                                : partial
+                                  ? "border-[#FFD43B] bg-[#FFD43B] text-[#161514]"
+                                  : "border-[#E9EAE5] bg-white text-[#55585C] hover:border-[#161514]"
+                              }`}
+                          >
+                            {displayNumber}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1173,22 +1495,24 @@ export default function StudentExamTakingPage() {
           <p>
             Bạn đã hoàn thành{" "}
             <strong className="text-[#161514]">
-              {answeredCount}/{questions.length} câu
+              {activeSectionAnswered}/{activeSectionTotal} câu
             </strong>{" "}
-            Phần I &amp; II
+            {activeObjSection === "mcq"
+              ? "Phần I · Trắc nghiệm"
+              : activeObjSection === "true_false"
+                ? "Phần II · Đúng/Sai"
+                : "Phần I & II"}
             {unansweredObjective > 0
               ? ` (còn ${unansweredObjective} câu chưa hoàn tất).`
               : "."}
           </p>
           {examConfig.vivaEnabled && (
             <p className="rounded-[16px] bg-[#F2FFC4] p-3.5 text-xs font-medium text-[#161514]">
-              Sau khi chuyển sang <strong>Vấn đáp AI</strong>, đáp án Phần I &amp;
-              II sẽ được khóa để hệ thống tạo bài kiểm tra gồm 2 phần (
-              {questions.length} câu: câu làm đúng được hỏi lại/thay số, câu làm
-              sai chuyển sang tự luận)
-              {essayCount > 0
-                ? `, sau đó mở khóa ngay ${essayCount} câu Tự luận viết tay.`
-                : "."}
+              {isSectioned
+                ? activeObjSection === "mcq"
+                  ? "Sau khi nộp Phần I, đáp án Phần I sẽ khóa cứng (không thể sửa) và hệ thống chuyển sang Vấn đáp AI Phần I để xác minh độ hiểu bài, sau đó mới mở khóa phần tiếp theo."
+                  : "Sau khi nộp Phần II (Đúng/Sai), đáp án sẽ khóa cứng và chuyển sang Vấn đáp AI Phần II (tập trung hỏi thẳng vào các ý Đúng/Sai bị sai hoặc kiểm tra điều kiện biên)."
+                : `Sau khi chuyển sang Vấn đáp AI, đáp án Phần I & II sẽ được khóa để hệ thống tạo bài kiểm tra gồm 2 phần${essayCount > 0 ? `, sau đó mở khóa ngay ${essayCount} câu Tự luận viết tay.` : "."}`}
             </p>
           )}
         </div>

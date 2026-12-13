@@ -73,6 +73,9 @@ type ExamAttemptRow = {
   > | null;
   final_score: number | null;
   final_feedback: string | null;
+  current_section?: string | null;
+  raw_total_score?: number | null;
+  understanding_pct?: number | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -84,6 +87,8 @@ type ExamSessionRow = {
   subject: string;
   topic?: string | null;
   scoring: { multiple_choice?: number; true_false?: number; written?: number } | null;
+  scoring_scale?: number | null;
+  exam_template?: string | null;
 };
 
 type ExamItemRow = {
@@ -94,6 +99,7 @@ type ExamItemRow = {
   submission_type: string;
   title?: string;
   problem_text: string;
+  points?: number | null;
 };
 
 function isBlankExamSelection(selected: unknown): boolean {
@@ -147,28 +153,52 @@ export async function buildStudentLearningOverview(params: {
   // SOURCE 1: Kíp thi (methus_exam_attempts scoped strictly to userId)
   // =========================================================================
   try {
-    const attemptsRes = await client
+    let attemptsRes = await client
       .from("methus_exam_attempts")
       .select(
-        "id,exam_id,student_id,status,objective_result,viva_result,written_answers,written_assessment,final_score,final_feedback,created_at,updated_at"
+        "id,exam_id,student_id,status,objective_result,viva_result,written_answers,written_assessment,final_score,final_feedback,current_section,raw_total_score,understanding_pct,created_at,updated_at"
       )
       .eq("student_id", userId)
       .order("updated_at", { ascending: false });
+    if (attemptsRes.error) {
+      attemptsRes = (await client
+        .from("methus_exam_attempts")
+        .select(
+          "id,exam_id,student_id,status,objective_result,viva_result,written_answers,written_assessment,final_score,final_feedback,created_at,updated_at"
+        )
+        .eq("student_id", userId)
+        .order("updated_at", { ascending: false })) as typeof attemptsRes;
+    }
 
     const attempts = (attemptsRes.data ?? []) as ExamAttemptRow[];
     const examIds = Array.from(new Set(attempts.map((a) => a.exam_id)));
 
     if (examIds.length > 0) {
       const [sessionsRes, itemsRes] = await Promise.all([
-        client
-          .from("methus_exam_sessions")
-          .select("id,code,title,subject,topic,scoring")
-          .in("id", examIds),
-        client
-          .from("methus_exam_items")
-          .select("exam_id,id,code,position,submission_type,title,problem_text")
-          .in("exam_id", examIds)
-          .order("position"),
+        (async () => {
+          const full = await client
+            .from("methus_exam_sessions")
+            .select("id,code,title,subject,topic,scoring,scoring_scale,exam_template")
+            .in("id", examIds);
+          if (!full.error) return full;
+          return client
+            .from("methus_exam_sessions")
+            .select("id,code,title,subject,topic,scoring")
+            .in("id", examIds);
+        })(),
+        (async () => {
+          const full = await client
+            .from("methus_exam_items")
+            .select("exam_id,id,code,position,submission_type,title,problem_text,points")
+            .in("exam_id", examIds)
+            .order("position");
+          if (!full.error) return full;
+          return client
+            .from("methus_exam_items")
+            .select("exam_id,id,code,position,submission_type,title,problem_text")
+            .in("exam_id", examIds)
+            .order("position");
+        })(),
       ]);
 
       const sessionMap = new Map<string, ExamSessionRow>(
@@ -228,9 +258,31 @@ export async function buildStudentLearningOverview(params: {
           true_false: 2,
           written: 4,
         };
-        const mcPerItem = (Number(scoring.multiple_choice) || 4) / 5;
-        const tfPerItem = (Number(scoring.true_false) || 2) / 5;
-        const writtenTotal = Number(scoring.written) || 4;
+        const mcqCount = Math.max(
+          1,
+          examItems.filter((it) => it.submission_type === "multiple_choice").length
+        );
+        const tfCount = Math.max(
+          1,
+          examItems.filter((it) => it.submission_type === "true_false").length
+        );
+        const writtenCount = examItems.filter((it) => it.submission_type === "written").length;
+        const mcPerItem = (Number(scoring.multiple_choice) || 0) / mcqCount;
+        const tfPerItem = (Number(scoring.true_false) || 0) / tfCount;
+        const writtenTotal = Number(scoring.written) || 0;
+        const computedScale = Number(
+          (
+            (Number(scoring.multiple_choice) || 0) +
+            (Number(scoring.true_false) || 0) +
+            writtenTotal
+          ).toFixed(2)
+        );
+        const examScale =
+          typeof session.scoring_scale === "number" && session.scoring_scale > 0
+            ? session.scoring_scale
+            : computedScale > 0
+              ? computedScale
+              : 10;
         const timestamp = attempt.updated_at || attempt.created_at || null;
         const attemptEvidence: StudentEvidenceRecord[] = [];
         let wrongCount = 0;
@@ -249,11 +301,14 @@ export async function buildStudentLearningOverview(params: {
           let fraction: number | null = null;
 
           if (item.submission_type === "written") {
-            maxPoints = computeWrittenItemMax(
-              item.position,
-              writtenTotal,
-              meta?.writtenScoring
-            );
+            maxPoints =
+              typeof item.points === "number" && item.points > 0
+                ? item.points
+                : writtenCount === 3
+                  ? computeWrittenItemMax(item.position, writtenTotal, meta?.writtenScoring)
+                  : writtenCount > 0
+                    ? Number((writtenTotal / writtenCount).toFixed(2))
+                    : 1;
             const assessed = attempt.written_assessment?.[item.id];
             if (assessed) {
               if (
@@ -278,7 +333,12 @@ export async function buildStudentLearningOverview(params: {
               hasUnverifiedItem = true;
             }
           } else {
-            maxPoints = item.submission_type === "true_false" ? tfPerItem : mcPerItem;
+            maxPoints =
+              typeof item.points === "number" && item.points > 0
+                ? item.points
+                : item.submission_type === "true_false"
+                  ? tfPerItem || 1
+                  : mcPerItem || 1;
             const objOutcome = attempt.objective_result?.items?.[item.id];
             const vivaOutcome = attempt.viva_result?.[item.id];
 
@@ -346,10 +406,18 @@ export async function buildStudentLearningOverview(params: {
               }).subjects.find((s) => s.subject === subject)
             : null;
 
+        const isAwaitingLecturer =
+          attempt.status === "written_viva_completed" ||
+          ((attempt.status === "tf_viva_completed" || attempt.status === "mcq_viva_completed") &&
+            attempt.current_section === "done");
         const isInProgress =
           attempt.status === "draft" ||
+          attempt.status === "mcq_submitted" ||
+          attempt.status === "tf_submitted" ||
           attempt.status === "objective_submitted" ||
-          attempt.status === "viva_completed";
+          attempt.status === "viva_completed" ||
+          ((attempt.status === "mcq_viva_completed" || attempt.status === "tf_viva_completed") &&
+            attempt.current_section !== "done");
         const evaluatedCount = attemptAgg?.mastery.evaluated ?? 0;
 
         let histStatus: UnifiedHistoryEntry["status"] = "in_progress";
@@ -357,30 +425,38 @@ export async function buildStudentLearningOverview(params: {
         if (attempt.status === "scored") {
           histStatus = "graded";
           statusDetailLabel = "Đã chốt điểm";
-        } else if (attempt.status === "written_submitted") {
+        } else if (isAwaitingLecturer || attempt.status === "written_submitted") {
           histStatus = evaluatedCount > 0 && !hasUnverifiedItem ? "graded" : "unverified";
           statusDetailLabel =
             evaluatedCount > 0 ? "AI chấm · Chờ GV chốt" : "Chưa xác minh";
         } else if (!isInProgress) {
           histStatus = evaluatedCount > 0 ? "graded" : "unverified";
+        } else if (attempt.status === "mcq_submitted") {
+          statusDetailLabel = "Đang Vấn đáp Phần 1";
+        } else if (attempt.status === "mcq_viva_completed") {
+          statusDetailLabel = "Đang làm Phần 2 (Đúng/Sai)";
+        } else if (attempt.status === "tf_submitted") {
+          statusDetailLabel = "Đang Vấn đáp Phần 2";
+        } else if (attempt.status === "tf_viva_completed" || attempt.status === "viva_completed") {
+          statusDetailLabel = "Đang làm Phần 3 (Tự luận)";
         } else if (attempt.status === "objective_submitted") {
           statusDetailLabel = "Đang ở bước Vấn đáp AI";
-        } else if (attempt.status === "viva_completed") {
-          statusDetailLabel = "Đang ở bước Tự luận";
         }
 
         const scoreEarned =
           attempt.final_score != null
             ? attempt.final_score
-            : attempt.objective_result?.points_earned != null
-              ? attempt.objective_result.points_earned
-              : null;
+            : attempt.raw_total_score != null
+              ? attempt.raw_total_score
+              : attempt.objective_result?.points_earned != null
+                ? attempt.objective_result.points_earned
+                : null;
         const scoreMax =
-          attempt.final_score != null
-            ? 10
+          attempt.final_score != null || attempt.raw_total_score != null
+            ? examScale
             : attempt.objective_result?.points_possible != null
               ? attempt.objective_result.points_possible
-              : 10;
+              : examScale;
 
         rawHistoryEntries.push({
           id: `exam:${attempt.id}`,
@@ -393,7 +469,10 @@ export async function buildStudentLearningOverview(params: {
           statusLabel: statusDetailLabel,
           scoreEarned,
           scoreMax,
-          understandingPercent: attemptAgg?.mastery.percent ?? null,
+          understandingPercent:
+            typeof attempt.understanding_pct === "number" && Number.isFinite(attempt.understanding_pct)
+              ? attempt.understanding_pct
+              : attemptAgg?.mastery.percent ?? null,
           evaluatedCount,
           plannedCount: examItems.length,
           wrongCount,

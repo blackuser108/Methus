@@ -4,6 +4,45 @@ import {
   interviewRecordFromMap,
   interviewRecordToMap,
 } from "./interview";
+import {
+  EXAM_TEMPLATE_PRESETS,
+  type ExamTemplateId,
+  type SectionVivaStrategy,
+} from "../services/viva-selection.mjs";
+
+export type { ExamTemplateId };
+export type ClassroomVivaSection = "mcq" | "true_false" | "essay";
+
+export interface ClassroomVivaFlag {
+  itemId: string;
+  questionNumber?: number;
+  section: "mcq" | "true_false" | "written";
+  code: "possible_guess" | "broken_step" | "tf_sub_item_gap" | "essay_step_gap";
+  severity: "warning" | "high";
+  messageVi: string;
+  wrongSubItems?: string[];
+  stepGaps?: string[];
+}
+
+export interface SectionUnderstandingMap {
+  mcq?: number | null;
+  true_false?: number | null;
+  essay?: number | null;
+  overall?: number | null;
+}
+
+export interface EssaySympyGradeSummary {
+  questionNumber: number;
+  suggestedScore: number | null;
+  maxPoints: number;
+  understandingPct: number | null;
+  sympyVerdict: "verified_correct" | "verified_incorrect" | "unverifiable";
+  stepGaps: string[];
+  feedbackVi: string;
+  recommendedVivaPrompt: string;
+  extractedFinalSympy?: string | null;
+  graderMode?: string;
+}
 
 export type ExamWindowStatus = "notScheduled" | "upcoming" | "open" | "closed";
 
@@ -39,6 +78,12 @@ export interface EssayQuestion {
   maxPoints: number;
   /** Gợi ý chấm / barem cho AI & giảng viên */
   rubricHint?: string | null;
+  /** Giảng viên đánh dấu câu tự luận trọng tâm bắt buộc AI vấn đáp 100% */
+  isFocus?: boolean;
+  /** Đáp án chuẩn dạng SymPy để kiểm tra tự động qua FastAPI /v1/essay/grade-sympy */
+  expectedAnswerSympy?: string | null;
+  /** Loại kiểm chứng SymPy (vd: "integral", "derivative", "limit", "equation", "other") */
+  verifyType?: string | null;
 }
 
 export type EssayUploadStatus = "idle" | "uploading" | "uploaded" | "error";
@@ -138,6 +183,24 @@ export interface VivaExamItem {
   studentStep1Summary: string;
   /** Lý do câu này được chọn vào phiên vấn đáp chọn lọc (A05) */
   selectionReasons?: string[];
+  /** Phần thi cuốn chiếu (mcq | true_false | essay) */
+  section?: ClassroomVivaSection;
+  /** Có nằm trong nhóm bắt buộc 100% (isFocus / sai / bỏ trống / step-gap) hay không */
+  mandatory?: boolean;
+  /** Chiến lược hỏi từ Hybrid Orchestrator */
+  strategy?: SectionVivaStrategy;
+  /** Lý do chọn câu bằng tiếng Việt */
+  rationaleVi?: string;
+  /** Các ý Đúng/Sai làm sai (VD: ["B", "D"]) để vấn đáp xoáy đúng ý sai */
+  wrongSubItems?: string[];
+  /** Lỗ hổng bước giải phát hiện từ OCR + SymPy (Phần III Tự luận) */
+  stepGaps?: string[];
+  /** Kết luận SymPy cho bài tự luận */
+  sympyVerdict?: "verified_correct" | "verified_incorrect" | "unverifiable";
+  /** Câu hỏi vấn đáp sâu / biến thể từ FastAPI hoặc bộ sinh xác định */
+  vivaPrompt?: string;
+  /** Loại kiểm chứng SymPy */
+  verifyType?: string;
 }
 
 export interface EssayGradeItem {
@@ -148,6 +211,11 @@ export interface EssayGradeItem {
   aiRationale: string;
   lecturerScore: number;
   includesViva?: boolean;
+  sympyVerdict?: "verified_correct" | "verified_incorrect" | "unverifiable";
+  stepGaps?: string[];
+  understandingPct?: number | null;
+  recommendedVivaPrompt?: string;
+  graderMode?: string;
 }
 
 export interface SubmissionGradingDetails {
@@ -191,8 +259,11 @@ export interface StudentScoreBreakdown {
 
 export interface ExamScoreAllocation {
   objectiveMaxScore: number;
+  mcqMaxScore?: number;
+  trueFalseMaxScore?: number;
   vivaMaxScore: number;
   essayMaxScore: number;
+  scoringScale?: number;
 }
 
 export interface ObjectiveQuestionResult {
@@ -204,6 +275,8 @@ export interface ObjectiveQuestionResult {
   status: "correct" | "partial" | "wrong" | "unanswered";
   matchedCount: number;
   totalOptions: number;
+  /** Các ý Đúng/Sai làm sai hoặc bỏ trống (VD: ["B", "D"]) */
+  wrongSubItems?: string[];
 }
 
 export interface QuizEvaluationResult {
@@ -215,7 +288,19 @@ export interface QuizEvaluationResult {
 
 export interface DetailedQuizEvaluationResult extends QuizEvaluationResult {
   objectiveMaxScore: number;
+  mcqScore?: number;
+  mcqMaxScore?: number;
+  trueFalseScore?: number;
+  trueFalseMaxScore?: number;
   items: ObjectiveQuestionResult[];
+}
+
+export interface EvaluateQuizOptions {
+  examTemplate?: ExamTemplateId | null;
+  mcqMaxScore?: number | null;
+  trueFalseMaxScore?: number | null;
+  /** Khi true: Đúng/Sai chấm all-or-nothing (đúng đủ tất cả ý mới được điểm) */
+  allOrNothingTrueFalse?: boolean;
 }
 
 export interface AssignmentExamConfig {
@@ -231,6 +316,16 @@ export interface AssignmentExamConfig {
   trueFalseCount?: number | null;
   /** Số câu Tự luận (_TL_) rút ra cho mỗi thí sinh từ ngân hàng essayQuestions */
   essayCountPerExam?: number | null;
+  /** Mẫu cấu trúc đề chuẩn: chuyên đề (13đ), giữa kì (30đ), cuối kì (10đ) */
+  examTemplate?: ExamTemplateId | null;
+  /** Tổng thang điểm làm bài gốc (topic=13, midterm=30, final=10) */
+  scoringScale?: number | null;
+  /** Thang điểm riêng Phần 1 Trắc nghiệm */
+  mcqMaxScore?: number | null;
+  /** Thang điểm riêng Phần 2 Đúng/Sai */
+  trueFalseMaxScore?: number | null;
+  /** Khóa cuốn chiếu từng phần (P1 -> Vấn đáp P1 -> P2 -> Vấn đáp P2 -> P3 -> Vấn đáp P3) */
+  sectionLockedMode?: boolean;
   /** Thang điểm phần Trắc nghiệm & Đúng/Sai do Giảng viên nhập */
   objectiveMaxScore?: number | null;
   /** Thang điểm phần Vấn đáp AI do Giảng viên nhập */
@@ -253,12 +348,17 @@ export interface StudentQuizSubmissionData {
   startedAt?: Date | null;
   submittedAt?: Date | null;
   autoScore?: number | null;
+  mcqScore?: number | null;
+  trueFalseScore?: number | null;
   focusViolations: number;
   interviewCompleted: boolean;
   interviewCompletedAt?: Date | null;
   interviewScore?: number | null;
   interviewAiSummary?: string | null;
   vivaUnderstandingPct?: number | null;
+  sectionUnderstanding?: SectionUnderstandingMap | null;
+  vivaFlags?: ClassroomVivaFlag[];
+  essaySympyResults?: Record<string, EssaySympyGradeSummary> | null;
   vivaContext?: VivaContextInfo | null;
   interviewRecords: InterviewQuestionRecord[];
   essayAnswers: EssaySubmissionItem[];
@@ -403,6 +503,13 @@ export function essayQuestionToMap(
     ...(eq.rubricHint && eq.rubricHint.trim()
       ? { rubricHint: eq.rubricHint.trim() }
       : {}),
+    ...(eq.isFocus === true ? { isFocus: true } : {}),
+    ...(eq.expectedAnswerSympy && eq.expectedAnswerSympy.trim()
+      ? { expectedAnswerSympy: eq.expectedAnswerSympy.trim() }
+      : {}),
+    ...(eq.verifyType && eq.verifyType.trim()
+      ? { verifyType: eq.verifyType.trim() }
+      : {}),
   };
 }
 
@@ -432,12 +539,23 @@ export function essayQuestionFromMap(
     typeof map.maxPoints === "number"
       ? map.maxPoints
       : Number.parseFloat(String(map.maxPoints ?? 1.5)) || 1.5;
+  const rawExpectedSympy = map.expectedAnswerSympy ?? map.expected_answer_sympy;
+  const rawVerifyType = map.verifyType ?? map.verify_type;
   return {
     number: num,
     topic: String(map.topic ?? "TỰ LUẬN"),
     question: String(map.question ?? ""),
     maxPoints: Number(maxPoints.toFixed(2)),
     rubricHint: map.rubricHint != null ? String(map.rubricHint) : null,
+    isFocus: map.isFocus === true || map.is_focus === true,
+    expectedAnswerSympy:
+      rawExpectedSympy != null && String(rawExpectedSympy).trim()
+        ? String(rawExpectedSympy).trim()
+        : null,
+    verifyType:
+      rawVerifyType != null && String(rawVerifyType).trim()
+        ? String(rawVerifyType).trim()
+        : null,
   };
 }
 
@@ -645,15 +763,30 @@ export function applyEqualPointsToEssays(
   }));
 }
 
+export function getTemplateDefaultScale(template?: ExamTemplateId | null): number | null {
+  if (!template) return null;
+  return EXAM_TEMPLATE_PRESETS[template]?.scoringScale ?? null;
+}
+
+export function isSectionedExamConfig(config: AssignmentExamConfig): boolean {
+  return config.sectionLockedMode !== false;
+}
+
 /**
  * Tính phân bổ thang điểm 3 phần (TN/ĐS, Vấn đáp AI, Tự luận) từ cấu hình đề thi.
+ * Hỗ trợ tách riêng điểm Phần 1 (MCQ) vs Phần 2 (Đ/S) và 3 template (13đ / 30đ / 10đ),
+ * giữ tương thích ngược hoàn toàn với đề thi cũ.
  */
 export function getExamScoreAllocation(
   config: AssignmentExamConfig,
   totalMaxScore: number,
   essaySubset?: EssayQuestion[]
 ): ExamScoreAllocation {
+  const preset = config.examTemplate ? EXAM_TEMPLATE_PRESETS[config.examTemplate] : null;
+  const hasSeparateMcqTf =
+    config.mcqMaxScore != null || config.trueFalseMaxScore != null;
   const hasExplicit =
+    hasSeparateMcqTf ||
     config.objectiveMaxScore != null ||
     config.vivaMaxScore != null ||
     config.essayMaxScore != null;
@@ -666,17 +799,51 @@ export function getExamScoreAllocation(
   const hasViva = config.vivaEnabled !== false;
 
   if (hasExplicit) {
-    const obj = Math.max(0, Number((config.objectiveMaxScore ?? 0).toFixed(2)));
+    const mcq =
+      config.mcqMaxScore != null
+        ? Math.max(0, Number(config.mcqMaxScore.toFixed(2)))
+        : undefined;
+    const tf =
+      config.trueFalseMaxScore != null
+        ? Math.max(0, Number(config.trueFalseMaxScore.toFixed(2)))
+        : undefined;
+    const obj = hasSeparateMcqTf
+      ? Number(((mcq ?? 0) + (tf ?? 0)).toFixed(2))
+      : Math.max(0, Number((config.objectiveMaxScore ?? 0).toFixed(2)));
     const viva = hasViva
       ? Math.max(0, Number((config.vivaMaxScore ?? 0).toFixed(2)))
       : 0;
     const essay = hasEssays
       ? Math.max(0, Number((config.essayMaxScore ?? 0).toFixed(2)))
       : 0;
+    const computedScale = Number((obj + viva + essay).toFixed(2));
+    const scoringScale =
+      config.scoringScale != null && config.scoringScale > 0
+        ? Number(config.scoringScale.toFixed(2))
+        : computedScale > 0
+          ? computedScale
+          : preset?.scoringScale;
     return {
       objectiveMaxScore: obj,
+      ...(mcq !== undefined ? { mcqMaxScore: mcq } : {}),
+      ...(tf !== undefined ? { trueFalseMaxScore: tf } : {}),
       vivaMaxScore: viva,
       essayMaxScore: essay,
+      ...(scoringScale !== undefined ? { scoringScale } : {}),
+    };
+  }
+
+  if (preset) {
+    const mcq = preset.scoring.multiple_choice;
+    const tf = preset.scoring.true_false;
+    const essay = preset.scoring.written;
+    return {
+      objectiveMaxScore: Number((mcq + tf).toFixed(2)),
+      mcqMaxScore: mcq,
+      trueFalseMaxScore: tf,
+      vivaMaxScore: 0,
+      essayMaxScore: essay,
+      scoringScale: config.scoringScale ?? preset.scoringScale,
     };
   }
 
@@ -970,6 +1137,21 @@ export function encodeExamDescription(config: AssignmentExamConfig): string {
   if (config.essayCountPerExam != null && config.essayCountPerExam >= 0) {
     payload.essayCountPerExam = config.essayCountPerExam;
   }
+  if (config.examTemplate) {
+    payload.examTemplate = config.examTemplate;
+  }
+  if (config.scoringScale != null && config.scoringScale > 0) {
+    payload.scoringScale = Number(config.scoringScale.toFixed(2));
+  }
+  if (config.mcqMaxScore != null && config.mcqMaxScore >= 0) {
+    payload.mcqMaxScore = Number(config.mcqMaxScore.toFixed(2));
+  }
+  if (config.trueFalseMaxScore != null && config.trueFalseMaxScore >= 0) {
+    payload.trueFalseMaxScore = Number(config.trueFalseMaxScore.toFixed(2));
+  }
+  if (typeof config.sectionLockedMode === "boolean") {
+    payload.sectionLockedMode = config.sectionLockedMode;
+  }
   if (config.objectiveMaxScore != null && config.objectiveMaxScore >= 0) {
     payload.objectiveMaxScore = Number(config.objectiveMaxScore.toFixed(2));
   }
@@ -1059,6 +1241,19 @@ export function parseAssignmentExamConfig(
           columnEssays.length > 0 ? columnEssays : legacyEssays;
 
         const rawNote = decoded.note ?? decoded.text;
+        const rawTemplate = String(decoded.examTemplate ?? "").trim();
+        const examTemplate: ExamTemplateId | null =
+          rawTemplate === "topic" ||
+          rawTemplate === "midterm" ||
+          rawTemplate === "final"
+            ? rawTemplate
+            : null;
+        const scoringScale =
+          typeof decoded.scoringScale === "number" && decoded.scoringScale > 0
+            ? Number(decoded.scoringScale.toFixed(2))
+            : examTemplate
+              ? EXAM_TEMPLATE_PRESETS[examTemplate].scoringScale
+              : null;
 
         return {
           note: rawNote != null ? String(rawNote) : "",
@@ -1085,6 +1280,17 @@ export function parseAssignmentExamConfig(
             typeof decoded.essayCountPerExam === "number"
               ? Math.trunc(decoded.essayCountPerExam)
               : null,
+          examTemplate,
+          scoringScale,
+          mcqMaxScore:
+            typeof decoded.mcqMaxScore === "number"
+              ? Number(decoded.mcqMaxScore.toFixed(2))
+              : null,
+          trueFalseMaxScore:
+            typeof decoded.trueFalseMaxScore === "number"
+              ? Number(decoded.trueFalseMaxScore.toFixed(2))
+              : null,
+          sectionLockedMode: decoded.sectionLockedMode !== false,
           objectiveMaxScore:
             typeof decoded.objectiveMaxScore === "number"
               ? Number(decoded.objectiveMaxScore.toFixed(2))
@@ -1097,7 +1303,7 @@ export function parseAssignmentExamConfig(
             typeof decoded.essayMaxScore === "number"
               ? Number(decoded.essayMaxScore.toFixed(2))
               : null,
-          vivaEnabled: true,
+          vivaEnabled: decoded.vivaEnabled !== false,
           vivaQuestionCount:
             typeof decoded.questionsPerExam === "number" &&
             decoded.questionsPerExam > 0
@@ -1129,6 +1335,11 @@ export function parseAssignmentExamConfig(
     questionsPerExam: null,
     trueFalseCount: null,
     essayCountPerExam: null,
+    examTemplate: null,
+    scoringScale: null,
+    mcqMaxScore: null,
+    trueFalseMaxScore: null,
+    sectionLockedMode: true,
     objectiveMaxScore: null,
     vivaMaxScore: null,
     essayMaxScore: null,
@@ -1206,6 +1417,21 @@ export function encodeQuizSubmissionContent(
   }
   if (typeof data.vivaUnderstandingPct === "number") {
     payload.vivaUnderstandingPct = data.vivaUnderstandingPct;
+  }
+  if (typeof data.mcqScore === "number") {
+    payload.mcqScore = Number(data.mcqScore.toFixed(2));
+  }
+  if (typeof data.trueFalseScore === "number") {
+    payload.trueFalseScore = Number(data.trueFalseScore.toFixed(2));
+  }
+  if (data.sectionUnderstanding) {
+    payload.sectionUnderstanding = data.sectionUnderstanding;
+  }
+  if (Array.isArray(data.vivaFlags) && data.vivaFlags.length > 0) {
+    payload.vivaFlags = data.vivaFlags;
+  }
+  if (data.essaySympyResults && Object.keys(data.essaySympyResults).length > 0) {
+    payload.essaySympyResults = data.essaySympyResults;
   }
   if (data.vivaContext) {
     payload.vivaContext = data.vivaContext;
@@ -1495,6 +1721,23 @@ export function tryParseQuizSubmissionContent(
         ? (obj.gradingDetails as SubmissionGradingDetails)
         : null;
 
+    const sectionUnderstanding =
+      obj.sectionUnderstanding && typeof obj.sectionUnderstanding === "object"
+        ? (obj.sectionUnderstanding as SectionUnderstandingMap)
+        : null;
+
+    const vivaFlags: ClassroomVivaFlag[] = Array.isArray(obj.vivaFlags)
+      ? obj.vivaFlags.filter(
+          (f: unknown): f is ClassroomVivaFlag =>
+            Boolean(f && typeof f === "object")
+        )
+      : [];
+
+    const essaySympyResults =
+      obj.essaySympyResults && typeof obj.essaySympyResults === "object"
+        ? (obj.essaySympyResults as Record<string, EssaySympyGradeSummary>)
+        : null;
+
     const selectedEssayNumbers: number[] = Array.isArray(obj.selectedEssayNumbers)
       ? obj.selectedEssayNumbers
           .map((e: unknown) => Number.parseInt(String(e), 10))
@@ -1512,6 +1755,9 @@ export function tryParseQuizSubmissionContent(
       startedAt: parseDate(obj.startedAt),
       submittedAt: parseDate(obj.submittedAt),
       autoScore: typeof obj.autoScore === "number" ? obj.autoScore : null,
+      mcqScore: typeof obj.mcqScore === "number" ? obj.mcqScore : null,
+      trueFalseScore:
+        typeof obj.trueFalseScore === "number" ? obj.trueFalseScore : null,
       focusViolations:
         typeof obj.focusViolations === "number"
           ? Math.max(0, Math.trunc(obj.focusViolations))
@@ -1526,6 +1772,9 @@ export function tryParseQuizSubmissionContent(
         typeof obj.vivaUnderstandingPct === "number"
           ? Math.round(obj.vivaUnderstandingPct)
           : null,
+      sectionUnderstanding,
+      vivaFlags,
+      essaySympyResults,
       vivaContext,
       interviewRecords,
       essayAnswers,
@@ -1597,6 +1846,8 @@ export function resolveQuizDataFromSubmission(
     startedAt: parsedContent?.startedAt ?? null,
     submittedAt: sub.submittedAt ?? parsedContent?.submittedAt ?? null,
     autoScore: sub.autoScore ?? parsedContent?.autoScore ?? null,
+    mcqScore: parsedContent?.mcqScore ?? null,
+    trueFalseScore: parsedContent?.trueFalseScore ?? null,
     focusViolations: parsedContent?.focusViolations ?? 0,
     interviewCompleted:
       sub.interviewCompleted || parsedContent?.interviewCompleted === true,
@@ -1605,6 +1856,9 @@ export function resolveQuizDataFromSubmission(
     interviewScore: sub.interviewScore ?? parsedContent?.interviewScore ?? null,
     interviewAiSummary: effectiveSummary,
     vivaUnderstandingPct: parsedContent?.vivaUnderstandingPct ?? null,
+    sectionUnderstanding: parsedContent?.sectionUnderstanding ?? null,
+    vivaFlags: parsedContent?.vivaFlags ?? [],
+    essaySympyResults: parsedContent?.essaySympyResults ?? null,
     vivaContext: parsedContent?.vivaContext ?? null,
     interviewRecords: effectiveRecords,
     essayAnswers: parsedContent?.essayAnswers ?? [],
@@ -1613,14 +1867,51 @@ export function resolveQuizDataFromSubmission(
 }
 
 /**
- * Chấm chi tiết từng câu Phần I (Trắc nghiệm) & Phần II (Đúng/Sai),
- * hỗ trợ điểm thành phần cho Đúng/Sai (VD: đúng >= 1/2 ý được 50% điểm câu).
+ * Chấm chi tiết từng câu Phần I (Trắc nghiệm) & Phần II (Đúng/Sai).
+ * - Khi có `examTemplate` hoặc `mcqMaxScore`/`trueFalseMaxScore` hoặc `allOrNothingTrueFalse`:
+ *   + Tách điểm Phần 1 (MCQ) và Phần 2 (Đúng/Sai) độc lập (VD: midterm 20đ MCQ + 10đ Đ/S; topic 5đ MCQ + 5đ Đ/S).
+ *   + Đúng/Sai chấm all-or-nothing (đúng đủ tất cả ý mới được trọn điểm câu, sai >=1 ý = 0đ) và ghi rõ `wrongSubItems`.
+ * - Khi không truyền options (bài cũ): giữ nguyên tương thích ngược barem cũ nhưng vẫn ghi `wrongSubItems`.
  */
 export function evaluateQuizSubmissionDetailed(
   data: StudentQuizSubmissionData,
   questions: ExamQuestion[],
-  objectiveMaxScore: number
+  objectiveMaxScore: number,
+  options?: EvaluateQuizOptions
 ): DetailedQuizEvaluationResult {
+  const preset = options?.examTemplate
+    ? EXAM_TEMPLATE_PRESETS[options.examTemplate]
+    : null;
+  const hasSeparateAllocation =
+    options?.mcqMaxScore != null ||
+    options?.trueFalseMaxScore != null ||
+    Boolean(preset);
+  const useAllOrNothingTf =
+    options?.allOrNothingTrueFalse === true || hasSeparateAllocation;
+
+  const scCount = questions.filter((q) => !isTrueFalseQuestion(q)).length;
+  const tfCount = questions.filter((q) => isTrueFalseQuestion(q)).length;
+
+  const resolvedMcqMax =
+    options?.mcqMaxScore != null
+      ? Math.max(0, Number(options.mcqMaxScore.toFixed(2)))
+      : preset
+        ? preset.scoring.multiple_choice
+        : questions.length > 0
+          ? Number(((objectiveMaxScore * scCount) / questions.length).toFixed(2))
+          : 0;
+  const resolvedTfMax =
+    options?.trueFalseMaxScore != null
+      ? Math.max(0, Number(options.trueFalseMaxScore.toFixed(2)))
+      : preset
+        ? preset.scoring.true_false
+        : questions.length > 0
+          ? Number(((objectiveMaxScore * tfCount) / questions.length).toFixed(2))
+          : 0;
+  const effectiveObjectiveMax = hasSeparateAllocation
+    ? Number((resolvedMcqMax + resolvedTfMax).toFixed(2))
+    : objectiveMaxScore;
+
   if (questions.length === 0) {
     return {
       answeredCount:
@@ -1629,15 +1920,34 @@ export function evaluateQuizSubmissionDetailed(
       correctCount: 0,
       totalQuestions: 0,
       autoScore: data.autoScore ?? 0,
-      objectiveMaxScore,
+      objectiveMaxScore: effectiveObjectiveMax,
+      mcqScore: 0,
+      mcqMaxScore: resolvedMcqMax,
+      trueFalseScore: 0,
+      trueFalseMaxScore: resolvedTfMax,
       items: [],
     };
   }
 
-  const maxPerQuestion = Number((objectiveMaxScore / questions.length).toFixed(4));
+  const maxPerQuestionLegacy = Number(
+    (objectiveMaxScore / questions.length).toFixed(4)
+  );
+  const maxPerMcq = hasSeparateAllocation
+    ? scCount > 0
+      ? Number((resolvedMcqMax / scCount).toFixed(4))
+      : 0
+    : maxPerQuestionLegacy;
+  const maxPerTf = hasSeparateAllocation
+    ? tfCount > 0
+      ? Number((resolvedTfMax / tfCount).toFixed(4))
+      : 0
+    : maxPerQuestionLegacy;
+
   let answered = 0;
   let fullCorrect = 0;
   let totalEarned = 0;
+  let mcqEarned = 0;
+  let tfEarned = 0;
   const items: ObjectiveQuestionResult[] = [];
 
   questions.forEach((q, idx) => {
@@ -1649,10 +1959,14 @@ export function evaluateQuizSubmissionDetailed(
 
       const totalOpts = q.options.length;
       let matched = 0;
+      const wrongSubItems: string[] = [];
       for (const opt of q.options) {
-        const pick = tfMap?.[opt.label.trim().toUpperCase()];
+        const key = opt.label.trim().toUpperCase();
+        const pick = tfMap?.[key];
         if (typeof pick === "boolean" && pick === opt.isCorrect) {
           matched++;
+        } else if (key) {
+          wrongSubItems.push(key);
         }
       }
 
@@ -1665,8 +1979,12 @@ export function evaluateQuizSubmissionDetailed(
         status = "correct";
         ratio = 1;
         fullCorrect++;
+      } else if (useAllOrNothingTf) {
+        // Barem all-or-nothing: sai >= 1 ý -> 0 điểm câu này
+        ratio = 0;
+        status = "wrong";
       } else if (totalOpts >= 4) {
-        // Barem Đúng/Sai 4 ý: 3/4 -> 50%, 2/4 -> 25%, 1/4 -> 10%
+        // Barem cũ tương thích ngược cho Đúng/Sai 4 ý: 3/4 -> 50%, 2/4 -> 25%
         if (matched === 3) {
           ratio = 0.5;
           status = "partial";
@@ -1684,17 +2002,19 @@ export function evaluateQuizSubmissionDetailed(
         status = "wrong";
       }
 
-      const earned = Number((maxPerQuestion * ratio).toFixed(2));
+      const earned = Number((maxPerTf * ratio).toFixed(2));
       totalEarned += earned;
+      tfEarned += earned;
       items.push({
         questionNumber: q.number,
         displayNumber,
         type: "trueFalse",
         earnedPoints: earned,
-        maxPoints: Number(maxPerQuestion.toFixed(2)),
+        maxPoints: Number(maxPerTf.toFixed(2)),
         status,
         matchedCount: matched,
         totalOptions: totalOpts,
+        wrongSubItems,
       });
     } else {
       const picked = data.answers[String(q.number)]?.toUpperCase();
@@ -1705,19 +2025,20 @@ export function evaluateQuizSubmissionDetailed(
         answered++;
         if (right && picked === right) {
           status = "correct";
-          earned = Number(maxPerQuestion.toFixed(2));
+          earned = Number(maxPerMcq.toFixed(2));
           fullCorrect++;
         } else {
           status = "wrong";
         }
       }
       totalEarned += earned;
+      mcqEarned += earned;
       items.push({
         questionNumber: q.number,
         displayNumber,
         type: "singleChoice",
         earnedPoints: earned,
-        maxPoints: Number(maxPerQuestion.toFixed(2)),
+        maxPoints: Number(maxPerMcq.toFixed(2)),
         status,
         matchedCount: status === "correct" ? 1 : 0,
         totalOptions: 1,
@@ -1725,8 +2046,13 @@ export function evaluateQuizSubmissionDetailed(
     }
   });
 
+  const clampedMcq = Number(Math.min(resolvedMcqMax, mcqEarned).toFixed(2));
+  const clampedTf = Number(Math.min(resolvedTfMax, tfEarned).toFixed(2));
   const clampedScore = Number(
-    Math.min(objectiveMaxScore, totalEarned).toFixed(2)
+    Math.min(
+      effectiveObjectiveMax,
+      hasSeparateAllocation ? clampedMcq + clampedTf : totalEarned
+    ).toFixed(2)
   );
 
   return {
@@ -1734,7 +2060,11 @@ export function evaluateQuizSubmissionDetailed(
     correctCount: fullCorrect,
     totalQuestions: questions.length,
     autoScore: clampedScore,
-    objectiveMaxScore,
+    objectiveMaxScore: effectiveObjectiveMax,
+    mcqScore: clampedMcq,
+    mcqMaxScore: resolvedMcqMax,
+    trueFalseScore: clampedTf,
+    trueFalseMaxScore: resolvedTfMax,
     items,
   };
 }
@@ -1742,9 +2072,15 @@ export function evaluateQuizSubmissionDetailed(
 export function evaluateQuizSubmission(
   data: StudentQuizSubmissionData,
   questions: ExamQuestion[],
-  maxScore: number
+  maxScore: number,
+  options?: EvaluateQuizOptions
 ): QuizEvaluationResult {
-  const detailed = evaluateQuizSubmissionDetailed(data, questions, maxScore);
+  const detailed = evaluateQuizSubmissionDetailed(
+    data,
+    questions,
+    maxScore,
+    options
+  );
   return {
     answeredCount: detailed.answeredCount,
     correctCount: detailed.correctCount,
@@ -1813,14 +2149,26 @@ export function resolveSubmissionScore(
     return quiz.gradingDetails.finalTotalScore;
   }
   const alloc = getExamScoreAllocation(examConfig, maxScore);
-  // Nếu đề có phần Tự luận hoặc Vấn đáp có điểm riêng mà giảng viên chưa chốt -> chờ chốt điểm
-  if (alloc.essayMaxScore > 0 || alloc.vivaMaxScore > 0) return null;
+  // Đề template/cuốn chiếu hoặc có Tự luận/Vấn đáp chờ giảng viên chốt điểm cuối cùng
+  if (
+    alloc.essayMaxScore > 0 ||
+    alloc.vivaMaxScore > 0 ||
+    Boolean(examConfig.examTemplate)
+  ) {
+    return null;
+  }
   const examQuestions = resolveQuestionsForSubmission(examConfig, quiz);
   if (examQuestions.length > 0) {
     return evaluateQuizSubmission(
       quiz,
       examQuestions,
-      alloc.objectiveMaxScore
+      alloc.objectiveMaxScore,
+      {
+        examTemplate: examConfig.examTemplate,
+        mcqMaxScore: alloc.mcqMaxScore,
+        trueFalseMaxScore: alloc.trueFalseMaxScore,
+        allOrNothingTrueFalse: isSectionedExamConfig(examConfig),
+      }
     ).autoScore;
   }
   return quiz.autoScore ?? null;
@@ -1850,7 +2198,12 @@ export function resolveSubmissionScoreBreakdown(
   );
 
   const detailedEval = quiz
-    ? evaluateQuizSubmissionDetailed(quiz, attemptQs, alloc.objectiveMaxScore)
+    ? evaluateQuizSubmissionDetailed(quiz, attemptQs, alloc.objectiveMaxScore, {
+        examTemplate: examConfig.examTemplate,
+        mcqMaxScore: alloc.mcqMaxScore,
+        trueFalseMaxScore: alloc.trueFalseMaxScore,
+        allOrNothingTrueFalse: isSectionedExamConfig(examConfig),
+      })
     : null;
   const objectiveScore = Number(
     (detailedEval?.autoScore ?? sub.autoScore ?? quiz?.autoScore ?? 0).toFixed(
@@ -1862,7 +2215,7 @@ export function resolveSubmissionScoreBreakdown(
   const isFinalized =
     sub.score != null ||
     Boolean(details?.finalizedAt) ||
-    (alloc.vivaMaxScore <= 0 && alloc.essayMaxScore <= 0);
+    (!examConfig.examTemplate && alloc.vivaMaxScore <= 0 && alloc.essayMaxScore <= 0);
 
   const aiVivaScore =
     alloc.vivaMaxScore <= 0

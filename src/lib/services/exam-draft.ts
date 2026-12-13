@@ -1,9 +1,13 @@
 import { authenticatedFetch } from "@/lib/services/ai-fetch";
 import type {
   AssignmentExamConfig,
+  ClassroomVivaFlag,
+  ClassroomVivaSection,
   EssayGradeItem,
   EssaySubmissionItem,
+  EssaySympyGradeSummary,
   ExamQuestion,
+  SectionUnderstandingMap,
   StudentQuizSubmissionData,
   SubmissionGradingDetails,
   VivaContextInfo,
@@ -18,6 +22,7 @@ import {
   getEffectiveTotalMaxScore,
   getEssayItemImages,
   getExamScoreAllocation,
+  isSectionedExamConfig,
   resolveEssaysForSubmission,
 } from "../models/exam";
 import type { InterviewQuestionRecord } from "../models/interview";
@@ -25,7 +30,34 @@ import { submissionsService } from "./submissions";
 import { interviewAnswersService } from "./interview-answers";
 import { essaySubmissionsService } from "./essay-submissions";
 
-export type ExamDraftStep = "objective" | "viva" | "essay";
+export type ExamDraftStep =
+  | "objective"
+  | "viva"
+  | "essay"
+  | "mcq"
+  | "viva_mcq"
+  | "true_false"
+  | "viva_tf"
+  | "viva_essay"
+  | "done";
+
+export interface SectionLocksState {
+  mcqLocked?: boolean;
+  tfLocked?: boolean;
+  essayLocked?: boolean;
+  mcqVivaDone?: boolean;
+  tfVivaDone?: boolean;
+  essayVivaDone?: boolean;
+}
+
+export interface SectionScoreSnapshot {
+  answeredCount: number;
+  correctCount: number;
+  totalQuestions: number;
+  score: number;
+  maxScore: number;
+  submittedAtIso?: string;
+}
 
 export interface ExamAttemptDraft {
   assignmentId: string;
@@ -39,6 +71,19 @@ export interface ExamAttemptDraft {
   trueFalseAnswers: Record<string, Record<string, boolean>>;
   focusViolations: number;
   objectiveSavedAtIso?: string | null;
+  sectionLocks?: SectionLocksState;
+  mcqResult?: SectionScoreSnapshot | null;
+  tfResult?: SectionScoreSnapshot | null;
+  essaySympyResults?: Record<string, EssaySympyGradeSummary>;
+  sectionUnderstanding?: SectionUnderstandingMap;
+  vivaFlags?: ClassroomVivaFlag[];
+  orchestratorBySection?: Partial<Record<ClassroomVivaSection, Record<string, unknown>>>;
+  vivaItemsBySection?: Partial<Record<ClassroomVivaSection, VivaExamItem[]>>;
+  vivaRecordsBySection?: Partial<Record<ClassroomVivaSection, InterviewQuestionRecord[]>>;
+  vivaTextAnswersBySection?: Partial<Record<ClassroomVivaSection, Record<string, string>>>;
+  vivaMcAnswersBySection?: Partial<Record<ClassroomVivaSection, Record<string, string>>>;
+  vivaTfAnswersBySection?: Partial<Record<ClassroomVivaSection, Record<string, Record<string, boolean>>>>;
+  vivaEssaySubmissionsBySection?: Partial<Record<ClassroomVivaSection, Record<string, EssaySubmissionItem>>>;
   vivaContext?: VivaContextInfo | null;
   vivaExamItems?: VivaExamItem[];
   vivaMcAnswers?: Record<string, string>;
@@ -123,6 +168,30 @@ export function loadExamDraft(
   }
 }
 
+function compactSectionedVivaSubs(
+  bySection:
+    | Partial<Record<ClassroomVivaSection, Record<string, EssaySubmissionItem>>>
+    | undefined,
+  stripInlineBase64: boolean
+): Partial<Record<ClassroomVivaSection, Record<string, EssaySubmissionItem>>> | undefined {
+  if (!bySection) return undefined;
+  const out: Partial<
+    Record<ClassroomVivaSection, Record<string, EssaySubmissionItem>>
+  > = {};
+  for (const [sec, map] of Object.entries(bySection) as Array<
+    [ClassroomVivaSection, Record<string, EssaySubmissionItem> | undefined]
+  >) {
+    if (!map) continue;
+    out[sec] = Object.fromEntries(
+      Object.entries(map).map(([k, v]) => [
+        k,
+        compactEssayItemForStorage(v, stripInlineBase64),
+      ])
+    );
+  }
+  return out;
+}
+
 export function saveExamDraft(draft: ExamAttemptDraft): void {
   if (typeof window === "undefined") return;
   const key = draftKey(draft.assignmentId, draft.studentId);
@@ -152,6 +221,10 @@ export function saveExamDraft(draft: ExamAttemptDraft): void {
     const compact: ExamAttemptDraft = {
       ...draft,
       vivaEssaySubmissions: compactVivaSubs,
+      vivaEssaySubmissionsBySection: compactSectionedVivaSubs(
+        draft.vivaEssaySubmissionsBySection,
+        false
+      ),
       vivaRecords: compactVivaRecordsForStorage(draft.vivaRecords ?? [], false),
       essayAnswers: (draft.essayAnswers ?? []).map((it) =>
         compactEssayItemForStorage(it, false)
@@ -177,6 +250,10 @@ export function saveExamDraft(draft: ExamAttemptDraft): void {
     const stripped: ExamAttemptDraft = {
       ...draft,
       vivaEssaySubmissions: strippedVivaSubs,
+      vivaEssaySubmissionsBySection: compactSectionedVivaSubs(
+        draft.vivaEssaySubmissionsBySection,
+        true
+      ),
       vivaRecords: compactVivaRecordsForStorage(draft.vivaRecords ?? [], true),
       essayAnswers: (draft.essayAnswers ?? []).map((it) =>
         compactEssayItemForStorage(it, true)
@@ -234,6 +311,40 @@ export async function finalizeAndSubmitExam(params: {
       ? draft.selectedEssayNumbers
       : draft.essayAnswers.map((e) => e.questionNumber);
 
+  // Gộp toàn bộ bản ghi vấn đáp từ các phần cuốn chiếu (nếu có) hoặc mảng vivaRecords cũ
+  const sectionedRecords: InterviewQuestionRecord[] = [];
+  if (draft.vivaRecordsBySection) {
+    for (const sec of ["mcq", "true_false", "essay"] as const) {
+      const list = draft.vivaRecordsBySection[sec];
+      if (Array.isArray(list)) {
+        for (const r of list) {
+          sectionedRecords.push({ ...r, section: r.section ?? sec });
+        }
+      }
+    }
+  }
+  const mergedVivaRecords: InterviewQuestionRecord[] = (
+    sectionedRecords.length > 0 ? sectionedRecords : draft.vivaRecords ?? []
+  ).map((rec, idx) => ({ ...rec, number: idx + 1 }));
+
+  const sectionUnderstanding = draft.sectionUnderstanding ?? null;
+  const computedOverallUnderstanding = (() => {
+    if (typeof draft.vivaUnderstandingPct === "number") {
+      return draft.vivaUnderstandingPct;
+    }
+    if (sectionUnderstanding) {
+      const vals = [
+        sectionUnderstanding.mcq,
+        sectionUnderstanding.true_false,
+        sectionUnderstanding.essay,
+      ].filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+      if (vals.length > 0) {
+        return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+      }
+    }
+    return null;
+  })();
+
   const subData: StudentQuizSubmissionData = {
     answers: draft.answers,
     trueFalseAnswers: draft.trueFalseAnswers,
@@ -252,9 +363,14 @@ export async function finalizeAndSubmitExam(params: {
         ? now
         : null,
     interviewAiSummary: draft.vivaAiSummary ?? null,
-    vivaUnderstandingPct: draft.vivaUnderstandingPct ?? null,
+    vivaUnderstandingPct: computedOverallUnderstanding,
+    sectionUnderstanding: sectionUnderstanding
+      ? { ...sectionUnderstanding, overall: computedOverallUnderstanding }
+      : null,
+    vivaFlags: draft.vivaFlags ?? [],
+    essaySympyResults: draft.essaySympyResults ?? null,
     vivaContext: draft.vivaContext ?? null,
-    interviewRecords: draft.vivaRecords,
+    interviewRecords: mergedVivaRecords,
     essayAnswers: draft.essayAnswers,
   };
 
@@ -273,18 +389,27 @@ export async function finalizeAndSubmitExam(params: {
   const detailedEval = evaluateQuizSubmissionDetailed(
     subData,
     attemptQuestions,
-    alloc.objectiveMaxScore
+    alloc.objectiveMaxScore,
+    {
+      examTemplate: examConfig.examTemplate,
+      mcqMaxScore: alloc.mcqMaxScore,
+      trueFalseMaxScore: alloc.trueFalseMaxScore,
+      allOrNothingTrueFalse: isSectionedExamConfig(examConfig),
+    }
   );
   subData.autoScore = detailedEval.autoScore;
+  subData.mcqScore = detailedEval.mcqScore ?? null;
+  subData.trueFalseScore = detailedEval.trueFalseScore ?? null;
 
   // Chạy AI chấm tạm thời ngay khi sinh viên nộp bài (để học sinh xem được điểm AI chấm, chờ Giảng viên chốt)
+  // Lưu ý: Không gửi studentName PII lên AI API!
+  void studentName;
   if (alloc.vivaMaxScore > 0 || (alloc.essayMaxScore > 0 && scaledEssays.length > 0)) {
     try {
       const gradeRes = await authenticatedFetch("/api/ai/grade", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          studentName,
           assignmentTitle,
           objectiveScore: detailedEval.autoScore,
           objectiveMaxScore: alloc.objectiveMaxScore,
@@ -295,11 +420,8 @@ export async function finalizeAndSubmitExam(params: {
           essayAnswers: draft.essayAnswers.map((it) =>
             compactEssayItemForStorage(it, true)
           ),
-          vivaRecords: compactVivaRecordsForStorage(
-            draft.vivaRecords ?? [],
-            true
-          ),
-          vivaUnderstandingPct: draft.vivaUnderstandingPct ?? null,
+          vivaRecords: compactVivaRecordsForStorage(mergedVivaRecords, true),
+          vivaUnderstandingPct: computedOverallUnderstanding,
         }),
       });
       if (gradeRes.ok) {
@@ -307,8 +429,15 @@ export async function finalizeAndSubmitExam(params: {
           aiSuggestedVivaScore?: number;
           vivaAiRationale?: string;
           items?: EssayGradeItem[];
+          essaySympyResults?: Record<string, EssaySympyGradeSummary>;
           overallFeedback?: string;
         };
+        if (gradeData.essaySympyResults) {
+          subData.essaySympyResults = {
+            ...(subData.essaySympyResults ?? {}),
+            ...gradeData.essaySympyResults,
+          };
+        }
         const aiViva = Number(
           Math.max(
             0,
@@ -368,7 +497,7 @@ export async function finalizeAndSubmitExam(params: {
 
   // Thu thập toàn bộ URL ảnh Cloud Storage từ cả Vấn đáp AI (câu sai tự luận) lẫn Phần III Tự luận
   const cloudUrlSet = new Set<string>();
-  for (const r of draft.vivaRecords) {
+  for (const r of mergedVivaRecords) {
     for (const img of r.images ?? []) {
       if (img.imageUrl && /^https?:\/\//i.test(img.imageUrl)) {
         cloudUrlSet.add(img.imageUrl);
@@ -404,7 +533,7 @@ export async function finalizeAndSubmitExam(params: {
       interviewCompleted: subData.interviewCompleted,
       interviewCompletedAt: subData.interviewCompletedAt,
       focusViolations: draft.focusViolations,
-      vivaUnderstandingPct: draft.vivaUnderstandingPct ?? null,
+      vivaUnderstandingPct: computedOverallUnderstanding,
     });
     submissionId = created.id;
   } else {
@@ -418,11 +547,11 @@ export async function finalizeAndSubmitExam(params: {
   }
 
   // Ghi chi tiết Vấn đáp AI vào bảng `public.interview_answers`
-  if (draft.vivaRecords.length > 0) {
+  if (mergedVivaRecords.length > 0) {
     try {
       await interviewAnswersService.upsertAnswers({
         submissionId,
-        records: draft.vivaRecords.map((r) => ({
+        records: mergedVivaRecords.map((r) => ({
           ...r,
           submissionId,
         })),

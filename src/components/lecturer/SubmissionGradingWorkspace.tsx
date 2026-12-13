@@ -51,6 +51,7 @@ import {
   evaluateQuizSubmissionDetailed,
   getEssayItemImages,
   getExamScoreAllocation,
+  isSectionedExamConfig,
   isTrueFalseQuestion,
   parseAssignmentExamConfig,
   resolveEssaysForSubmission,
@@ -256,7 +257,13 @@ export function SubmissionGradingWorkspace({
         ? evaluateQuizSubmissionDetailed(
             quizData,
             attemptQs,
-            alloc.objectiveMaxScore
+            alloc.objectiveMaxScore,
+            {
+              examTemplate: cfg.examTemplate,
+              mcqMaxScore: alloc.mcqMaxScore,
+              trueFalseMaxScore: alloc.trueFalseMaxScore,
+              allOrNothingTrueFalse: isSectionedExamConfig(cfg),
+            }
           )
         : null;
       const objScore = detailedEval?.autoScore ?? sub.autoScore ?? 0;
@@ -358,9 +365,15 @@ export function SubmissionGradingWorkspace({
     return evaluateQuizSubmissionDetailed(
       quizData,
       attemptQuestions,
-      objectiveMaxScore
+      objectiveMaxScore,
+      {
+        examTemplate: examConfig?.examTemplate,
+        mcqMaxScore: scoreAllocation.mcqMaxScore,
+        trueFalseMaxScore: scoreAllocation.trueFalseMaxScore,
+        allOrNothingTrueFalse: examConfig ? isSectionedExamConfig(examConfig) : false,
+      }
     );
-  }, [attemptQuestions, objectiveMaxScore, quizData]);
+  }, [attemptQuestions, examConfig, objectiveMaxScore, quizData, scoreAllocation.mcqMaxScore, scoreAllocation.trueFalseMaxScore]);
 
   const objectiveScore = detailedEval?.autoScore ?? submission?.autoScore ?? 0;
 

@@ -30,6 +30,7 @@ import {
   evaluateQuizSubmissionDetailed,
   getEssayItemImages,
   getExamScoreAllocation,
+  isSectionedExamConfig,
   parseAssignmentExamConfig,
   resolveEssaysForSubmission,
   resolveQuestionsForSubmission,
@@ -118,7 +119,13 @@ export default function StudentExamResultPage() {
             const evalRes = evaluateQuizSubmissionDetailed(
               quiz,
               attemptQs,
-              alloc.objectiveMaxScore
+              alloc.objectiveMaxScore,
+              {
+                examTemplate: cfg.examTemplate,
+                mcqMaxScore: alloc.mcqMaxScore,
+                trueFalseMaxScore: alloc.trueFalseMaxScore,
+                allOrNothingTrueFalse: isSectionedExamConfig(cfg),
+              }
             );
             const scaledEssays =
               alloc.essayMaxScore > 0
@@ -129,7 +136,6 @@ export default function StudentExamResultPage() {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                studentName: profile.fullName || "Sinh viên",
                 assignmentTitle: a.title,
                 objectiveScore: evalRes.autoScore,
                 objectiveMaxScore: alloc.objectiveMaxScore,
@@ -223,7 +229,13 @@ export default function StudentExamResultPage() {
     ? evaluateQuizSubmissionDetailed(
         quizData,
         questions,
-        scoreAlloc.objectiveMaxScore
+        scoreAlloc.objectiveMaxScore,
+        {
+          examTemplate: examConfig.examTemplate,
+          mcqMaxScore: scoreAlloc.mcqMaxScore,
+          trueFalseMaxScore: scoreAlloc.trueFalseMaxScore,
+          allOrNothingTrueFalse: isSectionedExamConfig(examConfig),
+        }
       )
     : null;
 
@@ -280,6 +292,16 @@ export default function StudentExamResultPage() {
     gradingDetails?.essayItems && gradingDetails.essayItems.length > 0
       ? gradingDetails.essayItems
       : (provisionalAi?.items ?? []);
+  const sectionUnderstanding = quizData?.sectionUnderstanding ?? null;
+  const vivaFlags = quizData?.vivaFlags ?? [];
+  const overallUnderstandingPct =
+    quizData?.vivaUnderstandingPct ?? sectionUnderstanding?.overall ?? null;
+  const hasSeparateObjectiveSplit =
+    scoreAlloc.mcqMaxScore != null || scoreAlloc.trueFalseMaxScore != null;
+  const mcqScoreVal = evalResult?.mcqScore ?? quizData?.mcqScore ?? 0;
+  const mcqMaxVal = scoreAlloc.mcqMaxScore ?? evalResult?.mcqMaxScore ?? 0;
+  const tfScoreVal = evalResult?.trueFalseScore ?? quizData?.trueFalseScore ?? 0;
+  const tfMaxVal = scoreAlloc.trueFalseMaxScore ?? evalResult?.trueFalseMaxScore ?? 0;
 
   return (
     <StudentShell>
@@ -338,14 +360,14 @@ export default function StudentExamResultPage() {
               </p>
               {evalResult && evalResult.totalQuestions > 0 && (
                 <p className="mt-1 text-[11.5px] text-[#50635D]">
-                  Đúng trọn vẹn {evalResult.correctCount}/
-                  {evalResult.totalQuestions} câu (Đã làm{" "}
-                  {evalResult.answeredCount}/{evalResult.totalQuestions})
+                  {hasSeparateObjectiveSplit
+                    ? `P1 TN: ${fmtPts(mcqScoreVal)}/${fmtPts(mcqMaxVal)}đ • P2 Đ/S: ${fmtPts(tfScoreVal)}/${fmtPts(tfMaxVal)}đ`
+                    : `Đúng trọn vẹn ${evalResult.correctCount}/${evalResult.totalQuestions} câu (Đã làm ${evalResult.answeredCount}/${evalResult.totalQuestions})`}
                 </p>
               )}
             </div>
 
-            {/* 2. Điểm vấn đáp */}
+            {/* 2. % Độ hiểu bài (Vấn đáp AI — tách biệt điểm làm bài gốc) */}
             <div
               className={`rounded-xl border p-4 ${
                 baseBreakdown.vivaStatus === "Đã chấm"
@@ -355,7 +377,7 @@ export default function StudentExamResultPage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <p className="text-xs font-bold text-[#374151]">
-                  Điểm vấn đáp
+                  {vivaMax > 0 ? "Điểm vấn đáp" : "% Độ hiểu bài (Vấn đáp AI)"}
                 </p>
                 <StatusBadge
                   status={baseBreakdown.vivaStatus}
@@ -363,24 +385,30 @@ export default function StudentExamResultPage() {
                   isLoading={isComputingAi && vivaScore == null}
                 />
               </div>
-              <p
-                className={`mt-2 text-2xl font-extrabold tracking-tight ${
-                  baseBreakdown.vivaStatus === "Đã chấm"
-                    ? "text-[#15803D]"
-                    : "text-[#1D4ED8]"
-                }`}
-              >
-                {vivaScore != null ? fmtPts(vivaScore) : "--"}{" "}
-                <span className="text-sm font-bold text-[#50635D]">
-                  / {fmtPts(vivaMax)}đ
-                </span>
-              </p>
+              {vivaMax > 0 ? (
+                <p
+                  className={`mt-2 text-2xl font-extrabold tracking-tight ${
+                    baseBreakdown.vivaStatus === "Đã chấm"
+                      ? "text-[#15803D]"
+                      : "text-[#1D4ED8]"
+                  }`}
+                >
+                  {vivaScore != null ? fmtPts(vivaScore) : "--"}{" "}
+                  <span className="text-sm font-bold text-[#50635D]">
+                    / {fmtPts(vivaMax)}đ
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-2 text-2xl font-extrabold tracking-tight text-[#1D4ED8]">
+                  {overallUnderstandingPct != null ? `${overallUnderstandingPct}%` : "--"}
+                </p>
+              )}
               <p className="mt-1 text-[11.5px] text-[#50635D]">
-                {quizData?.vivaUnderstandingPct != null
-                  ? `Mức hiểu bản chất: ${quizData.vivaUnderstandingPct}%`
-                  : vivaMax > 0
-                    ? "Vấn đáp AI 2 phần"
-                    : "Không tính điểm phần này"}
+                {vivaMax > 0
+                  ? overallUnderstandingPct != null
+                    ? `Mức hiểu bản chất: ${overallUnderstandingPct}%`
+                    : "Vấn đáp AI"
+                  : "Tách biệt hoàn toàn, không trừ điểm làm bài gốc"}
               </p>
             </div>
 
@@ -422,16 +450,16 @@ export default function StudentExamResultPage() {
             </div>
           </div>
 
-          {/* Tổng điểm */}
+          {/* Tổng điểm làm bài gốc + Phân rã % Độ hiểu bài & Cờ cảnh báo */}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#B7D8BA] bg-[#EDF6ED] px-5 py-4">
             <div>
               <p className="text-sm font-extrabold text-[#111827]">
-                Tổng điểm bài thi
+                Điểm làm bài gốc (thang {fmtPts(totalMax)}đ)
               </p>
               <p className="mt-0.5 text-xs text-[#50635D]">
-                = Điểm trắc nghiệm ({fmtPts(objectiveScore)}đ) + Điểm vấn đáp (
-                {vivaScore != null ? `${fmtPts(vivaScore)}đ` : "--"}) + Điểm tự
-                luận ({essayScore != null ? `${fmtPts(essayScore)}đ` : "--"})
+                {hasSeparateObjectiveSplit
+                  ? `= P1 Trắc nghiệm (${fmtPts(mcqScoreVal)}/${fmtPts(mcqMaxVal)}đ) + P2 Đúng/Sai (${fmtPts(tfScoreVal)}/${fmtPts(tfMaxVal)}đ)${essayMax > 0 ? ` + P3 Tự luận (${essayScore != null ? `${fmtPts(essayScore)}đ` : "--"})` : ""}${vivaMax > 0 ? ` + Vấn đáp (${vivaScore != null ? `${fmtPts(vivaScore)}đ` : "--"})` : ""}`
+                  : `= Điểm trắc nghiệm (${fmtPts(objectiveScore)}đ) + Điểm vấn đáp (${vivaScore != null ? `${fmtPts(vivaScore)}đ` : "--"}) + Điểm tự luận (${essayScore != null ? `${fmtPts(essayScore)}đ` : "--"})`}
               </p>
             </div>
 
@@ -441,13 +469,69 @@ export default function StudentExamResultPage() {
                 isLoading={isComputingAi && totalScore == null}
               />
               <p className="text-3xl font-extrabold tracking-tight text-[#1B3B2E]">
-                {totalScore != null ? fmtPts(totalScore) : "--"}{" "}
+                {totalScore != null ? fmtPts(totalScore) : fmtPts(objectiveScore)}{" "}
                 <span className="text-base font-bold text-[#50635D]">
                   / {fmtPts(totalMax)}đ
                 </span>
               </p>
             </div>
           </div>
+
+          {(sectionUnderstanding || vivaFlags.length > 0) && (
+            <div className="mt-4 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-extrabold tracking-wider text-[#1E3A8A] uppercase">
+                  Chỉ số % Độ hiểu bài theo từng phần (tách biệt điểm gốc)
+                </p>
+                {overallUnderstandingPct != null && (
+                  <span className="rounded-full bg-[#1D4ED8] px-3 py-0.5 text-xs font-extrabold text-white">
+                    Tổng thể: {overallUnderstandingPct}%
+                  </span>
+                )}
+              </div>
+              {sectionUnderstanding && (
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  {sectionUnderstanding.mcq != null && (
+                    <div className="rounded-lg border border-[#DBEAFE] bg-white px-3 py-2 text-xs">
+                      <span className="font-semibold text-[#50635D]">Phần I · Trắc nghiệm:</span>{" "}
+                      <strong className="text-[#1D4ED8]">{sectionUnderstanding.mcq}%</strong>
+                    </div>
+                  )}
+                  {sectionUnderstanding.true_false != null && (
+                    <div className="rounded-lg border border-[#DBEAFE] bg-white px-3 py-2 text-xs">
+                      <span className="font-semibold text-[#50635D]">Phần II · Đúng/Sai:</span>{" "}
+                      <strong className="text-[#1D4ED8]">{sectionUnderstanding.true_false}%</strong>
+                    </div>
+                  )}
+                  {sectionUnderstanding.essay != null && (
+                    <div className="rounded-lg border border-[#DBEAFE] bg-white px-3 py-2 text-xs">
+                      <span className="font-semibold text-[#50635D]">Phần III · Tự luận:</span>{" "}
+                      <strong className="text-[#1D4ED8]">{sectionUnderstanding.essay}%</strong>
+                    </div>
+                  )}
+                </div>
+              )}
+              {vivaFlags.length > 0 && (
+                <div className="mt-3 space-y-1.5">
+                  <p className="text-[11px] font-bold text-[#92400E]">
+                    Cờ chẩn đoán gửi Giảng viên ({vivaFlags.length}):
+                  </p>
+                  {vivaFlags.map((flag, idx) => (
+                    <div
+                      key={`${flag.itemId}-${flag.code}-${idx}`}
+                      className={`rounded-lg border px-3 py-1.5 text-xs ${
+                        flag.severity === "high"
+                          ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+                          : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                      }`}
+                    >
+                      {flag.messageVi}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {quizData?.interviewCompleted && (
             <div className="mt-4 flex justify-end">

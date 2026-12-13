@@ -4,6 +4,7 @@ import type {
   EssayGradeItem,
   EssayQuestion,
   EssaySubmissionItem,
+  EssaySympyGradeSummary,
 } from "@/lib/models/exam";
 import {
   applyEqualPointsToEssays,
@@ -15,9 +16,10 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 interface GradeRequestBody {
-  /** Không gửi lên Gemini (chỉ giữ tùy chọn để tương thích ngược client cũ) */
+  /** Không gửi lên AI (chỉ giữ tùy chọn để tương thích ngược client cũ) */
   studentName?: string;
   assignmentTitle: string;
+  subject?: "calculus_1" | "linear_algebra";
   objectiveScore: number;
   objectiveMaxScore: number;
   vivaMaxScore: number;
@@ -27,6 +29,129 @@ interface GradeRequestBody {
   essayAnswers: EssaySubmissionItem[];
   vivaRecords: InterviewQuestionRecord[];
   vivaUnderstandingPct?: number | null;
+}
+
+function inferSubject(title: string, explicit?: string): "calculus_1" | "linear_algebra" {
+  if (explicit === "linear_algebra") return "linear_algebra";
+  const lower = (title ?? "").toLowerCase();
+  if (
+    lower.includes("đại số") ||
+    lower.includes("ma trận") ||
+    lower.includes("tuyến tính") ||
+    lower.includes("linear")
+  ) {
+    return "linear_algebra";
+  }
+  return "calculus_1";
+}
+
+async function gradeEssayWithFastApiSympy(params: {
+  eq: EssayQuestion;
+  studentSolutionText: string;
+  subject: "calculus_1" | "linear_algebra";
+}): Promise<EssaySympyGradeSummary | null> {
+  const url = process.env.AI_SERVICE_URL?.trim();
+  const key = process.env.AI_SERVICE_KEY?.trim();
+  if (!url || !key) return null;
+
+  const cleanedSolution = scrubPiiForAi(params.studentSolutionText).trim();
+  if (!cleanedSolution) {
+    return {
+      questionNumber: params.eq.number,
+      suggestedScore: 0,
+      maxPoints: params.eq.maxPoints,
+      understandingPct: 0,
+      sympyVerdict: "verified_incorrect",
+      stepGaps: ["Chưa có bài làm tự luận"],
+      feedbackVi: "Sinh viên chưa nộp nội dung lời giải tự luận.",
+      recommendedVivaPrompt:
+        "Em chưa trình bày lời giải câu tự luận này. Hãy nêu hướng tiếp cận hoặc công thức cần dùng đầu tiên.",
+      extractedFinalSympy: null,
+      graderMode: "sympy_deterministic",
+    };
+  }
+
+  const rubricSteps = params.eq.rubricHint?.trim()
+    ? [
+        {
+          step_id: "rubric_1",
+          description: scrubPiiForAi(params.eq.rubricHint.trim()).slice(0, 1000),
+          max_score: params.eq.maxPoints,
+        },
+      ]
+    : [];
+
+  try {
+    const res = await fetch(`${url.replace(/\/+$/, "")}/v1/essay/grade-sympy`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-AI-Service-Key": key,
+      },
+      signal: AbortSignal.timeout(18_000),
+      body: JSON.stringify({
+        subject: params.subject,
+        question_text: scrubPiiForAi(params.eq.question).slice(0, 4000),
+        expected_answer_sympy: (params.eq.expectedAnswerSympy ?? "").slice(0, 1000),
+        rubric_steps: rubricSteps,
+        student_solution_text: cleanedSolution.slice(0, 12000),
+        max_points: params.eq.maxPoints,
+        ...(params.eq.verifyType ? { verify_type: params.eq.verifyType } : {}),
+      }),
+      cache: "no-store",
+    });
+
+    if (!res.ok) return null;
+    const envelope = (await res.json()) as {
+      ok?: boolean;
+      data?: Record<string, unknown>;
+    };
+    const data = envelope?.ok && envelope?.data ? envelope.data : null;
+    if (!data || typeof data.sympy_verdict !== "string") return null;
+
+    const verdict: EssaySympyGradeSummary["sympyVerdict"] =
+      data.sympy_verdict === "verified_correct" ||
+      data.sympy_verdict === "verified_incorrect"
+        ? data.sympy_verdict
+        : "unverifiable";
+    const rawScore = Number(data.suggested_score);
+    const suggestedScore = Number.isFinite(rawScore)
+      ? roundScore(rawScore, params.eq.maxPoints)
+      : null;
+    const rawPct = Number(data.understanding_pct);
+    const understandingPct = Number.isFinite(rawPct)
+      ? Math.max(0, Math.min(100, Math.round(rawPct)))
+      : null;
+    const stepGaps = Array.isArray(data.step_gaps)
+      ? data.step_gaps.map((g) => String(g ?? "").trim()).filter(Boolean)
+      : [];
+
+    return {
+      questionNumber: params.eq.number,
+      suggestedScore,
+      maxPoints: params.eq.maxPoints,
+      understandingPct,
+      sympyVerdict: verdict,
+      stepGaps,
+      feedbackVi: String(
+        data.feedback_vi || "Đã kiểm tra lời giải bằng SymPy."
+      ).slice(0, 1500),
+      recommendedVivaPrompt: String(
+        data.recommended_viva_prompt ||
+          "Hãy giải thích bước biến đổi quan trọng nhất trong lời giải tự luận của em và điều kiện áp dụng."
+      ).slice(0, 1200),
+      extractedFinalSympy:
+        typeof data.extracted_final_sympy === "string"
+          ? data.extracted_final_sympy
+          : null,
+      graderMode:
+        typeof data.grader_mode === "string"
+          ? data.grader_mode
+          : "sympy_deterministic",
+    };
+  } catch {
+    return null;
+  }
 }
 
 function scrubPiiForAi(text: string): string {
@@ -266,16 +391,113 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as GradeRequestBody;
     const fallback = buildFallbackGrade(body);
+    const scaledEssays =
+      body.essayMaxScore > 0
+        ? applyEqualPointsToEssays(body.essayQuestions ?? [], body.essayMaxScore)
+        : (body.essayQuestions ?? []);
+    const subject = inferSubject(body.assignmentTitle, body.subject);
+
+    // 1. Call FastAPI POST /v1/essay/grade-sympy first for each essay item (PII scrubbed)
+    const sympyResultsMap: Record<string, EssaySympyGradeSummary> = {};
+    let sympyVerifiedCount = 0;
+
+    if (scaledEssays.length > 0 && process.env.AI_SERVICE_URL && process.env.AI_SERVICE_KEY) {
+      const sympyEntries = await Promise.all(
+        scaledEssays.map(async (eq) => {
+          const ans = (body.essayAnswers ?? []).find(
+            (a) => a.questionNumber === eq.number
+          );
+          const text = (ans?.ocrText ?? "").trim();
+          const res = await gradeEssayWithFastApiSympy({
+            eq,
+            studentSolutionText: text,
+            subject,
+          });
+          return [eq.number, res] as const;
+        })
+      );
+      for (const [qNum, res] of sympyEntries) {
+        if (res) {
+          sympyResultsMap[String(qNum)] = res;
+          if (res.sympyVerdict !== "unverifiable" || res.suggestedScore != null) {
+            sympyVerifiedCount += 1;
+          }
+        }
+      }
+    }
+
+    const applySympyOverlay = (items: EssayGradeItem[]): EssayGradeItem[] =>
+      items.map((it) => {
+        const sym = sympyResultsMap[String(it.questionNumber)];
+        if (sym) {
+          const score =
+            sym.suggestedScore != null
+              ? roundScore(sym.suggestedScore, it.maxPoints)
+              : it.aiSuggestedScore;
+          return {
+            ...it,
+            aiSuggestedScore: score,
+            lecturerScore: score,
+            aiRationale: sym.feedbackVi.startsWith("Lý do AI:")
+              ? sym.feedbackVi
+              : `Lý do AI (SymPy): ${sym.feedbackVi}`,
+            sympyVerdict: sym.sympyVerdict,
+            stepGaps: sym.stepGaps,
+            understandingPct: sym.understandingPct,
+            recommendedVivaPrompt: sym.recommendedVivaPrompt,
+            graderMode: sym.graderMode,
+          };
+        }
+        // Populate structured defaults even when SymPy unavailable so Part 3 Viva always has clean metadata
+        const pct =
+          it.maxPoints > 0
+            ? Math.round((it.aiSuggestedScore / it.maxPoints) * 100)
+            : null;
+        const inferredVerdict: EssaySympyGradeSummary["sympyVerdict"] =
+          pct != null && pct >= 85
+            ? "verified_correct"
+            : pct != null && pct < 50
+              ? "verified_incorrect"
+              : "unverifiable";
+        const inferredGaps =
+          inferredVerdict === "verified_incorrect" || (pct != null && pct < 80)
+            ? [it.aiRationale.replace(/^Lý do AI:\s*/i, "").slice(0, 140)]
+            : [];
+        const fallbackPrompt =
+          inferredGaps.length > 0
+            ? `Trong bài tự luận của em có điểm cần làm rõ (${inferredGaps[0]}). Hãy giải thích bước biến đổi này và điều kiện áp dụng.`
+            : "Hãy giải thích bước biến đổi quan trọng nhất trong lời giải tự luận của em và điều kiện áp dụng.";
+        sympyResultsMap[String(it.questionNumber)] = {
+          questionNumber: it.questionNumber,
+          suggestedScore: it.aiSuggestedScore,
+          maxPoints: it.maxPoints,
+          understandingPct: pct,
+          sympyVerdict: inferredVerdict,
+          stepGaps: inferredGaps,
+          feedbackVi: it.aiRationale,
+          recommendedVivaPrompt: fallbackPrompt,
+          graderMode: "rubric_fallback",
+        };
+        return {
+          ...it,
+          sympyVerdict: inferredVerdict,
+          stepGaps: inferredGaps,
+          understandingPct: pct,
+          recommendedVivaPrompt: fallbackPrompt,
+          graderMode: "rubric_fallback",
+        };
+      });
+
+    // 2. If Gemini is available and needed (viva scoring or unverifiable essays), run Gemini and merge with SymPy
+    const needsGeminiForEssays = scaledEssays.some((eq) => {
+      const s = sympyResultsMap[String(eq.number)];
+      return !s || s.sympyVerdict === "unverifiable";
+    });
 
     if (
       GEMINI_API_KEY &&
-      (body.essayQuestions.length > 0 || body.vivaMaxScore > 0)
+      (needsGeminiForEssays || body.vivaMaxScore > 0)
     ) {
-      const scaledEssays =
-        body.essayMaxScore > 0
-          ? applyEqualPointsToEssays(body.essayQuestions, body.essayMaxScore)
-          : body.essayQuestions;
-
       const essayBlock = scaledEssays
         .map((eq) => {
           const ans = body.essayAnswers.find(
@@ -351,7 +573,7 @@ Trả về JSON:
               overallFeedback?: string;
             };
 
-            const mergedItems: EssayGradeItem[] = fallback.items.map((fb) => {
+            const geminiMerged: EssayGradeItem[] = fallback.items.map((fb) => {
               const hit = parsed.items?.find(
                 (it) => it.questionNumber === fb.questionNumber
               );
@@ -367,20 +589,22 @@ Trả về JSON:
               };
             });
 
+            const finalItems = applySympyOverlay(geminiMerged);
             const vivaSc =
               typeof parsed.aiSuggestedVivaScore === "number"
                 ? roundScore(parsed.aiSuggestedVivaScore, body.vivaMaxScore)
                 : fallback.aiSuggestedVivaScore;
 
             return NextResponse.json({
-              provider: "gemini",
+              provider: sympyVerifiedCount > 0 ? "sympy+gemini" : "gemini",
               aiSuggestedVivaScore: vivaSc,
               vivaAiRationale: parsed.vivaAiRationale
                 ? parsed.vivaAiRationale.startsWith("Lý do AI:")
                   ? parsed.vivaAiRationale
                   : `Lý do AI: ${parsed.vivaAiRationale}`
                 : fallback.vivaAiRationale,
-              items: mergedItems,
+              items: finalItems,
+              essaySympyResults: sympyResultsMap,
               overallFeedback:
                 parsed.overallFeedback || fallback.overallFeedback,
             });
@@ -391,12 +615,27 @@ Trả về JSON:
       }
     }
 
+    if (sympyVerifiedCount > 0) {
+      const finalItems = applySympyOverlay(fallback.items);
+      return NextResponse.json({
+        provider: "fastapi_sympy",
+        aiSuggestedVivaScore: fallback.aiSuggestedVivaScore,
+        vivaAiRationale: fallback.vivaAiRationale,
+        items: finalItems,
+        essaySympyResults: sympyResultsMap,
+        overallFeedback: fallback.overallFeedback,
+      });
+    }
+
     if (process.env.METHUS_DEMO_AI !== "true") {
       return NextResponse.json({ error: "Chưa có điểm gợi ý. Bài làm sẽ chờ giảng viên chấm." }, { status: 503 });
     }
+    const finalFallbackItems = applySympyOverlay(fallback.items);
     return NextResponse.json({
       provider: "methus_rubric_engine",
       ...fallback,
+      items: finalFallbackItems,
+      essaySympyResults: sympyResultsMap,
     });
   } catch (error) {
     return NextResponse.json(
