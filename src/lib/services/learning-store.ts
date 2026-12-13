@@ -92,9 +92,21 @@ async function ensurePrivateBucket(): Promise<boolean> {
   return ok;
 }
 
+function isStorageNotFoundError(error: {
+  message?: string | null;
+  statusCode?: string | number | null;
+  status?: number | null;
+} | null): boolean {
+  if (!error) return false;
+  if (String(error.statusCode ?? "") === "404" || error.status === 404) return true;
+  const msg = String(error.message ?? "").toLowerCase();
+  return msg.includes("not found") || msg.includes("object not found") || msg.includes("no such");
+}
+
 /**
  * Load persisted B05 learning state strictly for the given authenticated studentId.
  * Automatically cascades: SQL table (if migrated) -> Private Supabase Storage -> Memory fallback.
+ * Fails closed (throws) on transient SQL/Storage read errors so callers never overwrite saved state.
  */
 export async function loadStudentLearningState(studentId: string): Promise<{
   state: StudentLearningState;
@@ -109,46 +121,41 @@ export async function loadStudentLearningState(studentId: string): Promise<{
   }
 
   // Tier 1: Optional SQL table
-  try {
-    const sqlRes = await service
-      .from("methus_student_learning_state")
-      .select("state")
-      .eq("student_id", studentId)
-      .maybeSingle();
-    if (!sqlRes.error) {
-      return {
-        state: normalizeState(sqlRes.data?.state),
-        storageMode: "sql",
-      };
-    }
-    if (!isMissingTableError(sqlRes.error)) {
-      // Fall through cleanly to storage fallback rather than throwing 500
-    }
-  } catch {
-    // Fall through cleanly
+  const sqlRes = await service
+    .from("methus_student_learning_state")
+    .select("state")
+    .eq("student_id", studentId)
+    .maybeSingle();
+  if (!sqlRes.error) {
+    return {
+      state: normalizeState(sqlRes.data?.state),
+      storageMode: "sql",
+    };
+  }
+  if (!isMissingTableError(sqlRes.error)) {
+    throw new Error(`Không thể đọc dữ liệu học tập từ cơ sở dữ liệu (${sqlRes.error.code ?? "SQL_ERR"}).`);
   }
 
-  // Tier 2: Private Supabase Storage bucket (works on current production schema with zero SQL migration)
-  try {
-    const ready = await ensurePrivateBucket();
-    if (ready) {
-      const path = `state/${studentId}.json`;
-      const { data, error } = await service.storage.from(PRIVATE_BUCKET).download(path);
-      if (!error && data) {
-        const text = await data.text();
-        return {
-          state: normalizeState(JSON.parse(text)),
-          storageMode: "storage",
-        };
-      }
-      // Missing file for new user is normal -> return clean empty state with "storage" mode
+  // Tier 2: Private Supabase Storage bucket (when SQL migration has not been applied yet)
+  const ready = await ensurePrivateBucket();
+  if (ready) {
+    const path = `state/${studentId}.json`;
+    const { data, error } = await service.storage.from(PRIVATE_BUCKET).download(path);
+    if (!error && data) {
+      const text = await data.text();
       return {
-        state: createEmptyLearningState(),
+        state: normalizeState(JSON.parse(text)),
         storageMode: "storage",
       };
     }
-  } catch {
-    // Fall through cleanly
+    if (error && !isStorageNotFoundError(error as { message?: string | null; statusCode?: string | number | null; status?: number | null })) {
+      throw new Error("Không thể đọc dữ liệu học tập từ kho lưu trữ.");
+    }
+    // Missing file for new user is normal -> return clean empty state with "storage" mode
+    return {
+      state: createEmptyLearningState(),
+      storageMode: "storage",
+    };
   }
 
   return {
@@ -168,10 +175,12 @@ export async function saveStudentLearningState(
     ...normalizeState(state),
     updatedAt: new Date().toISOString(),
   };
-  memoryStates.set(studentId, stamped);
 
   const service = getServiceClient();
-  if (!service) return "memory_fallback";
+  if (!service) {
+    memoryStates.set(studentId, stamped);
+    return "memory_fallback";
+  }
 
   // Tier 1: Optional SQL table
   try {
@@ -187,10 +196,12 @@ export async function saveStudentLearningState(
       );
     if (!error) return "sql";
     if (!isMissingTableError(error)) {
-      // Fall through cleanly to private storage
+      throw new Error(`Không thể lưu dữ liệu học tập vào cơ sở dữ liệu (${error.code ?? "SQL_ERR"}).`);
     }
-  } catch {
-    // Fall through cleanly
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith("Không thể lưu")) {
+      throw err;
+    }
   }
 
   // Tier 2: Private Supabase Storage bucket
@@ -207,9 +218,10 @@ export async function saveStudentLearningState(
       if (!error) return "storage";
     }
   } catch {
-    // Fall through cleanly
+    // Fall through cleanly to memory fallback only when Storage is unavailable
   }
 
+  memoryStates.set(studentId, stamped);
   return "memory_fallback";
 }
 
@@ -224,10 +236,12 @@ export async function saveComprehensivePrivateKeys(params: {
   keys: Record<string, PrivateComprehensiveKey>;
 }): Promise<LearningStorageMode> {
   const memKey = `${params.studentId}:${params.attemptId}`;
-  memoryPrivateKeys.set(memKey, params.keys);
 
   const service = getServiceClient();
-  if (!service) return "memory_fallback";
+  if (!service) {
+    memoryPrivateKeys.set(memKey, params.keys);
+    return "memory_fallback";
+  }
 
   // Tier 1: Optional SQL table (service_role only, RLS enabled with zero client policies)
   try {
@@ -270,6 +284,7 @@ export async function saveComprehensivePrivateKeys(params: {
     // Fall through cleanly
   }
 
+  memoryPrivateKeys.set(memKey, params.keys);
   return "memory_fallback";
 }
 
