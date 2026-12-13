@@ -37,6 +37,9 @@ const {
   computeClassroomSectionOutcome,
   getTrueFalseWrongSubItems,
 } = await import("../src/lib/services/classroom-viva.ts");
+const { callGroqChatJson, isGroqConfigured } = await import(
+  "../src/lib/services/groq-fallback.ts"
+);
 
 function makeMcqQuestions(count, focusNums = []) {
   const focusSet = new Set(focusNums);
@@ -515,4 +518,61 @@ test("SA-6 audit regressions: section locks, zero answer-key leak, tier1 prompt,
     );
   }
 });
+
+test("Groq fallback reads GROQ_API_KEY from env (zero hardcoded keys), returns null unconfigured, strips fences, and is wired into all 3 /api/ai/* routes", async (t) => {
+  const groqSrc = fs.readFileSync(
+    path.resolve("src/lib/services/groq-fallback.ts"),
+    "utf8"
+  );
+  assert.ok(groqSrc.includes("process.env.GROQ_API_KEY"));
+  assert.ok(!/gsk_[A-Za-z0-9]{20,}/.test(groqSrc), "Must never hardcode Groq API key");
+
+  for (const relPath of [
+    "src/app/api/ai/grade/route.ts",
+    "src/app/api/ai/van_dap_ai/route.ts",
+    "src/app/api/ai/ocr/route.ts",
+  ]) {
+    const routeSrc = fs.readFileSync(path.resolve(relPath), "utf8");
+    assert.ok(
+      routeSrc.includes("callGroqChatJson"),
+      `Missing callGroqChatJson wiring in ${relPath}`
+    );
+  }
+
+  const origKey = process.env.GROQ_API_KEY;
+  t.after(() => {
+    if (origKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = origKey;
+  });
+
+  // Unconfigured -> returns false / null cleanly without throwing
+  delete process.env.GROQ_API_KEY;
+  assert.equal(isGroqConfigured(), false);
+  const unconf = await callGroqChatJson({
+    systemPrompt: "JSON only",
+    userPrompt: "test",
+  });
+  assert.equal(unconf, null);
+
+  // Configured + markdown-fenced JSON response -> strips fences & parses cleanly
+  process.env.GROQ_API_KEY = "test-groq-key";
+  assert.equal(isGroqConfigured(), true);
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+    const parsedBody = JSON.parse(opts.body);
+    assert.equal(parsedBody.response_format.type, "json_object");
+    return Response.json({
+      choices: [
+        { message: { content: "```json\n{\"ok\":true,\"score\":8.5}\n```" } },
+      ],
+    });
+  });
+
+  const parsed = await callGroqChatJson({
+    systemPrompt: "JSON only",
+    userPrompt: "grade",
+  });
+  assert.deepEqual(parsed, { ok: true, score: 8.5 });
+});
+
 

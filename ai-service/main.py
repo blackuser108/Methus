@@ -117,6 +117,8 @@ def health():
             "version": VERSION,
             "gemini_configured": bool(s.gemini_api_keys),
             "gemini_model": s.gemini_model,
+            "groq_configured": bool(s.groq_api_keys),
+            "groq_model": s.groq_model,
         },
         "error": None,
         # A01 compatibility (flat fields)

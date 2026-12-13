@@ -52,20 +52,30 @@ class Settings:
     ocr_confidence_threshold: float
     sympy_timeout_sec: float
     sympy_isolation_mode: str
+    groq_api_keys: tuple[str, ...] = ()
+    groq_model: str = "llama-3.3-70b-versatile"
+    groq_vision_model: str = "meta-llama/llama-4-scout-17b-16e-instruct"
+    groq_timeout_sec: float = 30.0
 
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"
 
 
-def get_settings() -> Settings:
-    load_dotenv_once()
+def _parse_keys(*env_names: str) -> tuple[str, ...]:
     keys: list[str] = []
-    for raw in (os.getenv("GEMINI_API_KEY", ""), os.getenv("GEMINI_API_KEYS", "")):
-        for k in raw.split(","):
+    for name in env_names:
+        for k in os.getenv(name, "").split(","):
             k = k.strip().strip('"').strip("'")
             if k and k not in keys:
                 keys.append(k)
+    return tuple(keys)
+
+
+def get_settings() -> Settings:
+    load_dotenv_once()
+    gemini_keys = _parse_keys("GEMINI_API_KEY", "GEMINI_API_KEYS")
+    groq_keys = _parse_keys("GROQ_API_KEY", "GROQ_API_KEYS")
 
     app_env = os.getenv("APP_ENV", "development").strip().lower()
     service_key = os.getenv("AI_SERVICE_KEY") or None
@@ -80,7 +90,7 @@ def get_settings() -> Settings:
     return Settings(
         app_env=app_env,
         ai_service_key=service_key,
-        gemini_api_keys=tuple(keys),
+        gemini_api_keys=gemini_keys,
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
         gemini_timeout_sec=_float("GEMINI_TIMEOUT_SEC", 45.0),
         image_max_bytes=int(_float("IMAGE_MAX_BYTES", 8 * 1024 * 1024)),
@@ -91,4 +101,9 @@ def get_settings() -> Settings:
         ocr_confidence_threshold=_float("OCR_CONFIDENCE_THRESHOLD", 0.85),
         sympy_timeout_sec=_float("SYMPY_TIMEOUT_SEC", 6.0),
         sympy_isolation_mode=os.getenv("SYMPY_ISOLATION", "process").strip().lower() or "process",
+        groq_api_keys=groq_keys,
+        groq_model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip() or "llama-3.3-70b-versatile",
+        groq_vision_model=os.getenv("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct").strip()
+        or "meta-llama/llama-4-scout-17b-16e-instruct",
+        groq_timeout_sec=_float("GROQ_TIMEOUT_SEC", 30.0),
     )

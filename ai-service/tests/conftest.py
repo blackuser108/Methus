@@ -7,6 +7,8 @@ os.environ["METHUS_DISABLE_DOTENV"] = "1"
 os.environ["AI_SERVICE_KEY"] = "test-key"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["GEMINI_API_KEYS"] = ""
+os.environ["GROQ_API_KEY"] = ""
+os.environ["GROQ_API_KEYS"] = ""
 os.environ.pop("APP_ENV", None)
 
 ROOT = Path(__file__).resolve().parents[1]

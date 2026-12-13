@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import threading
@@ -268,16 +269,49 @@ KHÔNG tiết lộ đáp án chuẩn, số kết quả đúng hay biểu thức 
 Trả về JSON: rubric_ratio (0..1), feedback_vi (1-3 câu tiếng Việt), recommended_viva_prompt (1 câu hỏi vấn đáp bám đúng bước nhảy cóc/lỗi sai/điều kiện định lý), extra_step_gaps (snake_case ngắn nếu có thêm lỗ hổng)."""
 
 
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+
+def _parse_model_json(text: Optional[str], schema: Type[M]) -> M:
+    if not text:
+        raise ai_upstream_error("empty / blocked response")
+    try:
+        return schema.model_validate_json(text)
+    except ValidationError:
+        try:  # some models wrap JSON in markdown fences
+            cleaned = text.strip()
+            if cleaned.startswith("```"):
+                cleaned = cleaned.split("\n", 1)[-1] if "\n" in cleaned else cleaned.removeprefix("```json")
+                cleaned = cleaned.removesuffix("```").strip()
+            return schema.model_validate(json.loads(cleaned))
+        except Exception:
+            raise ai_upstream_error("invalid JSON from model") from None
+
+
 # --------------------------------------------------------------------------- client
 class GeminiClient:
-    def __init__(self, api_keys: tuple[str, ...], model: str, timeout_sec: float):
-        if not api_keys:
+    def __init__(
+        self,
+        api_keys: tuple[str, ...],
+        model: str,
+        timeout_sec: float,
+        groq_api_keys: tuple[str, ...] = (),
+        groq_model: str = "llama-3.3-70b-versatile",
+        groq_vision_model: str = "meta-llama/llama-4-scout-17b-16e-instruct",
+        groq_timeout_sec: float = 30.0,
+    ):
+        if not api_keys and not groq_api_keys:
             raise ValueError("no api keys")
         self.api_keys = api_keys
-        self.model = model
+        self.model = model if api_keys else groq_model
         self.timeout_sec = timeout_sec
+        self.groq_api_keys = groq_api_keys
+        self.groq_model = groq_model
+        self.groq_vision_model = groq_vision_model
+        self.groq_timeout_sec = groq_timeout_sec
         self._clients: dict[int, object] = {}
         self._next = 0
+        self._groq_next = 0
         self._lock = threading.Lock()
 
     def _client(self, idx: int):
@@ -298,7 +332,14 @@ class GeminiClient:
         n = len(self.api_keys)
         return [(start + i) % n for i in range(n)]
 
-    def _generate(
+    def _groq_order(self) -> list[int]:
+        with self._lock:
+            start = self._groq_next
+            self._groq_next = (self._groq_next + 1) % len(self.groq_api_keys)
+        n = len(self.groq_api_keys)
+        return [(start + i) % n for i in range(n)]
+
+    def _generate_gemini(
         self,
         contents: list,
         schema: Type[M],
@@ -344,28 +385,133 @@ class GeminiClient:
                 last_exc = ai_upstream_error(f"network {type(exc).__name__}")
                 continue
 
-            text = getattr(resp, "text", None)
-            if not text:
-                raise ai_upstream_error("empty / blocked response")
-            try:
-                return schema.model_validate_json(text)
-            except ValidationError:
-                try:  # some models wrap JSON in fences
-                    cleaned = text.strip().removeprefix("```json").removesuffix("```").strip()
-                    return schema.model_validate(json.loads(cleaned))
-                except Exception:
-                    raise ai_upstream_error("invalid JSON from model") from None
+            return _parse_model_json(getattr(resp, "text", None), schema)
         raise last_exc or ai_upstream_error("no usable key")
+
+    def _generate_groq(
+        self,
+        prompt_text: str,
+        schema: Type[M],
+        temperature: float,
+        max_output_tokens: Optional[int] = None,
+        image_bytes: Optional[bytes] = None,
+        image_mime: Optional[str] = None,
+    ) -> M:
+        schema_hint = json.dumps(schema.model_json_schema(), ensure_ascii=False)
+        system_msg = (
+            f"{SYSTEM_INSTRUCTION}\n\n"
+            f"Trả về MỘT đối tượng JSON hợp lệ khớp chính xác JSON Schema sau:\n{schema_hint}"
+        )
+        if image_bytes is not None:
+            model = self.groq_vision_model
+            b64 = base64.b64encode(image_bytes).decode("ascii")
+            mime = image_mime or "image/jpeg"
+            user_content: object = [
+                {"type": "text", "text": prompt_text},
+                {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
+            ]
+        else:
+            model = self.groq_model
+            user_content = prompt_text
+
+        body: dict = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_msg},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": temperature,
+            "response_format": {"type": "json_object"},
+        }
+        if max_output_tokens is not None:
+            body["max_tokens"] = max_output_tokens
+
+        last_exc: Optional[ServiceError] = None
+        for idx in self._groq_order():
+            try:
+                resp = httpx.post(
+                    GROQ_API_URL,
+                    headers={
+                        "Authorization": f"Bearer {self.groq_api_keys[idx]}",
+                        "Content-Type": "application/json",
+                    },
+                    json=body,
+                    timeout=self.groq_timeout_sec,
+                )
+            except (httpx.TimeoutException, TimeoutError):
+                raise ai_timeout() from None
+            except httpx.HTTPError as exc:
+                last_exc = ai_upstream_error(f"groq network {type(exc).__name__}")
+                continue
+
+            code = resp.status_code
+            if code == 429:
+                log.warning("Groq API 429 key#%s", idx)
+                last_exc = ai_rate_limited()
+                continue
+            if code in (401, 403):
+                log.warning("Groq auth error code=%s key#%s", code, idx)
+                last_exc = ai_upstream_error(f"groq auth error {code}")
+                continue
+            if code in (408, 504):
+                raise ai_timeout()
+            if code >= 500:
+                log.warning("Groq upstream error code=%s key#%s", code, idx)
+                last_exc = ai_upstream_error(f"groq {code}")
+                continue
+            if code != 200:
+                raise ai_upstream_error(f"groq {code}")
+
+            try:
+                payload = resp.json()
+                text = payload["choices"][0]["message"]["content"]
+            except Exception:
+                raise ai_upstream_error("invalid response from groq") from None
+            return _parse_model_json(text, schema)
+        raise last_exc or ai_upstream_error("no usable groq key")
+
+    def _generate(
+        self,
+        contents: list,
+        schema: Type[M],
+        temperature: float,
+        max_output_tokens: Optional[int] = None,
+        image_bytes: Optional[bytes] = None,
+        image_mime: Optional[str] = None,
+    ) -> M:
+        prompt_text = "\n".join(c for c in contents if isinstance(c, str))
+        if self.api_keys:
+            try:
+                return self._generate_gemini(contents, schema, temperature, max_output_tokens)
+            except ServiceError as exc:
+                if not self.groq_api_keys:
+                    raise
+                log.warning("Gemini failed (%s); falling back to Groq", exc.code)
+        return self._generate_groq(
+            prompt_text,
+            schema,
+            temperature,
+            max_output_tokens=max_output_tokens,
+            image_bytes=image_bytes,
+            image_mime=image_mime,
+        )
 
     # ---------------------------------------------------------------- tasks
     def parse_solution_image(self, image_bytes: bytes, mime: str, problem_latex: str) -> OcrOut:
-        from google.genai import types
+        prompt = OCR_TASK.format(problem_latex=scrub_pii(problem_latex))
+        if self.api_keys:
+            from google.genai import types
 
-        contents = [
-            types.Part.from_bytes(data=image_bytes, mime_type=mime),
-            OCR_TASK.format(problem_latex=scrub_pii(problem_latex)),
-        ]
-        return self._generate(contents, OcrOut, temperature=0.0)
+            contents: list = [types.Part.from_bytes(data=image_bytes, mime_type=mime), prompt]
+        else:
+            contents = [prompt]
+        return self._generate(
+            contents,
+            OcrOut,
+            temperature=0.0,
+            image_bytes=image_bytes,
+            image_mime=mime,
+        )
 
     def generate_viva(self, problem_latex: str, steps: list[dict], verify_status: str,
                       topic: str, skill_ids: list[str], section_instructions: str = "") -> VivaOut:
@@ -437,12 +583,28 @@ _CACHE: dict[tuple, GeminiClient] = {}
 
 
 def get_gemini() -> Optional[GeminiClient]:
-    """Return a configured client, or None when no GEMINI_API_KEY(S) is set."""
+    """Return a configured client when Gemini and/or Groq API keys are set, else None."""
     s = get_settings()
-    if not s.gemini_api_keys:
+    if not s.gemini_api_keys and not s.groq_api_keys:
         return None
-    key = (s.gemini_api_keys, s.gemini_model, s.gemini_timeout_sec)
+    key = (
+        s.gemini_api_keys,
+        s.gemini_model,
+        s.gemini_timeout_sec,
+        s.groq_api_keys,
+        s.groq_model,
+        s.groq_vision_model,
+        s.groq_timeout_sec,
+    )
     if key not in _CACHE:
         _CACHE.clear()
-        _CACHE[key] = GeminiClient(s.gemini_api_keys, s.gemini_model, s.gemini_timeout_sec)
+        _CACHE[key] = GeminiClient(
+            s.gemini_api_keys,
+            s.gemini_model,
+            s.gemini_timeout_sec,
+            groq_api_keys=s.groq_api_keys,
+            groq_model=s.groq_model,
+            groq_vision_model=s.groq_vision_model,
+            groq_timeout_sec=s.groq_timeout_sec,
+        )
     return _CACHE[key]

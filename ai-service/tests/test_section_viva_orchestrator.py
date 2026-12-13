@@ -735,3 +735,181 @@ def test_orchestrate_100pct_correct_falls_back_when_gemini_returns_empty_or_inva
     assert len(d["selected_items"]) == 2
     assert {s["item_id"] for s in d["selected_items"]}.issubset({"c1", "c2", "c3"})
 
+
+# --------------------------------------------------------------------------- 4. Groq API fallback
+class _MockHttpResp:
+    def __init__(self, status_code: int, payload: dict):
+        self.status_code = status_code
+        self._payload = payload
+
+    def json(self):
+        return self._payload
+
+
+def test_groq_fallback_from_gemini_429_for_orchestrate_essay_and_ocr_vision(monkeypatch):
+    """Gemini 429 automatically falls back to Groq for OrchestrateOut, EssayGradeOut, and OcrOut (vision)."""
+    import json as _json
+    import gemini_client
+    from errors import ai_rate_limited
+    from gemini_client import GeminiClient, OcrOut
+
+    cli = GeminiClient(
+        api_keys=("gem-k1",),
+        model="gemini-3.5-flash-lite",
+        timeout_sec=10.0,
+        groq_api_keys=("groq-k1", "groq-k2"),
+        groq_model="llama-3.3-70b-versatile",
+        groq_vision_model="meta-llama/llama-4-scout-17b-16e-instruct",
+        groq_timeout_sec=10.0,
+    )
+    monkeypatch.setattr(cli, "_generate_gemini", lambda *a, **kw: (_ for _ in ()).throw(ai_rate_limited()))
+
+    calls: list[dict] = []
+
+    def _fake_post(url, headers=None, json=None, timeout=None):
+        calls.append({"url": url, "headers": headers, "json": json, "timeout": timeout})
+        # 1st call: test Groq key rotation on 429 -> 2nd key returns OrchestrateOut
+        if len(calls) == 1:
+            return _MockHttpResp(429, {"error": "rate_limit"})
+        if len(calls) == 2:
+            content = _json.dumps({
+                "selected": [
+                    {"item_id": "c1", "strategy": "similar_variant", "reason": "high_historical_error", "rationale_vi": "Xác minh hiểu."}
+                ]
+            })
+            return _MockHttpResp(200, {"choices": [{"message": {"content": content}}]})
+        if len(calls) == 3:
+            # EssayGradeOut wrapped in markdown fence
+            content = "```json\n" + _json.dumps({
+                "rubric_ratio": 0.85,
+                "feedback_vi": "Lập luận khá chặt chẽ.",
+                "recommended_viva_prompt": "Nêu điều kiện áp dụng quy tắc ở bước 2.",
+                "extra_step_gaps": [],
+            }) + "\n```"
+            return _MockHttpResp(200, {"choices": [{"message": {"content": content}}]})
+        # 4th call: Vision OCR
+        content = _json.dumps({
+            "image_quality": "ok",
+            "steps": [{"latex": r"x^2", "sympy_candidate": "x**2", "text_note": "Bước 1", "confidence": 0.92}],
+            "final_answer_latex": r"x^2",
+            "final_answer_sympy": "x**2",
+        })
+        return _MockHttpResp(200, {"choices": [{"message": {"content": content}}]})
+
+    monkeypatch.setattr(gemini_client.httpx, "post", _fake_post)
+
+    # 1) OrchestrateOut (with Groq key rotation after 429)
+    orch = cli.orchestrate_viva("mcq", 2, True, [{"item_id": "c1", "skill_count": 2}])
+    assert isinstance(orch, OrchestrateOut)
+    assert len(orch.selected) == 1 and orch.selected[0].item_id == "c1"
+    assert calls[0]["headers"]["Authorization"] != calls[1]["headers"]["Authorization"]
+    assert calls[1]["json"]["model"] == "llama-3.3-70b-versatile"
+
+    # 2) EssayGradeOut
+    essay = cli.grade_essay_sympy(
+        "calculus_1", "Tính đạo hàm", "2*x", [], "f'(x)=2*x", "verified_correct", []
+    )
+    assert isinstance(essay, EssayGradeOut)
+    assert essay.rubric_ratio == 0.85
+
+    # 3) OcrOut (vision model + base64 image_url)
+    ocr = cli.parse_solution_image(b"\x89PNG\r\nfake", "image/png", r"\int 2x dx")
+    assert isinstance(ocr, OcrOut)
+    assert ocr.image_quality == "ok" and ocr.final_answer_sympy == "x**2"
+    vision_call = calls[3]["json"]
+    assert vision_call["model"] == "meta-llama/llama-4-scout-17b-16e-instruct"
+    user_parts = vision_call["messages"][1]["content"]
+    assert isinstance(user_parts, list) and any(
+        p.get("type") == "image_url" and p["image_url"]["url"].startswith("data:image/png;base64,")
+        for p in user_parts
+    )
+
+
+def test_groq_only_mode_health_and_double_failure_deterministic_fallback(client, headers, monkeypatch):
+    """Groq-only mode works without GEMINI_API_KEY, /health reports groq status, and double-failure falls back cleanly."""
+    import json as _json
+    import gemini_client
+
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("GEMINI_API_KEYS", "")
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-test-only")
+    monkeypatch.setenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+    gemini_client._CACHE.clear()
+
+    h = client.get("/health")
+    assert h.status_code == 200
+    hd = h.json()["data"]
+    assert hd["gemini_configured"] is False
+    assert hd["groq_configured"] is True
+    assert hd["groq_model"] == "llama-3.3-70b-versatile"
+
+    cli = gemini_client.get_gemini()
+    assert cli is not None and cli.api_keys == () and cli.groq_api_keys == ("gsk-test-only",)
+
+    # Groq-only success on /v1/viva/orchestrate
+    monkeypatch.setattr(
+        gemini_client.httpx,
+        "post",
+        lambda *a, **kw: _MockHttpResp(200, {
+            "choices": [{"message": {"content": _json.dumps({
+                "selected": [{"item_id": "c2", "strategy": "probe_key_step", "reason": "verify_mastery", "rationale_vi": "Groq chọn."}]
+            })}}]
+        }),
+    )
+    r_ok = client.post(
+        "/v1/viva/orchestrate",
+        headers=headers,
+        json={
+            "section_type": "mcq",
+            "bank_scope": "shared",
+            "serious_sample_count": 0,
+            "max_extra_questions": 2,
+            "items": [_item("c1", student_correct=True), _item("c2", student_correct=True)],
+        },
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["data"]["orchestrator_mode"] == "gemini_hybrid"
+    assert [s["item_id"] for s in r_ok.json()["data"]["selected_items"]] == ["c2"]
+
+    # Double failure (Gemini + Groq both fail) -> deterministic fallback on orchestrate & essay grader
+    monkeypatch.setenv("GEMINI_API_KEY", "gem-test")
+    gemini_client._CACHE.clear()
+    cli2 = gemini_client.get_gemini()
+    assert cli2 is not None
+    from errors import ai_rate_limited
+    monkeypatch.setattr(cli2, "_generate_gemini", lambda *a, **kw: (_ for _ in ()).throw(ai_rate_limited()))
+    monkeypatch.setattr(gemini_client.httpx, "post", lambda *a, **kw: _MockHttpResp(503, {"error": "down"}))
+
+    r_orch_fb = client.post(
+        "/v1/viva/orchestrate",
+        headers=headers,
+        json={
+            "section_type": "mcq",
+            "bank_scope": "shared",
+            "serious_sample_count": 0,
+            "max_extra_questions": 2,
+            "items": [_item("c1", student_correct=True), _item("c2", student_correct=True)],
+        },
+    )
+    assert r_orch_fb.status_code == 200
+    assert r_orch_fb.json()["data"]["orchestrator_mode"] == "deterministic_fallback"
+
+    r_essay_fb = client.post(
+        "/v1/essay/grade-sympy",
+        headers=headers,
+        json={
+            "subject": "calculus_1",
+            "question_text": "Tính đạo hàm x**2",
+            "expected_answer_sympy": "2*x",
+            "verify_type": "derivative",
+            "rubric_steps": [],
+            "student_solution_text": "Đáp số: 2*x",
+            "max_points": 2.0,
+        },
+    )
+    assert r_essay_fb.status_code == 200
+    assert r_essay_fb.json()["data"]["grader_mode"] == "sympy_deterministic"
+    assert r_essay_fb.json()["data"]["sympy_verdict"] == "verified_correct"
+    gemini_client._CACHE.clear()
+
+

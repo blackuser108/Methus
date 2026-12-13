@@ -1,5 +1,6 @@
 import { requireSession } from "@/lib/supabase/server";
 import { ESSAY_STORAGE_BUCKET } from "@/lib/services/essay-storage";
+import { callGroqChatJson, isGroqConfigured } from "@/lib/services/groq-fallback";
 import { decodeFastApiOcr, ocrSubject, ownedEssayObjectKey, type FastApiOcrEnvelope } from "@/lib/services/handwriting-ocr";
 import { NextResponse } from "next/server";
 
@@ -124,7 +125,7 @@ export async function POST(request: Request) {
       }
     }
 
-    if (GEMINI_API_KEY && typeof body.imageBase64 === "string" && body.imageBase64) {
+    if (typeof body.imageBase64 === "string" && body.imageBase64) {
       const match = /^data:([^;]+);base64,(.+)$/.exec(body.imageBase64);
       const mimeType = match?.[1] || "image/jpeg";
       const rawBase64 = match?.[2] || body.imageBase64;
@@ -144,66 +145,93 @@ Trả về JSON:
   "qualityNote": "Ảnh rõ nét · Độ tin cậy OCR 95%"
 }`;
 
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
-          {
-            method: "POST",
-            signal: AbortSignal.timeout(18000),
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: prompt },
-                    { inline_data: { mime_type: mimeType, data: rawBase64 } },
-                  ],
-                },
-              ],
-              generationConfig: {
-                temperature: 0.1,
-                responseMimeType: "application/json",
-              },
-            }),
-          }
-        );
+      type OcrParsed = {
+        ocrText?: string;
+        confidence?: number;
+        needsReview?: boolean;
+        warning?: string | null;
+        highlightSnippet?: string | null;
+        qualityNote?: string;
+      };
 
-        if (res.ok) {
-          const data = (await res.json()) as {
-            candidates?: Array<{
-              content?: { parts?: Array<{ text?: string }> };
-            }>;
-          };
-          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (text) {
-            const parsed = JSON.parse(text) as {
-              ocrText?: string;
-              confidence?: number;
-              needsReview?: boolean;
-              warning?: string | null;
-              highlightSnippet?: string | null;
-              qualityNote?: string;
+      const formatOcrResponse = (
+        parsed: OcrParsed,
+        provider: "gemini_vision" | "groq_vision"
+      ) => {
+        if (!parsed.ocrText) return null;
+        const conf =
+          typeof parsed.confidence === "number"
+            ? Math.round(Math.max(40, Math.min(100, parsed.confidence)))
+            : 92;
+        return NextResponse.json({
+          provider,
+          ocrText: parsed.ocrText,
+          confidence: conf,
+          needsReview: Boolean(parsed.needsReview || conf < 88),
+          warning: parsed.warning ?? null,
+          highlightSnippet: parsed.highlightSnippet ?? null,
+          qualityNote: parsed.qualityNote || `Độ tin cậy OCR ${conf}%`,
+        });
+      };
+
+      if (GEMINI_API_KEY) {
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
+            {
+              method: "POST",
+              signal: AbortSignal.timeout(18000),
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      { text: prompt },
+                      { inline_data: { mime_type: mimeType, data: rawBase64 } },
+                    ],
+                  },
+                ],
+                generationConfig: {
+                  temperature: 0.1,
+                  responseMimeType: "application/json",
+                },
+              }),
+            }
+          );
+
+          if (res.ok) {
+            const data = (await res.json()) as {
+              candidates?: Array<{
+                content?: { parts?: Array<{ text?: string }> };
+              }>;
             };
-            if (parsed.ocrText) {
-              const conf =
-                typeof parsed.confidence === "number"
-                  ? Math.round(Math.max(40, Math.min(100, parsed.confidence)))
-                  : 92;
-              return NextResponse.json({
-                provider: "gemini_vision",
-                ocrText: parsed.ocrText,
-                confidence: conf,
-                needsReview: Boolean(parsed.needsReview || conf < 88),
-                warning: parsed.warning ?? null,
-                highlightSnippet: parsed.highlightSnippet ?? null,
-                qualityNote:
-                  parsed.qualityNote || `Độ tin cậy OCR ${conf}%`,
-              });
+            const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (text) {
+              const out = formatOcrResponse(
+                JSON.parse(text) as OcrParsed,
+                "gemini_vision"
+              );
+              if (out) return out;
             }
           }
+        } catch {
+          // Fall through to Groq Vision fallback below
         }
-      } catch {
-        // Fallback below
+      }
+
+      if (isGroqConfigured()) {
+        const groqParsed = await callGroqChatJson<OcrParsed>({
+          systemPrompt:
+            "Bạn là hệ thống OCR toán học viết tay của Methus. Chỉ trả về JSON hợp lệ đúng cấu trúc yêu cầu.",
+          userPrompt: prompt,
+          imageBase64: rawBase64,
+          mimeType,
+          temperature: 0.1,
+        });
+        if (groqParsed) {
+          const out = formatOcrResponse(groqParsed, "groq_vision");
+          if (out) return out;
+        }
       }
     }
 
