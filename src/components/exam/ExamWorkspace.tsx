@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { authenticatedFetch } from "@/lib/services/ai-fetch";
+import { essayStorageService } from "@/lib/services/essay-storage";
 import {
   examImportTemplate,
   MAX_EXAM_IMPORT_BYTES,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/services/exam-import";
 import type { VivaFlag, VivaTurn, VivaView } from "@/lib/services/exam-viva";
 import { EXAM_TEMPLATE_PRESETS, type ExamTemplateId } from "@/lib/services/viva-selection.mjs";
+import { getSupabaseClient } from "@/lib/supabase/client";
 import { LatexText } from "@/components/ui/LatexText";
 import { MethusLogo } from "@/components/ui/MethusLogo";
 import {
@@ -92,6 +94,19 @@ type SympyItemSummary = {
   step_gaps?: string[];
   feedback_vi?: string;
 };
+type WrittenImageItem = {
+  imageUrl: string;
+  storagePath: string | null;
+  fileName: string;
+  ocrText?: string | null;
+};
+type WrittenAnswerRecord =
+  | string
+  | {
+      text?: string;
+      ocr_text?: string;
+      images?: WrittenImageItem[];
+    };
 type Attempt = {
   id: string;
   student_id: string;
@@ -113,7 +128,7 @@ type Attempt = {
     sections?: Record<string, { points_earned: number; points_possible: number; correct_count: number; total_count: number }>;
   } | null;
   viva_result: Record<string, Viva> | null;
-  written_answers: Record<string, string | { text?: string; ocr_text?: string }> | null;
+  written_answers: Record<string, WrittenAnswerRecord> | null;
   written_assessment: Record<string, Written> | null;
 };
 type Detail = {
@@ -194,10 +209,61 @@ function isAttemptAwaitingFinalize(item: Attempt, supportsSectionedFlow?: boolea
   return false;
 }
 
-function readWrittenText(raw: string | { text?: string; ocr_text?: string } | undefined | null): string {
+function readWrittenText(raw: WrittenAnswerRecord | undefined | null): string {
   if (typeof raw === "string") return raw;
-  if (raw && typeof raw === "object") return raw.text || raw.ocr_text || "";
+  if (raw && typeof raw === "object") {
+    if (raw.text || raw.ocr_text) return raw.text || raw.ocr_text || "";
+    if (Array.isArray(raw.images)) {
+      return raw.images
+        .map((img) => img.ocrText?.trim() || "")
+        .filter(Boolean)
+        .join("\n");
+    }
+  }
   return "";
+}
+
+function readWrittenImages(raw: WrittenAnswerRecord | undefined | null): WrittenImageItem[] {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.images)) return [];
+  return raw.images.filter(
+    (img): img is WrittenImageItem =>
+      Boolean(img && typeof img === "object" && typeof img.imageUrl === "string" && img.imageUrl.trim())
+  );
+}
+
+function buildWrittenSubmitPayload(
+  text: string,
+  images: WrittenImageItem[] | undefined
+): WrittenAnswerRecord {
+  const cleanText = text ?? "";
+  if (!images || images.length === 0) return cleanText;
+  const ocrCombined = images
+    .map((img) => img.ocrText?.trim() || "")
+    .filter(Boolean)
+    .join("\n");
+  const normalizedImages = images.map((img) => ({
+    imageUrl: img.imageUrl,
+    storagePath: img.storagePath ?? null,
+    fileName: img.fileName,
+    ...(img.ocrText ? { ocrText: img.ocrText } : {}),
+  }));
+  const payload = {
+    text: cleanText,
+    ocr_text: ocrCombined || cleanText,
+    images: normalizedImages,
+  };
+  // Stay well under DB exam_submit_section_impl 40KB/item JSON limit if inline base64 fallback was large
+  if (new TextEncoder().encode(JSON.stringify(payload)).length > 38000) {
+    return {
+      text: cleanText,
+      ocr_text: ocrCombined || cleanText,
+      images: normalizedImages.map((img) => ({
+        ...img,
+        imageUrl: img.imageUrl.startsWith("data:") ? "" : img.imageUrl,
+      })),
+    };
+  }
+  return payload;
 }
 
 type FlowMode =
@@ -500,6 +566,8 @@ export function ExamWorkspace({
   const [completionConfirmed, setCompletionConfirmed] = useState(false);
   const [ocrBusyId, setOcrBusyId] = useState<string | null>(null);
   const [ocrNotices, setOcrNotices] = useState<Record<string, { note: string; needsReview?: boolean }>>({});
+  const [writtenImages, setWrittenImages] = useState<Record<string, WrittenImageItem[]>>({});
+  const [lightboxImage, setLightboxImage] = useState<{ imageUrl: string; fileName?: string } | null>(null);
   const [importTemplate, setImportTemplate] = useState<ExamTemplateId>("topic");
   const [importScoring, setImportScoring] = useState<Scoring>(defaultScoring);
   const [cloneTemplate, setCloneTemplate] = useState<ExamTemplateId>("topic");
@@ -537,6 +605,8 @@ export function ExamWorkspace({
   const open = useCallback(async (id: string) => {
     setDetail(await examRequest(`/api/exams?exam=${id}`));
     setAnswers({});
+    setWrittenImages({});
+    setOcrNotices({});
     setScoringError("");
   }, []);
 
@@ -656,50 +726,119 @@ export function ExamWorkspace({
     });
   }
 
-  async function handleWrittenOcrUpload(question: Question, file: File) {
+  async function handleWrittenOcrUpload(question: Question, fileList: FileList | File[]) {
     if (!exam) return;
+    const files = Array.from(fileList).filter((f) => f && f.size > 0);
+    if (files.length === 0) return;
     setOcrBusyId(question.id);
     setError("");
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result ?? ""));
-        reader.onerror = () => reject(new Error("Không thể đọc tệp ảnh."));
-        reader.readAsDataURL(file);
-      });
-      const res = await authenticatedFetch("/api/ai/ocr", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          imageBase64: dataUrl,
-          subject: exam.subject,
-          questionNumber: question.position,
-          questionText: question.problem_text,
-          fileName: file.name,
-        }),
-      });
-      const payload = await res.json();
-      if (!res.ok || !payload.ocrText) {
-        throw new Error(payload.error || "OCR chưa đọc được ảnh. Bạn có thể gõ trực tiếp bài làm.");
+      let studentId = attempt?.student_id;
+      if (!studentId) {
+        const { data } = await getSupabaseClient().auth.getUser();
+        studentId = data.user?.id;
       }
-      setAnswers((prev) => {
-        const existingText = scalarAnswer(prev[question.id]).trim();
-        return {
-          ...prev,
-          [question.id]: existingText ? `${existingText}\n${payload.ocrText}` : String(payload.ocrText),
-        };
-      });
-      setOcrNotices((prev) => ({
+      const existingCount = writtenImages[question.id]?.length ?? 0;
+      const uploadedItems: WrittenImageItem[] = [];
+      const extractedSnippets: string[] = [];
+      let latestNotice = "";
+      let needsReviewAny = false;
+
+      for (let idx = 0; idx < files.length; idx += 1) {
+        const file = files[idx];
+        const pageIndex = existingCount + idx;
+        const upload = await essayStorageService.uploadEssayImage({
+          file,
+          assignmentId: exam.id,
+          studentId: studentId || "student",
+          questionNumber: question.position,
+          scope: "essay",
+          pageIndex,
+        });
+
+        let pageOcrText: string | null = null;
+        try {
+          const res = await authenticatedFetch("/api/ai/ocr", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              storagePath: upload.storagePath ?? undefined,
+              imageBase64: upload.previewBase64,
+              subject: exam.subject,
+              questionNumber: question.position,
+              questionText: question.problem_text,
+              fileName: upload.fileName,
+              pageIndex: pageIndex + 1,
+              totalPages: existingCount + files.length,
+            }),
+          });
+          const payload = await res.json();
+          if (res.ok && payload.ocrText) {
+            pageOcrText = String(payload.ocrText);
+            extractedSnippets.push(pageOcrText);
+            latestNotice =
+              payload.warning ||
+              payload.qualityNote ||
+              `Đã nhận diện chữ viết tay (${files.length} ảnh). Kiểm tra kỹ trước khi nộp.`;
+            if (payload.needsReview) needsReviewAny = true;
+          } else {
+            latestNotice =
+              payload.error ||
+              "Đã lưu ảnh bài làm. OCR chưa đọc được công thức — bạn có thể gõ bổ sung lời giải bên dưới.";
+            needsReviewAny = true;
+          }
+        } catch {
+          latestNotice =
+            "Đã lưu ảnh bài làm. OCR tạm thời bận — bạn có thể gõ bổ sung lời giải bên dưới.";
+          needsReviewAny = true;
+        }
+
+        if (upload.bucketWarning && !latestNotice) {
+          latestNotice = upload.bucketWarning;
+        }
+        uploadedItems.push({
+          imageUrl: upload.imageUrl,
+          storagePath: upload.storagePath,
+          fileName: upload.fileName,
+          ocrText: pageOcrText,
+        });
+      }
+
+      setWrittenImages((prev) => ({
         ...prev,
-        [question.id]: {
-          note: payload.warning || payload.qualityNote || "Đã nhận diện chữ viết tay. Kiểm tra kỹ trước khi nộp.",
-          needsReview: Boolean(payload.needsReview),
-        },
+        [question.id]: [...(prev[question.id] ?? []), ...uploadedItems],
       }));
+      if (extractedSnippets.length > 0) {
+        const combinedOcr = extractedSnippets.join("\n");
+        setAnswers((prev) => {
+          const existingText = scalarAnswer(prev[question.id]).trim();
+          return {
+            ...prev,
+            [question.id]: existingText ? `${existingText}\n${combinedOcr}` : combinedOcr,
+          };
+        });
+      }
+      if (latestNotice) {
+        setOcrNotices((prev) => ({
+          ...prev,
+          [question.id]: { note: latestNotice, needsReview: needsReviewAny },
+        }));
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể xử lý OCR ảnh bài làm.");
+      setError(cause instanceof Error ? cause.message : "Không thể tải ảnh hoặc xử lý OCR bài làm.");
     } finally {
       setOcrBusyId(null);
+    }
+  }
+
+  function handleRemoveWrittenImage(questionId: string, removeIdx: number) {
+    const target = writtenImages[questionId]?.[removeIdx];
+    setWrittenImages((prev) => ({
+      ...prev,
+      [questionId]: (prev[questionId] ?? []).filter((_, idx) => idx !== removeIdx),
+    }));
+    if (target?.storagePath) {
+      void essayStorageService.deleteEssayImage(target.storagePath);
     }
   }
 
@@ -764,7 +903,8 @@ export function ExamWorkspace({
     const selected = groupAnswer(value);
     return statements
       ? statements.every(({ label }) => selected?.[label] != null)
-      : Boolean(scalarAnswer(value).trim());
+      : Boolean(scalarAnswer(value).trim()) ||
+          (item.submission_type === "written" && (writtenImages[item.id]?.length ?? 0) > 0);
   }).length;
   const hasGroups = questions.some(groupStatements);
   const vivaQuestion =
@@ -773,8 +913,17 @@ export function ExamWorkspace({
       detail?.items.find((question) => question.id === viva.current?.itemId));
 
   function submitCurrentAnsweringSection() {
+    const useStructuredWritten =
+      flowMode === "answering_written" &&
+      Boolean(detail?.supportsSectionedFlow) &&
+      stage !== "viva_completed";
     const payloadAnswers = Object.fromEntries(
-      questions.map((q) => [q.id, answerPayload(q, answers[q.id])])
+      questions.map((q) => {
+        if (q.submission_type === "written" && useStructuredWritten) {
+          return [q.id, buildWrittenSubmitPayload(scalarAnswer(answers[q.id]), writtenImages[q.id])];
+        }
+        return [q.id, answerPayload(q, answers[q.id])];
+      })
     );
     if (flowMode === "legacy_objective") {
       change("objective", { answers: payloadAnswers });
@@ -789,7 +938,7 @@ export function ExamWorkspace({
       return;
     }
     if (flowMode === "answering_written") {
-      if (detail?.supportsSectionedFlow && stage !== "viva_completed") {
+      if (useStructuredWritten) {
         change("submit_section", { section: "written", answers: payloadAnswers });
       } else {
         change("written", { answers: payloadAnswers });
@@ -1332,16 +1481,27 @@ export function ExamWorkspace({
                               <input
                                 type="file"
                                 accept="image/*"
+                                multiple
                                 className="sr-only"
                                 disabled={busy || ocrBusyId === q.id}
                                 onChange={(e) => {
-                                  const f = e.target.files?.[0];
+                                  const files = e.target.files;
+                                  if (files && files.length > 0) {
+                                    void handleWrittenOcrUpload(q, files);
+                                  }
                                   e.target.value = "";
-                                  if (f) void handleWrittenOcrUpload(q, f);
                                 }}
                               />
                             </label>
                           </div>
+                          {(writtenImages[q.id]?.length ?? 0) > 0 && (
+                            <WrittenImageThumbnails
+                              images={writtenImages[q.id]}
+                              onZoom={setLightboxImage}
+                              onRemove={(idx) => handleRemoveWrittenImage(q.id, idx)}
+                              disabled={busy}
+                            />
+                          )}
                           {ocrNotices[q.id] && (
                             <p
                               className={`rounded-xl px-3 py-2 text-xs font-semibold ${
@@ -1468,7 +1628,7 @@ export function ExamWorkspace({
             {attempt && !active && (
               <div className="space-y-5">
                 <div className="rounded-[24px] border border-[#E9EAE5] bg-white p-6">
-                  <Result attempt={attempt} exam={exam} items={detail.items} />
+                  <Result attempt={attempt} exam={exam} items={detail.items} onZoomImage={setLightboxImage} />
                   {attempt.status === "written_submitted" && !attempt.written_assessment && (
                     <button
                       type="button"
@@ -1524,6 +1684,7 @@ export function ExamWorkspace({
             )}
           </div>
         </main>
+        <ImageLightbox image={lightboxImage} onClose={() => setLightboxImage(null)} />
       </div>
     );
   }
@@ -1925,7 +2086,7 @@ export function ExamWorkspace({
                       <MascotBeanYellow size={42} />
                     </div>
                   </div>
-                  <Result attempt={item} exam={exam} items={detail.items} />
+                  <Result attempt={item} exam={exam} items={detail.items} onZoomImage={setLightboxImage} />
                   {isAttemptAwaitingFinalize(item, detail.supportsSectionedFlow) && (
                     <form
                       onSubmit={(event) => {
@@ -2139,15 +2300,26 @@ export function ExamWorkspace({
                           <input
                             type="file"
                             accept="image/*"
+                            multiple
                             className="sr-only"
                             disabled={busy || ocrBusyId === q.id}
                             onChange={(e) => {
-                              const f = e.target.files?.[0];
+                              const files = e.target.files;
+                              if (files && files.length > 0) {
+                                void handleWrittenOcrUpload(q, files);
+                              }
                               e.target.value = "";
-                              if (f) void handleWrittenOcrUpload(q, f);
                             }}
                           />
                         </label>
+                        {(writtenImages[q.id]?.length ?? 0) > 0 && (
+                          <WrittenImageThumbnails
+                            images={writtenImages[q.id]}
+                            onZoom={setLightboxImage}
+                            onRemove={(idx) => handleRemoveWrittenImage(q.id, idx)}
+                            disabled={busy}
+                          />
+                        )}
                         {ocrNotices[q.id] && (
                           <p className="text-xs font-semibold text-[#92400E]">{ocrNotices[q.id].note}</p>
                         )}
@@ -2187,7 +2359,7 @@ export function ExamWorkspace({
                   <ArrowRight className="h-4 w-4" />
                 </button>
               )}
-              {attempt && !active && <Result attempt={attempt} exam={exam} items={detail.items} />}
+              {attempt && !active && <Result attempt={attempt} exam={exam} items={detail.items} onZoomImage={setLightboxImage} />}
               {attempt?.status === "written_submitted" &&
                 !attempt.written_assessment && (
                   <button
@@ -2215,6 +2387,7 @@ export function ExamWorkspace({
           </div>
         </section>
       )}
+      <ImageLightbox image={lightboxImage} onClose={() => setLightboxImage(null)} />
     </div>
   );
 }
@@ -2649,7 +2822,17 @@ function VivaHistory({ attemptId }: { attemptId: string }) {
   );
 }
 
-function Result({ attempt, exam, items }: { attempt: Attempt; exam?: Exam; items?: Question[] }) {
+function Result({
+  attempt,
+  exam,
+  items,
+  onZoomImage,
+}: {
+  attempt: Attempt;
+  exam?: Exam;
+  items?: Question[];
+  onZoomImage?: (img: { imageUrl: string; fileName?: string }) => void;
+}) {
   const examScale = getExamScale(exam);
   const verdicts = Object.values(attempt.viva_result ?? {});
   const scored = verdicts.flatMap((item) =>
@@ -2784,10 +2967,11 @@ function Result({ attempt, exam, items }: { attempt: Attempt; exam?: Exam; items
 
       {Object.entries(attempt.written_answers ?? {}).map(([id, rawAnswer]) => {
         const answerText = readWrittenText(rawAnswer);
+        const images = readWrittenImages(rawAnswer);
         const sympy = writtenSympy[id];
         const pos = itemPosById.get(id);
         return (
-          <div key={id} className="space-y-1 rounded-xl bg-[#F8F9F4] p-3 text-xs">
+          <div key={id} className="space-y-2 rounded-xl bg-[#F8F9F4] p-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-extrabold text-[#161514]">
                 {pos ? `Bài tự luận Câu ${pos}` : "Bài tự luận"}
@@ -2806,7 +2990,17 @@ function Result({ attempt, exam, items }: { attempt: Attempt; exam?: Exam; items
                 </span>
               )}
             </div>
-            <p className="whitespace-pre-wrap font-medium text-[#161514]">{answerText}</p>
+            {images.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-[11px] font-bold text-[#55585C]">
+                  Ảnh bài viết tay đã nộp ({images.length} trang · bấm vào ảnh để phóng to):
+                </p>
+                <WrittenImageThumbnails images={images} onZoom={onZoomImage} />
+              </div>
+            )}
+            {answerText && (
+              <p className="whitespace-pre-wrap font-medium text-[#161514]">{answerText}</p>
+            )}
             <p className="text-[#55585C]">
               {attempt.written_assessment?.[id]?.feedback ?? sympy?.feedback_vi ?? "Chờ đánh giá"}
             </p>
@@ -2819,6 +3013,110 @@ function Result({ attempt, exam, items }: { attempt: Attempt; exam?: Exam; items
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function WrittenImageThumbnails({
+  images,
+  onZoom,
+  onRemove,
+  disabled,
+}: {
+  images: WrittenImageItem[];
+  onZoom?: (img: { imageUrl: string; fileName?: string }) => void;
+  onRemove?: (index: number) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {images.map((img, idx) => (
+        <div
+          key={`${img.storagePath ?? img.fileName}-${idx}`}
+          className="group relative h-20 w-24 overflow-hidden rounded-xl border border-[#CBD5E1] bg-white"
+        >
+          <button
+            type="button"
+            onClick={() => onZoom?.({ imageUrl: img.imageUrl, fileName: img.fileName })}
+            className="block h-full w-full focus:outline-none"
+            title={`Phóng to ${img.fileName || `Trang ${idx + 1}`}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={img.imageUrl}
+              alt={img.fileName || `Trang bài làm ${idx + 1}`}
+              className="h-full w-full object-cover transition group-hover:scale-105"
+            />
+          </button>
+          <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">
+            Trang {idx + 1}
+          </span>
+          {onRemove && (
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={`Xóa ảnh trang ${idx + 1}`}
+              onClick={() => onRemove(idx)}
+              className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white transition hover:bg-[#DC2626]"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ImageLightbox({
+  image,
+  onClose,
+}: {
+  image: { imageUrl: string; fileName?: string } | null;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!image) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [image, onClose]);
+
+  if (!image) return null;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={image.fileName || "Xem ảnh bài làm"}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="relative max-h-[90vh] max-w-[92vw] overflow-auto rounded-2xl bg-white p-3 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-2 flex items-center justify-between gap-4">
+          <p className="truncate text-xs font-bold text-[#161514]">
+            {image.fileName || "Ảnh bài làm tự luận"}
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng xem ảnh"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E9EAE5] bg-white text-[#161514] hover:bg-[#F8F9F4]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={image.imageUrl}
+          alt={image.fileName || "Ảnh bài làm tự luận"}
+          className="max-h-[78vh] w-auto rounded-xl object-contain"
+        />
+      </div>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   assessVivaTurn,
   computeSectionVivaOutcome,
   formatVivaPrompt,
+  maskLecturerFocusInPlan,
   orchestrateSectionViva,
   planExamVivaItems,
   readVivaInput,
@@ -125,21 +126,37 @@ function isBlankAnswerValue(selected: unknown): boolean {
   return false;
 }
 
-function sanitizeAttemptForClient(attempt: RawAttemptRow): RawAttemptRow {
+function sanitizeAttemptForClient(
+  attempt: RawAttemptRow,
+  options?: { maskLecturerFocus?: boolean }
+): RawAttemptRow {
   if (!attempt.orchestrator_decisions) return attempt;
   return {
     ...attempt,
-    orchestrator_decisions: stripPrivateOrchestratorDecisions(attempt.orchestrator_decisions),
+    orchestrator_decisions: stripPrivateOrchestratorDecisions(
+      attempt.orchestrator_decisions,
+      options
+    ),
   };
 }
 
-function sanitizeMaybeAttempt(data: unknown): unknown {
+function sanitizeMaybeAttempt(
+  data: unknown,
+  options?: { maskLecturerFocus?: boolean }
+): unknown {
   if (!data || typeof data !== "object" || Array.isArray(data)) return data;
   const record = data as Record<string, unknown>;
   if ("orchestrator_decisions" in record) {
-    return sanitizeAttemptForClient(record as unknown as RawAttemptRow);
+    return sanitizeAttemptForClient(record as unknown as RawAttemptRow, options);
   }
   return data;
+}
+
+function sanitizeExamForActor(exam: ExamSessionRow, canManage: boolean): ExamSessionRow {
+  if (canManage) return exam;
+  const cleaned = { ...exam };
+  delete cleaned.focus_item_ids;
+  return cleaned;
 }
 
 async function loadExamSession(
@@ -522,6 +539,7 @@ async function initializeSectionVivaState(params: {
     state: initialState,
     plan,
     sympyByItem,
+    maskLecturerFocus: true,
   });
 
   return {
@@ -726,6 +744,7 @@ export async function GET(request: Request) {
           state: stored._progress ?? { turns: [], pending: null, selectedItems: stored.selectedIds },
           plan: stored,
           sympyByItem,
+          maskLecturerFocus: !canManage,
         });
       } else {
         // Lazy-initialize missing section orchestrator state (recovers if submit_section failed mid-way)
@@ -747,9 +766,11 @@ export async function GET(request: Request) {
 
   return NextResponse.json(
     {
-      exam: examRes.data,
+      exam: sanitizeExamForActor(examRes.data, canManage),
       items: itemsRes.data,
-      attempts: visibleRaw.map(sanitizeAttemptForClient),
+      attempts: visibleRaw.map((att) =>
+        sanitizeAttemptForClient(att, { maskLecturerFocus: !canManage })
+      ),
       vivaProgress: progress,
       canWrite: Boolean(service),
       canManage,
@@ -1045,11 +1066,11 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       data: {
-        attempt: sanitizeAttemptForClient(initRes.attempt),
+        attempt: sanitizeAttemptForClient(initRes.attempt, { maskLecturerFocus: true }),
         sectionResult,
         sympyResults: initRes.sympyByItem ?? null,
         viva: initRes.viva,
-        orchestrator: initRes.plan,
+        orchestrator: maskLecturerFocusInPlan(initRes.plan),
       },
     });
   }
@@ -1193,6 +1214,7 @@ export async function POST(request: Request) {
           state: nextState,
           plan: stored,
           sympyByItem,
+          maskLecturerFocus: true,
         });
         return NextResponse.json({
           data: {
@@ -1258,7 +1280,9 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         data: {
-          attempt: sanitizeAttemptForClient(completeRes.data as RawAttemptRow),
+          attempt: sanitizeAttemptForClient(completeRes.data as RawAttemptRow, {
+            maskLecturerFocus: true,
+          }),
           turn,
           sectionCompleted: true,
           understandingPct: outcome.sectionUnderstandingPct,

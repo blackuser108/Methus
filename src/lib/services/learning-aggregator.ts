@@ -5,6 +5,7 @@ import {
   getWrongInterviewRecords,
   getWrongQuestionsFrom,
   inferQuestionTopic,
+  isSectionedExamConfig,
   parseAssignmentExamConfig,
   resolveEssaysForSubmission,
   resolveQuestionsForSubmission,
@@ -66,7 +67,7 @@ type ExamAttemptRow = {
       student_response?: string;
     }
   > | null;
-  written_answers: Record<string, string> | null;
+  written_answers: Record<string, string | Record<string, unknown>> | null;
   written_assessment: Record<
     string,
     { status?: string; score?: number | null; feedback?: string }
@@ -562,10 +563,10 @@ export async function buildStudentLearningOverview(params: {
         const essays = resolveEssaysForSubmission(config, quiz);
         const alloc = getExamScoreAllocation(config, assignment.maxScore, essays);
 
-        const sampleText = questions
-          .slice(0, 4)
-          .map((q) => `${q.topic ?? ""} ${q.question}`)
-          .join(" ");
+        const sampleText = [
+          ...questions.slice(0, 4).map((q) => `${q.topic ?? ""} ${q.question}`),
+          ...essays.slice(0, 4).map((e) => `${e.topic ?? ""} ${e.question}`),
+        ].join(" ");
         const subject = normalizeSubjectId(
           courseName || className,
           `${assignment.title} ${sampleText}`
@@ -578,46 +579,61 @@ export async function buildStudentLearningOverview(params: {
         const subEvidence: StudentEvidenceRecord[] = [];
         let wrongCount = 0;
 
-        if (quiz && questions.length > 0) {
-          const detailed = evaluateQuizSubmissionDetailed(
-            quiz,
-            questions,
-            alloc.objectiveMaxScore || assignment.maxScore
-          );
-          const qByNumber = new Map(questions.map((q) => [q.number, q]));
-          const wrongQs = getWrongQuestionsFrom(quiz, questions);
+        if (
+          quiz &&
+          (questions.length > 0 ||
+            essays.length > 0 ||
+            quiz.interviewRecords.length > 0 ||
+            (quiz.gradingDetails?.essayItems?.length ?? 0) > 0)
+        ) {
+          const wrongQs = questions.length > 0 ? getWrongQuestionsFrom(quiz, questions) : [];
           const wrongViva = getWrongInterviewRecords(quiz);
           wrongCount = wrongQs.length + wrongViva.length;
 
-          for (const item of detailed.items) {
-            const q = qByNumber.get(item.questionNumber);
-            const rawTopic = q ? inferQuestionTopic(q) : "";
-            const norm = normalizeTopic(subject, rawTopic, q?.question ?? "");
-            const isUnanswered = item.status === "unanswered";
-            const fraction = isUnanswered
-              ? null
-              : item.maxPoints > 0
-                ? Math.max(0, Math.min(1, item.earnedPoints / item.maxPoints))
-                : 0;
+          if (questions.length > 0) {
+            const detailed = evaluateQuizSubmissionDetailed(
+              quiz,
+              questions,
+              alloc.objectiveMaxScore || assignment.maxScore,
+              {
+                examTemplate: config.examTemplate,
+                mcqMaxScore: alloc.mcqMaxScore,
+                trueFalseMaxScore: alloc.trueFalseMaxScore,
+                allOrNothingTrueFalse: isSectionedExamConfig(config),
+              }
+            );
+            const qByNumber = new Map(questions.map((q) => [q.number, q]));
 
-            if (subject && isTrackedSubject(subject)) {
-              const rec: StudentEvidenceRecord = {
-                id: `cls:${sub.id}:q:${item.questionNumber}`,
-                subject,
-                topicId: norm.topicId,
-                topicLabel: norm.topicLabel,
-                maxPoints: item.maxPoints > 0 ? item.maxPoints : 1,
-                status: isUnanswered ? "not_attempted" : "scored",
-                fraction,
-                sourceType: "classroom_assignment",
-                sourceId: sub.id,
-                sourceTitle: assignment.title,
-                timestamp,
-                practiceHref: `/sv/cau-sai/${assignment.classId}/${assignment.id}`,
-                practiceLabel: `Ôn câu sai · ${assignment.title}`,
-              };
-              evidenceRecords.push(rec);
-              subEvidence.push(rec);
+            for (const item of detailed.items) {
+              const q = qByNumber.get(item.questionNumber);
+              const rawTopic = q ? inferQuestionTopic(q) : "";
+              const norm = normalizeTopic(subject, rawTopic, q?.question ?? "");
+              const isUnanswered = item.status === "unanswered";
+              const fraction = isUnanswered
+                ? null
+                : item.maxPoints > 0
+                  ? Math.max(0, Math.min(1, item.earnedPoints / item.maxPoints))
+                  : 0;
+
+              if (subject && isTrackedSubject(subject)) {
+                const rec: StudentEvidenceRecord = {
+                  id: `cls:${sub.id}:q:${item.questionNumber}`,
+                  subject,
+                  topicId: norm.topicId,
+                  topicLabel: norm.topicLabel,
+                  maxPoints: item.maxPoints > 0 ? item.maxPoints : 1,
+                  status: isUnanswered ? "not_attempted" : "scored",
+                  fraction,
+                  sourceType: "classroom_assignment",
+                  sourceId: sub.id,
+                  sourceTitle: assignment.title,
+                  timestamp,
+                  practiceHref: `/sv/cau-sai/${assignment.classId}/${assignment.id}`,
+                  practiceLabel: `Ôn câu sai · ${assignment.title}`,
+                };
+                evidenceRecords.push(rec);
+                subEvidence.push(rec);
+              }
             }
           }
 
@@ -755,7 +771,7 @@ export async function buildStudentLearningOverview(params: {
           scoreMax: assignment.maxScore,
           understandingPercent: understandingPct,
           evaluatedCount: subAgg?.mastery.evaluated ?? (effectiveScore != null ? 1 : 0),
-          plannedCount: subAgg?.mastery.planned ?? Math.max(1, questions.length),
+          plannedCount: subAgg?.mastery.planned ?? Math.max(1, questions.length + essays.length),
           wrongCount,
           detailHref: pendingViva
             ? `/sv/lop/${assignment.classId}/bai-tap/${assignment.id}/van-dap`

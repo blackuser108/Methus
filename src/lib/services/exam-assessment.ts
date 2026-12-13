@@ -1,11 +1,19 @@
 type Criterion = { criterion_id: string; description: string; max_score: number };
 
+export type WrittenImageAttachment = {
+  imageUrl?: string;
+  storagePath?: string | null;
+  fileName?: string;
+  ocrText?: string | null;
+};
+
 export type WrittenAnswerPayload =
   | string
   | {
       text?: string | null;
       ocr_text?: string | null;
       latex?: string | null;
+      images?: WrittenImageAttachment[];
       [key: string]: unknown;
     };
 
@@ -60,6 +68,13 @@ export function extractWrittenAnswerText(raw: unknown): string {
       .map((v) => v.trim());
     if (parts.length > 0) {
       return [...new Set(parts)].join("\n");
+    }
+    if (Array.isArray(obj.images)) {
+      const imgTexts = obj.images
+        .filter((img): img is Record<string, unknown> => Boolean(img && typeof img === "object"))
+        .map((img) => (typeof img.ocrText === "string" ? img.ocrText.trim() : ""))
+        .filter(Boolean);
+      if (imgTexts.length > 0) return [...new Set(imgTexts)].join("\n");
     }
   }
   return "";

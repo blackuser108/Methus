@@ -9,6 +9,7 @@ import {
 } from "../src/lib/services/viva-selection.mjs";
 import {
   computeSectionVivaOutcome,
+  maskLecturerFocusInPlan,
   orchestrateSectionViva,
   readVivaInput,
   sealPending,
@@ -503,4 +504,66 @@ test("SA-6 audit regression: /api/exams enforces section locks, atomic advance, 
   assert.ok(wsSrc.includes('if (question.submission_type === "written")'));
   assert.ok(wsSrc.includes('return isSectionedAttempt ? "viva_written" : "finished"'));
   assert.ok(wsSrc.includes('item.status === "written_submitted" && Boolean(item.written_assessment) && !isSectionedAttempt'));
+});
+
+test("Graphify fixes: handwritten multi-image upload/lightbox, B05 essay-only final + all-or-nothing T/F, and lecturer focus masking", () => {
+  // 1. Structured written answer with images extracts text / per-image ocrText cleanly
+  assert.equal(
+    extractWrittenAnswerText({
+      text: "",
+      ocr_text: "",
+      images: [
+        { imageUrl: "https://storage.test/p1.jpg", storagePath: "ex/stu/p1.jpg", fileName: "p1.jpg", ocrText: "u = sqrt(x+1)" },
+        { imageUrl: "https://storage.test/p2.jpg", storagePath: "ex/stu/p2.jpg", fileName: "p2.jpg", ocrText: "I = 8/3" },
+      ],
+    }),
+    "u = sqrt(x+1)\nI = 8/3"
+  );
+
+  // 2. Lecturer focus metadata masked for students, preserved for lecturers
+  const plan = planSectionVivaDeterministic({
+    sectionType: "mcq",
+    bankScope: "assigned",
+    items: [
+      { itemId: "q1", code: "Q1", isFocus: true, studentCorrect: true, skillCount: 1 },
+      { itemId: "q2", code: "Q2", isFocus: false, studentCorrect: false, skillCount: 1 },
+    ],
+  });
+  const maskedPlan = maskLecturerFocusInPlan(plan);
+  assert.equal(maskedPlan.selectedItems[0].reason, "prioritized");
+  assert.ok(!/giảng viên|trọng tâm/i.test(maskedPlan.selectedItems[0].rationaleVi));
+  assert.equal(maskedPlan.selectedItems[1].reason, "wrong_or_blank");
+
+  const maskedDecisions = stripPrivateOrchestratorDecisions(
+    { mcq: { ...plan, _progress: { turns: [], pending: null } } },
+    { maskLecturerFocus: true }
+  );
+  assert.equal(maskedDecisions.mcq.selectedItems[0].reason, "prioritized");
+  assert.equal(maskedDecisions.mcq._progress, undefined);
+
+  const lecturerDecisions = stripPrivateOrchestratorDecisions(
+    { mcq: { ...plan, _progress: { turns: [], pending: null } } },
+    { maskLecturerFocus: false }
+  );
+  assert.equal(lecturerDecisions.mcq.selectedItems[0].reason, "lecturer_mandatory");
+
+  // 3. Source-contract assertions across Pipeline A, B05, and Security
+  const wsSrc = fs.readFileSync(path.resolve("src/components/exam/ExamWorkspace.tsx"), "utf8");
+  assert.ok(wsSrc.includes("essayStorageService.uploadEssayImage"));
+  assert.ok(wsSrc.includes("storagePath: upload.storagePath ?? undefined"));
+  assert.ok(wsSrc.includes("imageBase64: upload.previewBase64"));
+  assert.ok(wsSrc.includes("buildWrittenSubmitPayload"));
+  assert.ok(wsSrc.includes("WrittenImageThumbnails"));
+  assert.ok(wsSrc.includes("ImageLightbox"));
+
+  const aggSrc = fs.readFileSync(path.resolve("src/lib/services/learning-aggregator.ts"), "utf8");
+  assert.ok(aggSrc.includes("isSectionedExamConfig"));
+  assert.ok(aggSrc.includes("allOrNothingTrueFalse: isSectionedExamConfig(config)"));
+  assert.ok(aggSrc.includes("essays.length > 0"));
+  assert.ok(aggSrc.includes("written_answers: Record<string, string | Record<string, unknown>> | null;"));
+
+  const routeSrc = fs.readFileSync(path.resolve("src/app/api/exams/route.ts"), "utf8");
+  assert.ok(routeSrc.includes("sanitizeExamForActor(examRes.data, canManage)"));
+  assert.ok(routeSrc.includes("maskLecturerFocusInPlan(initRes.plan)"));
+  assert.ok(routeSrc.includes("maskLecturerFocus: !canManage"));
 });

@@ -174,10 +174,40 @@ export function unsealPending(pending: Pending | null | undefined): Pending | nu
   };
 }
 
+const MASKED_PRIORITIZED_RATIONALE_VI =
+  "Câu hỏi được chọn ưu tiên kiểm tra sâu mức độ hiểu bài.";
+
+function maskFocusItemForStudent(item: unknown): unknown {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+  const rec = item as Record<string, unknown>;
+  if (rec.reason === "lecturer_mandatory") {
+    return {
+      ...rec,
+      reason: "prioritized",
+      ...(typeof rec.rationaleVi === "string" ? { rationaleVi: MASKED_PRIORITIZED_RATIONALE_VI } : {}),
+      ...(typeof rec.rationale_vi === "string" ? { rationale_vi: MASKED_PRIORITIZED_RATIONALE_VI } : {}),
+    };
+  }
+  return rec;
+}
+
+export function maskLecturerFocusInPlan(plan: SectionVivaPlan): SectionVivaPlan {
+  return {
+    ...plan,
+    selectedItems: plan.selectedItems.map((it) =>
+      it.reason === "lecturer_mandatory"
+        ? { ...it, reason: "prioritized", rationaleVi: MASKED_PRIORITIZED_RATIONALE_VI }
+        : it
+    ),
+  };
+}
+
 export function stripPrivateOrchestratorDecisions(
-  decisions: Record<string, unknown> | null | undefined
+  decisions: Record<string, unknown> | null | undefined,
+  options?: { maskLecturerFocus?: boolean }
 ): Record<string, unknown> {
   if (!decisions || typeof decisions !== "object" || Array.isArray(decisions)) return {};
+  const maskFocus = Boolean(options?.maskLecturerFocus);
   const out: Record<string, unknown> = {};
   for (const [key, val] of Object.entries(decisions)) {
     if (key.startsWith("_")) continue;
@@ -185,7 +215,11 @@ export function stripPrivateOrchestratorDecisions(
       const cleaned: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
         if (k.startsWith("_")) continue;
-        cleaned[k] = v;
+        if (maskFocus && (k === "selectedItems" || k === "selected_items") && Array.isArray(v)) {
+          cleaned[k] = v.map(maskFocusItemForStudent);
+        } else {
+          cleaned[k] = v;
+        }
       }
       out[key] = cleaned;
     } else {
@@ -488,8 +522,10 @@ export function sectionVivaView(params: {
   state: VivaState | null;
   plan: SectionVivaPlan;
   sympyByItem?: Record<string, WrittenSympyResult>;
+  maskLecturerFocus?: boolean;
 }): VivaView {
-  const { section, items, context, state, plan, sympyByItem } = params;
+  const { section, items, context, state, sympyByItem } = params;
+  const plan = params.maskLecturerFocus ? maskLecturerFocusInPlan(params.plan) : params.plan;
   const planMap = new Map(plan.selectedItems.map((p) => [p.itemId, p]));
   const itemMap = new Map(items.map((it) => [it.id, it]));
   // Preserve plan ordering (mandatory first, then extras) so mandatory questions are always probed cleanly
