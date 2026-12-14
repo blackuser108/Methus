@@ -1,0 +1,190 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Methus · Kiến trúc và đánh giá</title><style>body{background:#161514;margin:3vw auto;max-width:1100px}svg{display:block;width:100%;height:auto;margin-bottom:24px}</style><main><svg xmlns="http://www.w3.org/2000/svg" width="1100" height="492" viewBox="0 0 1100 492" role="img" aria-labelledby="architecturet architectured" font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="architecturet">Một lượt thi đi qua những thành phần nào?</title>
+<desc id="architectured">Next.js gọi FastAPI để xử lý toán và Supabase để lưu trạng thái.</desc>
+<defs>
+<marker id="arrarchitecture" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1100" height="492" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="25" width="56" height="31" rx="15" fill="#cbf71f"/>
+<text x="60" y="47" font-size="17" fill="#161514" font-weight="700" text-anchor="middle">01</text>
+<text x="104" y="49" font-size="27" fill="#161514" font-weight="700" text-anchor="start">Một lượt thi đi qua những thành phần nào?</text>
+<rect x="28" y="86" width="260" height="340" rx="14" fill="#eceee8"/>
+<rect x="354" y="86" width="328" height="340" rx="14" fill="#e9eae5"/>
+<rect x="746" y="86" width="326" height="340" rx="14" fill="#eceee8"/>
+<path d="M272 248 H370" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#arrarchitecture)"/>
+<path d="M666 225 H712 V184 H762" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#arrarchitecture)"/>
+<path d="M666 277 H712 V344 H762" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#arrarchitecture)"/>
+<text x="48" y="119" font-size="15" fill="#55585c" font-weight="700" text-anchor="start">TRÌNH DUYỆT</text>
+<text x="374" y="119" font-size="15" fill="#55585c" font-weight="700" text-anchor="start">ĐIỀU PHỐI</text>
+<text x="766" y="119" font-size="15" fill="#55585c" font-weight="700" text-anchor="start">DỊCH VỤ</text>
+<rect x="44" y="186" width="228" height="124" rx="14" fill="#ffffff"/>
+<text x="62" y="219" font-size="22" fill="#161514" font-weight="700" text-anchor="start">Hai vai trò</text>
+<text x="62" y="255" font-size="17" fill="#161514" font-weight="500" text-anchor="start">SV làm bài và vấn đáp</text>
+<text x="62" y="281" font-size="17" fill="#161514" font-weight="500" text-anchor="start">GV giao đề, duyệt điểm</text>
+<rect x="370" y="186" width="296" height="124" rx="14" fill="#cbf71f"/>
+<text x="388" y="219" font-size="22" fill="#161514" font-weight="700" text-anchor="start">Next.js</text>
+<text x="388" y="255" font-size="17" fill="#161514" font-weight="500" text-anchor="start">Kiểm tra quyền, khóa phần</text>
+<text x="388" y="281" font-size="17" fill="#161514" font-weight="500" text-anchor="start">Chọn câu hỏi, cập nhật lịch ôn</text>
+<rect x="762" y="133" width="294" height="124" rx="14" fill="#ffffff"/>
+<text x="780" y="166" font-size="22" fill="#161514" font-weight="700" text-anchor="start">FastAPI</text>
+<text x="780" y="202" font-size="17" fill="#161514" font-weight="500" text-anchor="start">OCR và vấn đáp qua AI</text>
+<text x="780" y="228" font-size="17" fill="#161514" font-weight="500" text-anchor="start">Kiểm tra toán bằng SymPy</text>
+<rect x="762" y="278" width="294" height="124" rx="14" fill="#ffffff"/>
+<text x="780" y="311" font-size="22" fill="#161514" font-weight="700" text-anchor="start">Supabase</text>
+<text x="780" y="347" font-size="17" fill="#161514" font-weight="500" text-anchor="start">Auth · PostgreSQL · Storage</text>
+<text x="780" y="373" font-size="17" fill="#161514" font-weight="500" text-anchor="start">Lớp, đề, bài nộp và ảnh</text>
+<text x="48" y="389" font-size="16" fill="#55585c" font-weight="500" text-anchor="start">src/app/sv  ·  src/app/gv</text>
+<text x="374" y="389" font-size="16" fill="#55585c" font-weight="500" text-anchor="start">src/lib/services  ·  src/app/api</text>
+<text x="32" y="466" font-size="17" fill="#55585c" font-weight="500" text-anchor="start">Luồng chính của kíp thi. Trình duyệt cũng dùng Supabase cho đăng nhập. Một số API lớp học gọi AI trực tiếp.</text>
+</svg><svg xmlns="http://www.w3.org/2000/svg" width="1100" height="447" viewBox="0 0 1100 447" role="img" aria-labelledby="sympyt sympyd" font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="sympyt">SymPy xử lý hai cách viết đáp án</title>
+<desc id="sympyd">Hai nhóm gồm 18 đáp án sai tinh vi và 9 dạng tương đương. So sánh LaTeX thô với dữ liệu chuẩn hóa.</desc>
+<defs>
+<marker id="arrsympy" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1100" height="447" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="25" width="56" height="31" rx="15" fill="#cbf71f"/>
+<text x="60" y="47" font-size="17" fill="#161514" font-weight="700" text-anchor="middle">02</text>
+<text x="104" y="49" font-size="27" fill="#161514" font-weight="700" text-anchor="start">SymPy xử lý hai cách viết đáp án</text>
+<text x="34" y="86" font-size="19" fill="#55585c" font-weight="500" text-anchor="start">Tỷ lệ có kết luận đúng trên cùng nhóm đầu vào. Phần xám là các ca chưa xác minh.</text>
+<text x="34" y="148" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Phát hiện sai · LaTeX thô</text>
+<rect x="356" y="126" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="126" width="420.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="148" font-size="19" fill="#161514" font-weight="600" text-anchor="end">15/18</text>
+<text x="1064" y="148" font-size="20" fill="#161514" font-weight="700" text-anchor="end">83,3%</text>
+<text x="34" y="214" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Phát hiện sai · chuẩn hóa</text>
+<rect x="356" y="192" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="192" width="504.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="214" font-size="19" fill="#161514" font-weight="600" text-anchor="end">18/18</text>
+<text x="1064" y="214" font-size="20" fill="#161514" font-weight="700" text-anchor="end">100,0%</text>
+<text x="34" y="280" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Nhận đúng · LaTeX thô</text>
+<rect x="356" y="258" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="258" width="224.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="280" font-size="19" fill="#161514" font-weight="600" text-anchor="end">4/9</text>
+<text x="1064" y="280" font-size="20" fill="#161514" font-weight="700" text-anchor="end">44,4%</text>
+<text x="34" y="346" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Nhận đúng · chuẩn hóa</text>
+<rect x="356" y="324" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="324" width="504.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="346" font-size="19" fill="#161514" font-weight="600" text-anchor="end">9/9</text>
+<text x="1064" y="346" font-size="20" fill="#161514" font-weight="700" text-anchor="end">100,0%</text>
+<text x="34" y="407" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Đầu vào chuẩn hóa giúp xác minh thêm 3 đáp án sai và 5 đáp án đúng dạng tương đương.</text>
+</svg><svg xmlns="http://www.w3.org/2000/svg" width="1100" height="447" viewBox="0 0 1100 447" role="img" aria-labelledby="subjectst subjectsd" font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="subjectst">Biến thể hợp lệ theo môn học</title>
+<desc id="subjectsd">So sánh tỷ lệ mẫu và từng lần thay tham số vượt kiểm tra SymPy.</desc>
+<defs>
+<marker id="arrsubjects" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1100" height="447" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="25" width="56" height="31" rx="15" fill="#cbf71f"/>
+<text x="60" y="47" font-size="17" fill="#161514" font-weight="700" text-anchor="middle">03</text>
+<text x="104" y="49" font-size="27" fill="#161514" font-weight="700" text-anchor="start">Biến thể hợp lệ theo môn học</text>
+<text x="34" y="86" font-size="19" fill="#55585c" font-weight="500" text-anchor="start">Mỗi mẫu có thể tạo nhiều bộ tham số. Hai hàng cuối tính theo từng lần thay tham số.</text>
+<text x="34" y="148" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Mẫu · Giải tích 1</text>
+<rect x="356" y="126" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="126" width="441.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="148" font-size="19" fill="#161514" font-weight="600" text-anchor="end">21/24</text>
+<text x="1064" y="148" font-size="20" fill="#161514" font-weight="700" text-anchor="end">87,5%</text>
+<text x="34" y="214" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Mẫu · Đại số tuyến tính</text>
+<rect x="356" y="192" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="192" width="456.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="214" font-size="19" fill="#161514" font-weight="600" text-anchor="end">19/21</text>
+<text x="1064" y="214" font-size="20" fill="#161514" font-weight="700" text-anchor="end">90,5%</text>
+<text x="34" y="280" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Lần thử · Giải tích 1</text>
+<rect x="356" y="258" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="258" width="441.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="280" font-size="19" fill="#161514" font-weight="600" text-anchor="end">63/72</text>
+<text x="1064" y="280" font-size="20" fill="#161514" font-weight="700" text-anchor="end">87,5%</text>
+<text x="34" y="346" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Lần thử · Đại số tuyến tính</text>
+<rect x="356" y="324" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="324" width="484.2352941176471" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="346" font-size="19" fill="#161514" font-weight="600" text-anchor="end">49/51</text>
+<text x="1064" y="346" font-size="20" fill="#161514" font-weight="700" text-anchor="end">96,1%</text>
+<text x="34" y="407" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Cả hai môn có 40/45 mẫu hợp lệ. Trong 123 lần thay tham số, 112 lần vượt kiểm tra.</text>
+</svg><svg xmlns="http://www.w3.org/2000/svg" width="1100" height="646" viewBox="0 0 1100 646" role="img" aria-labelledby="vivat vivad" font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="vivat">Vấn đáp A06/Q06 theo từng kịch bản</title>
+<desc id="vivad">Hai nhóm phiên dùng cùng bốn kịch bản. Dữ liệu do Sơn bàn giao ngày 14/12/2026.</desc>
+<defs>
+<marker id="arrviva" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1100" height="646" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="25" width="56" height="31" rx="15" fill="#cbf71f"/>
+<text x="60" y="47" font-size="17" fill="#161514" font-weight="700" text-anchor="middle">04</text>
+<text x="104" y="49" font-size="27" fill="#161514" font-weight="700" text-anchor="start">Vấn đáp A06/Q06 theo từng kịch bản</text>
+<text x="34" y="86" font-size="19" fill="#55585c" font-weight="500" text-anchor="start">Mỗi hàng có 12 phiên theo luật và 4 phiên gọi Gemini. Các ô ghi số phiên theo kết luận cuối.</text>
+<text x="487" y="135" font-size="21" fill="#161514" font-weight="700" text-anchor="middle">Theo luật · 48 phiên</text>
+<text x="362" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Hiểu</text>
+<text x="486" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Chưa chắc</text>
+<text x="610" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Chưa hiểu</text>
+<text x="34" y="222" font-size="19" fill="#161514" font-weight="600" text-anchor="start">A   Tự làm</text>
+<rect x="302" y="188" width="118" height="54" rx="8" fill="#cbf71f"/>
+<text x="361" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">12</text>
+<rect x="426" y="188" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="485" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="550" y="188" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="609" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<text x="34" y="282" font-size="19" fill="#161514" font-weight="600" text-anchor="start">B   Chép lời giải AI</text>
+<rect x="302" y="248" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="361" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="426" y="248" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="485" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="550" y="248" width="118" height="54" rx="8" fill="#cbf71f"/>
+<text x="609" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">12</text>
+<text x="34" y="342" font-size="19" fill="#161514" font-weight="600" text-anchor="start">C   Dùng AI và hiểu bài</text>
+<rect x="302" y="308" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="361" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">10</text>
+<rect x="426" y="308" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="485" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">2</text>
+<rect x="550" y="308" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="609" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<text x="34" y="402" font-size="19" fill="#161514" font-weight="600" text-anchor="start">D   Học thuộc dạng</text>
+<rect x="302" y="368" width="118" height="54" rx="8" fill="#ffd6f5"/>
+<text x="361" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">2</text>
+<rect x="426" y="368" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="485" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">2</text>
+<rect x="550" y="368" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="609" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">8</text>
+<text x="877" y="135" font-size="21" fill="#161514" font-weight="700" text-anchor="middle">Gọi Gemini · 16 phiên</text>
+<text x="752" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Hiểu</text>
+<text x="876" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Chưa chắc</text>
+<text x="1000" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Chưa hiểu</text>
+<rect x="692" y="188" width="118" height="54" rx="8" fill="#cbf71f"/>
+<text x="751" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">4</text>
+<rect x="816" y="188" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="875" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="940" y="188" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="999" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="692" y="248" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="751" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="816" y="248" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="875" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="940" y="248" width="118" height="54" rx="8" fill="#cbf71f"/>
+<text x="999" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">4</text>
+<rect x="692" y="308" width="118" height="54" rx="8" fill="#cbf71f"/>
+<text x="751" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">4</text>
+<rect x="816" y="308" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="875" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="940" y="308" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="999" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="692" y="368" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="751" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="816" y="368" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="875" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">2</text>
+<rect x="940" y="368" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="999" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">2</text>
+<text x="34" y="469" font-size="18" fill="#55585c" font-weight="500" text-anchor="start">Ô hồng đánh dấu hai phiên học thuộc được xếp “Hiểu”. “Chưa chắc” được giữ thành nhãn riêng.</text>
+<rect x="34" y="500" width="505" height="74" rx="14" fill="#ffffff"/>
+<text x="52" y="544" font-size="18" fill="#161514" font-weight="600" text-anchor="start">Theo luật · mở Tầng 3</text>
+<text x="514" y="545" font-size="22" fill="#4d6300" font-weight="700" text-anchor="end">14/48   29,17%</text>
+<rect x="559" y="500" width="505" height="74" rx="14" fill="#ffffff"/>
+<text x="577" y="544" font-size="18" fill="#161514" font-weight="600" text-anchor="start">Gemini · mở Tầng 3</text>
+<text x="1039" y="545" font-size="22" fill="#a02c56" font-weight="700" text-anchor="end">5/16   31,25%</text>
+<text x="34" y="611" font-size="18" fill="#55585c" font-weight="500" text-anchor="start">Mục tiêu tối đa 30% mỗi nhóm. Tập Gemini gồm 16 kịch bản được chọn từ 48 phiên theo luật.</text>
+</svg></main></html>

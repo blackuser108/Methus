@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="447" viewBox="0 0 1100 447" role="img" aria-labelledby="subjectst subjectsd" font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="subjectst">Biến thể hợp lệ theo môn học</title>
+<desc id="subjectsd">So sánh tỷ lệ mẫu và từng lần thay tham số vượt kiểm tra SymPy.</desc>
+<defs>
+<marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1100" height="447" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="25" width="56" height="31" rx="15" fill="#cbf71f"/>
+<text x="60" y="47" font-size="17" fill="#161514" font-weight="700" text-anchor="middle">03</text>
+<text x="104" y="49" font-size="27" fill="#161514" font-weight="700" text-anchor="start">Biến thể hợp lệ theo môn học</text>
+<text x="34" y="86" font-size="19" fill="#55585c" font-weight="500" text-anchor="start">Mỗi mẫu có thể tạo nhiều bộ tham số. Hai hàng cuối tính theo từng lần thay tham số.</text>
+<text x="34" y="148" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Mẫu · Giải tích 1</text>
+<rect x="356" y="126" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="126" width="441.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="148" font-size="19" fill="#161514" font-weight="600" text-anchor="end">21/24</text>
+<text x="1064" y="148" font-size="20" fill="#161514" font-weight="700" text-anchor="end">87,5%</text>
+<text x="34" y="214" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Mẫu · Đại số tuyến tính</text>
+<rect x="356" y="192" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="192" width="456.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="214" font-size="19" fill="#161514" font-weight="600" text-anchor="end">19/21</text>
+<text x="1064" y="214" font-size="20" fill="#161514" font-weight="700" text-anchor="end">90,5%</text>
+<text x="34" y="280" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Lần thử · Giải tích 1</text>
+<rect x="356" y="258" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="258" width="441.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="280" font-size="19" fill="#161514" font-weight="600" text-anchor="end">63/72</text>
+<text x="1064" y="280" font-size="20" fill="#161514" font-weight="700" text-anchor="end">87,5%</text>
+<text x="34" y="346" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Lần thử · Đại số tuyến tính</text>
+<rect x="356" y="324" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="324" width="484.2352941176471" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="346" font-size="19" fill="#161514" font-weight="600" text-anchor="end">49/51</text>
+<text x="1064" y="346" font-size="20" fill="#161514" font-weight="700" text-anchor="end">96,1%</text>
+<text x="34" y="407" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Cả hai môn có 40/45 mẫu hợp lệ. Trong 123 lần thay tham số, 112 lần vượt kiểm tra.</text>
+</svg>

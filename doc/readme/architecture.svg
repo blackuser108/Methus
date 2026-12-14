@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="492" viewBox="0 0 1100 492" role="img" aria-labelledby="architecturet architectured" font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="architecturet">Một lượt thi đi qua những thành phần nào?</title>
+<desc id="architectured">Next.js gọi FastAPI để xử lý toán và Supabase để lưu trạng thái.</desc>
+<defs>
+<marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1100" height="492" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="25" width="56" height="31" rx="15" fill="#cbf71f"/>
+<text x="60" y="47" font-size="17" fill="#161514" font-weight="700" text-anchor="middle">01</text>
+<text x="104" y="49" font-size="27" fill="#161514" font-weight="700" text-anchor="start">Một lượt thi đi qua những thành phần nào?</text>
+<rect x="28" y="86" width="260" height="340" rx="14" fill="#eceee8"/>
+<rect x="354" y="86" width="328" height="340" rx="14" fill="#e9eae5"/>
+<rect x="746" y="86" width="326" height="340" rx="14" fill="#eceee8"/>
+<path d="M272 248 H370" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#arr)"/>
+<path d="M666 225 H712 V184 H762" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#arr)"/>
+<path d="M666 277 H712 V344 H762" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="48" y="119" font-size="15" fill="#55585c" font-weight="700" text-anchor="start">TRÌNH DUYỆT</text>
+<text x="374" y="119" font-size="15" fill="#55585c" font-weight="700" text-anchor="start">ĐIỀU PHỐI</text>
+<text x="766" y="119" font-size="15" fill="#55585c" font-weight="700" text-anchor="start">DỊCH VỤ</text>
+<rect x="44" y="186" width="228" height="124" rx="14" fill="#ffffff"/>
+<text x="62" y="219" font-size="22" fill="#161514" font-weight="700" text-anchor="start">Hai vai trò</text>
+<text x="62" y="255" font-size="17" fill="#161514" font-weight="500" text-anchor="start">SV làm bài và vấn đáp</text>
+<text x="62" y="281" font-size="17" fill="#161514" font-weight="500" text-anchor="start">GV giao đề, duyệt điểm</text>
+<rect x="370" y="186" width="296" height="124" rx="14" fill="#cbf71f"/>
+<text x="388" y="219" font-size="22" fill="#161514" font-weight="700" text-anchor="start">Next.js</text>
+<text x="388" y="255" font-size="17" fill="#161514" font-weight="500" text-anchor="start">Kiểm tra quyền, khóa phần</text>
+<text x="388" y="281" font-size="17" fill="#161514" font-weight="500" text-anchor="start">Chọn câu hỏi, cập nhật lịch ôn</text>
+<rect x="762" y="133" width="294" height="124" rx="14" fill="#ffffff"/>
+<text x="780" y="166" font-size="22" fill="#161514" font-weight="700" text-anchor="start">FastAPI</text>
+<text x="780" y="202" font-size="17" fill="#161514" font-weight="500" text-anchor="start">OCR và vấn đáp qua AI</text>
+<text x="780" y="228" font-size="17" fill="#161514" font-weight="500" text-anchor="start">Kiểm tra toán bằng SymPy</text>
+<rect x="762" y="278" width="294" height="124" rx="14" fill="#ffffff"/>
+<text x="780" y="311" font-size="22" fill="#161514" font-weight="700" text-anchor="start">Supabase</text>
+<text x="780" y="347" font-size="17" fill="#161514" font-weight="500" text-anchor="start">Auth · PostgreSQL · Storage</text>
+<text x="780" y="373" font-size="17" fill="#161514" font-weight="500" text-anchor="start">Lớp, đề, bài nộp và ảnh</text>
+<text x="48" y="389" font-size="16" fill="#55585c" font-weight="500" text-anchor="start">src/app/sv  ·  src/app/gv</text>
+<text x="374" y="389" font-size="16" fill="#55585c" font-weight="500" text-anchor="start">src/lib/services  ·  src/app/api</text>
+<text x="32" y="466" font-size="17" fill="#55585c" font-weight="500" text-anchor="start">Luồng chính của kíp thi. Trình duyệt cũng dùng Supabase cho đăng nhập. Một số API lớp học gọi AI trực tiếp.</text>
+</svg>

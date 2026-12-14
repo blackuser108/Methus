@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="646" viewBox="0 0 1100 646" role="img" aria-labelledby="vivat vivad" font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="vivat">Vấn đáp A06/Q06 theo từng kịch bản</title>
+<desc id="vivad">Hai nhóm phiên dùng cùng bốn kịch bản. Dữ liệu do Sơn bàn giao ngày 14/12/2026.</desc>
+<defs>
+<marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1100" height="646" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="25" width="56" height="31" rx="15" fill="#cbf71f"/>
+<text x="60" y="47" font-size="17" fill="#161514" font-weight="700" text-anchor="middle">04</text>
+<text x="104" y="49" font-size="27" fill="#161514" font-weight="700" text-anchor="start">Vấn đáp A06/Q06 theo từng kịch bản</text>
+<text x="34" y="86" font-size="19" fill="#55585c" font-weight="500" text-anchor="start">Mỗi hàng có 12 phiên theo luật và 4 phiên gọi Gemini. Các ô ghi số phiên theo kết luận cuối.</text>
+<text x="487" y="135" font-size="21" fill="#161514" font-weight="700" text-anchor="middle">Theo luật · 48 phiên</text>
+<text x="362" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Hiểu</text>
+<text x="486" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Chưa chắc</text>
+<text x="610" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Chưa hiểu</text>
+<text x="34" y="222" font-size="19" fill="#161514" font-weight="600" text-anchor="start">A   Tự làm</text>
+<rect x="302" y="188" width="118" height="54" rx="8" fill="#cbf71f"/>
+<text x="361" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">12</text>
+<rect x="426" y="188" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="485" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="550" y="188" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="609" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<text x="34" y="282" font-size="19" fill="#161514" font-weight="600" text-anchor="start">B   Chép lời giải AI</text>
+<rect x="302" y="248" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="361" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="426" y="248" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="485" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="550" y="248" width="118" height="54" rx="8" fill="#cbf71f"/>
+<text x="609" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">12</text>
+<text x="34" y="342" font-size="19" fill="#161514" font-weight="600" text-anchor="start">C   Dùng AI và hiểu bài</text>
+<rect x="302" y="308" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="361" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">10</text>
+<rect x="426" y="308" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="485" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">2</text>
+<rect x="550" y="308" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="609" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<text x="34" y="402" font-size="19" fill="#161514" font-weight="600" text-anchor="start">D   Học thuộc dạng</text>
+<rect x="302" y="368" width="118" height="54" rx="8" fill="#ffd6f5"/>
+<text x="361" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">2</text>
+<rect x="426" y="368" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="485" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">2</text>
+<rect x="550" y="368" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="609" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">8</text>
+<text x="877" y="135" font-size="21" fill="#161514" font-weight="700" text-anchor="middle">Gọi Gemini · 16 phiên</text>
+<text x="752" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Hiểu</text>
+<text x="876" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Chưa chắc</text>
+<text x="1000" y="173" font-size="17" fill="#55585c" font-weight="600" text-anchor="middle">Chưa hiểu</text>
+<rect x="692" y="188" width="118" height="54" rx="8" fill="#cbf71f"/>
+<text x="751" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">4</text>
+<rect x="816" y="188" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="875" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="940" y="188" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="999" y="223" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="692" y="248" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="751" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="816" y="248" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="875" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="940" y="248" width="118" height="54" rx="8" fill="#cbf71f"/>
+<text x="999" y="283" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">4</text>
+<rect x="692" y="308" width="118" height="54" rx="8" fill="#cbf71f"/>
+<text x="751" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">4</text>
+<rect x="816" y="308" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="875" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="940" y="308" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="999" y="343" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="692" y="368" width="118" height="54" rx="8" fill="#e9eae5"/>
+<text x="751" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">0</text>
+<rect x="816" y="368" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="875" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">2</text>
+<rect x="940" y="368" width="118" height="54" rx="8" fill="#f2ffc4"/>
+<text x="999" y="403" font-size="23" fill="#161514" font-weight="700" text-anchor="middle">2</text>
+<text x="34" y="469" font-size="18" fill="#55585c" font-weight="500" text-anchor="start">Ô hồng đánh dấu hai phiên học thuộc được xếp “Hiểu”. “Chưa chắc” được giữ thành nhãn riêng.</text>
+<rect x="34" y="500" width="505" height="74" rx="14" fill="#ffffff"/>
+<text x="52" y="544" font-size="18" fill="#161514" font-weight="600" text-anchor="start">Theo luật · mở Tầng 3</text>
+<text x="514" y="545" font-size="22" fill="#4d6300" font-weight="700" text-anchor="end">14/48   29,17%</text>
+<rect x="559" y="500" width="505" height="74" rx="14" fill="#ffffff"/>
+<text x="577" y="544" font-size="18" fill="#161514" font-weight="600" text-anchor="start">Gemini · mở Tầng 3</text>
+<text x="1039" y="545" font-size="22" fill="#a02c56" font-weight="700" text-anchor="end">5/16   31,25%</text>
+<text x="34" y="611" font-size="18" fill="#55585c" font-weight="500" text-anchor="start">Mục tiêu tối đa 30% mỗi nhóm. Tập Gemini gồm 16 kịch bản được chọn từ 48 phiên theo luật.</text>
+</svg>

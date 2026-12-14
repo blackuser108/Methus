@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="447" viewBox="0 0 1100 447" role="img" aria-labelledby="sympyt sympyd" font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="sympyt">SymPy xử lý hai cách viết đáp án</title>
+<desc id="sympyd">Hai nhóm gồm 18 đáp án sai tinh vi và 9 dạng tương đương. So sánh LaTeX thô với dữ liệu chuẩn hóa.</desc>
+<defs>
+<marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1100" height="447" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="25" width="56" height="31" rx="15" fill="#cbf71f"/>
+<text x="60" y="47" font-size="17" fill="#161514" font-weight="700" text-anchor="middle">02</text>
+<text x="104" y="49" font-size="27" fill="#161514" font-weight="700" text-anchor="start">SymPy xử lý hai cách viết đáp án</text>
+<text x="34" y="86" font-size="19" fill="#55585c" font-weight="500" text-anchor="start">Tỷ lệ có kết luận đúng trên cùng nhóm đầu vào. Phần xám là các ca chưa xác minh.</text>
+<text x="34" y="148" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Phát hiện sai · LaTeX thô</text>
+<rect x="356" y="126" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="126" width="420.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="148" font-size="19" fill="#161514" font-weight="600" text-anchor="end">15/18</text>
+<text x="1064" y="148" font-size="20" fill="#161514" font-weight="700" text-anchor="end">83,3%</text>
+<text x="34" y="214" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Phát hiện sai · chuẩn hóa</text>
+<rect x="356" y="192" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="192" width="504.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="214" font-size="19" fill="#161514" font-weight="600" text-anchor="end">18/18</text>
+<text x="1064" y="214" font-size="20" fill="#161514" font-weight="700" text-anchor="end">100,0%</text>
+<text x="34" y="280" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Nhận đúng · LaTeX thô</text>
+<rect x="356" y="258" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="258" width="224.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="280" font-size="19" fill="#161514" font-weight="600" text-anchor="end">4/9</text>
+<text x="1064" y="280" font-size="20" fill="#161514" font-weight="700" text-anchor="end">44,4%</text>
+<text x="34" y="346" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Nhận đúng · chuẩn hóa</text>
+<rect x="356" y="324" width="504" height="29" rx="6" fill="#e2e5da"/>
+<rect x="356" y="324" width="504.0" height="29" rx="6" fill="#cbf71f"/>
+<text x="935" y="346" font-size="19" fill="#161514" font-weight="600" text-anchor="end">9/9</text>
+<text x="1064" y="346" font-size="20" fill="#161514" font-weight="700" text-anchor="end">100,0%</text>
+<text x="34" y="407" font-size="19" fill="#161514" font-weight="600" text-anchor="start">Đầu vào chuẩn hóa giúp xác minh thêm 3 đáp án sai và 5 đáp án đúng dạng tương đương.</text>
+</svg>
