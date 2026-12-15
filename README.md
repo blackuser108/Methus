@@ -1,8 +1,10 @@
 # Methus · Ôn đúng chỗ hổng
 
+[![MIT License](doc/readme/license-mit.svg)](LICENSE)
+
 **Giải đúng rồi, bạn có giải thích được vì sao?** Methus hỏi lại một bước quan trọng trong bài Giải tích 1 hoặc Đại số tuyến tính. Từ câu trả lời, sinh viên có thể xem lại lỗi và chọn bài ôn tiếp theo. Giảng viên có thể đối chiếu ảnh gốc, từng lượt vấn đáp và điểm đề xuất trước khi chốt bài của lớp.
 
-**GDG 6 KRYPTON · GDG-HUST Internal Hackathon 2026 · Công nghệ giáo dục** · [MIT License](LICENSE)
+**GDG 6 KRYPTON · GDG-HUST Internal Hackathon 2026 · Công nghệ giáo dục**
 
 [**Mở Methus**](https://methus-blue.vercel.app) · [Luồng thi](#exam) · [60 phản hồi](#feedback) · [Kiểm thử AI](#a06) · [Kiến trúc](#architecture) · [Chạy cục bộ](#setup)
 
