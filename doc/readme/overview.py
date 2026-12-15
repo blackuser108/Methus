@@ -32,11 +32,6 @@ def path(d, head=True):
     parts.append(f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="2.5"{marker}/>')
 
 
-def decision(y, value):
-    parts.append(f'<path d="M550 {y-54}l138 54 -138 54 -138 -54Z" fill="{LIME}"/>')
-    center(550, y+7, value, 20, 700)
-
-
 def heading(index, title, subtitle):
     parts.clear()
     box(32, 24, 62, 34, INK, 17)
@@ -45,72 +40,101 @@ def heading(index, title, subtitle):
     label(34, 91, subtitle, 19, 500, MUTED)
 
 
-def save(name, height, title, description):
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="{height}"
- viewBox="0 0 1100 {height}" role="img" aria-labelledby="{name}-title {name}-desc"
- font-family="Plus Jakarta Sans, Arial, sans-serif">
+def save(name, height, title, description, width=1100, scale=1):
+    family = "Arial, sans-serif" if name == "exam-flow" else "Plus Jakarta Sans, Arial, sans-serif"
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{int(width*scale)}" height="{int(height*scale)}"
+ viewBox="0 0 {width} {height}" role="img" aria-labelledby="{name}-title {name}-desc"
+ font-family="{family}">
 <title id="{name}-title">{title}</title>
 <desc id="{name}-desc">{description}</desc>
 <defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
 <path d="M0 0L6 3L0 6Z" fill="{INK}"/></marker></defs>
-<rect width="1100" height="{height}" rx="20" fill="{BG}"/>
+<rect width="{width}" height="{height}" rx="20" fill="{BG}"/>
 """
     svg += "\n".join(parts) + "\n</svg>\n"
     (OUT / f"{name}.svg").write_text(svg, encoding="utf8")
 
 
 def exam():
-    heading("01", "Đi từ phần thi đến quyết định chốt điểm",
-            "Kíp thi chỉ mở phần có trong đề. Khi nộp một phần, sinh viên không thể sửa lại phần đó.")
-    box(358, 119, 384, 52, INK, 26)
-    center(550, 153, "Bắt đầu kíp thi", 23, 700, PAPER)
-    path("M550 171V196")
-    decision(250, "Có P1?")
-    path("M550 304V354")
-    center(390, 335, "Chuyên đề hoặc giữa kỳ", 18, 700)
-    path("M688 250H1012V837H884")
-    label(780, 232, "Cuối kỳ · đến P3", 19, 700)
-    for y, number, title, detail, prompt, color in [
-        (354, "P1", "Trắc nghiệm", "Chấm lựa chọn, ghi nhận câu sai hoặc bỏ trống.",
-         "Hỏi bước quyết định hoặc đổi dữ kiện.", PALE),
-        (515, "P2", "Đúng / sai", "Câu ghép chỉ có điểm khi đúng toàn bộ các ý.",
-         "Hỏi lại ý sai, điều kiện biên hoặc phản ví dụ.", SKY),
-        (776, "P3", "Tự luận", "Đọc ảnh → xác nhận công thức → chấm từng bước.",
-         "Hỏi về bước nhảy hoặc phép biến đổi sai.", "#fff0c9")]:
-        box(216, y, 668, 122, PAPER)
-        box(232, y+17, 76, 88, color)
-        center(270, y+70, number, 25, 700)
-        label(330, y+33, title, 23, 700)
-        label(330, y+67, detail, 19)
-        label(330, y+97, prompt, 19, 600, "#445900")
-    path("M550 476V515")
-    path("M550 637V660")
-    decision(714, "Có P3?")
-    path("M550 768V776")
-    label(691, 757, "Chuyên đề", 18, 700)
-    path("M412 714H90V933H550", False)
-    label(104, 699, "Giữa kỳ · bỏ qua P3", 18, 700)
-    path("M550 898V933", False)
-    parts.append('<circle cx="550" cy="933" r="5" fill="#161514"/>')
-    path("M550 933V962")
-    decision(1016, "Đề chung?")
-    path("M412 1016H276V1078")
-    path("M688 1016H824V1078")
-    for x, title, line1, line2, fill in [
-        (32, "Đề riêng · Giảng viên duyệt", "Rà lại bài gốc, lượt hỏi và cảnh báo.",
-         "Điều chỉnh khi cần rồi chốt điểm.", SKY),
-        (580, "Đề chung · Tự chốt", "Giữ điểm gốc trong giới hạn thang đề.",
-         "Ghi mức hiểu riêng để theo dõi.", PALE)]:
-        box(x, 1078, 488, 130, fill)
-        label(x+24, 1117, title, 22, 700)
-        label(x+24, 1151, line1, 19)
-        label(x+24, 1180, line2, 19)
-    box(32, 1233, 1036, 148, INK, 16)
-    label(58, 1270, "Vấn đáp sau từng phần", 22, 700, LIME)
-    label(58, 1303, "Giữ các câu sai, bỏ trống, thiếu bước và câu giảng viên đánh dấu trong đề giao.", 19, 500, PAPER)
-    label(58, 1332, "Chọn thêm tối đa 3 câu mỗi phần. Dùng tỷ lệ sai lịch sử khi đủ 10 lượt hợp lệ.", 19, 500, PAPER)
-    label(58, 1361, "Khi đã hỏi xong hoặc không có câu được chọn, hệ thống chuyển tiếp.", 19, 500, PAPER)
-    save("exam-flow", 1412, "Luồng thi Methus", "Chuyên đề làm P1, P2 và P3. Giữa kỳ bỏ P3. Cuối kỳ chỉ làm P3. Đề riêng chờ duyệt.")
+    """GDG templates. Outer rails bypass sections disabled for final and midterm."""
+    parts.clear()
+
+    def gate(y, question):
+        parts.append(f'<path d="M220 {y-42}l105 42 -105 42 -105 -42Z" fill="{LIME}"/>')
+        center(220, y+6, question, 18, 700)
+
+    def card(y, title, *lines, color=PAPER):
+        height = 46 + 24*len(lines)
+        box(42, y, 356, height, color, 12)
+        label(56, y+27, title, 19, 700)
+        for i, line in enumerate(lines):
+            label(56, y+53+24*i, line, 18, 400)
+        return y+height
+
+    def chain(y, title, *lines, color=PAPER):
+        path(f"M220 {y}v24")
+        return card(y+26, title, *lines, color=color)
+
+    box(42, 16, 356, 50, INK, 25)
+    center(220, 48, "Sinh viên bắt đầu kíp thi", 21, 700, LIME)
+    path("M220 66V90")
+    gate(134, "Có P1?")
+    label(333, 121, "Cuối kỳ", 18, 700)
+    label(333, 158, "Bỏ P1, P2", 17, 600)
+    path("M220 176V226")
+    label(234, 207, "Chuyên đề / giữa kỳ", 17, 700)
+    y = card(228, "P1  ·  Trắc nghiệm", "Chỉ mở P1. Nộp xong, khóa đáp án", "và tính điểm theo từng câu.", color=SKY)
+    y = chain(y, "Hybrid Orchestrator  ·  Chọn câu P1", "Giữ câu sai, bỏ trống và trọng tâm.", "Thêm tối đa 3 câu đúng khác.")
+    y = chain(y, "AI hỏi về cách làm", "Sai → tìm bước bắt đầu sai.", "Đúng → hỏi bước chính hoặc đổi đề.", color=PALE)
+    y = chain(y, "P2  ·  Đúng / sai", "Khóa P1 và P3. Với câu ghép A–E,", "phải đúng cả 5 ý mới có điểm.", "Lưu từng ý sai để hỏi lại.", color=SKY)
+    y = chain(y, "Hybrid Orchestrator  ·  Chọn câu P2", "Giữ câu sai, bỏ trống và trọng tâm.", "Thêm tối đa 3 câu đúng khác.")
+    y = chain(y, "AI hỏi từng ý", "Hỏi lại ý sai hoặc yêu cầu nêu", "phản ví dụ hay điều kiện biên.", color=PALE)
+    g = y+68
+    path(f"M220 {y}v24")
+    gate(g, "Có P3?")
+    label(30, g-14, "Giữa kỳ", 18, 700)
+    label(31, g+23, "Bỏ P3", 17, 600)
+    path(f"M220 {g+42}v50")
+    label(233, g+73, "Chuyên đề", 18, 700)
+    p3 = g+94
+    path(f"M325 134H422V{p3+46}H400")
+    y = card(p3, "P3  ·  Tự luận", "Chỉ mở P3. Nhập lời giải hoặc tải ảnh.", "Với ảnh, kiểm tra và sửa kết quả OCR.", color=SKY)
+    y = chain(y, "Nộp bài và chấm sơ bộ", "OCR  ·  /v1/ocr/parse", "SymPy  ·  /v1/essay/grade-sympy", "Đề xuất điểm theo tiêu chí chấm.")
+    y = chain(y, "Hybrid Orchestrator  ·  Chọn câu P3", "Giữ câu trọng tâm, sai, bỏ trống", "hoặc thiếu bước. Thêm tối đa 3 câu", "ngoài nhóm bắt buộc.")
+    y = chain(y, "AI hỏi về phép biến đổi", "Làm rõ bước nhảy, lỗi đọc ảnh hoặc", "kết quả SymPy chưa xác minh.", color=PALE)
+    path(f"M115 {g}H18V{y+73}H40")
+    y = chain(y, "Tổng hợp kết quả", "Cộng điểm bài làm. Tính riêng mức", "hiểu từ các phần có kết quả số.", color=SKY)
+    path(f"M220 {y}v24")
+    g = y+68
+    gate(g, "Đề chung?")
+    path(f"M220 {g+42}v18", head=False)
+    for x, side, title, lines, color in [
+        (12, 110, "Đề riêng", ["Giao cá nhân / lớp", "Giảng viên rà cờ", "cảnh báo, chỉnh và", "chốt điểm."], SKY),
+        (226, 330, "Đề chung", ["Hệ thống tự chốt", "theo thang đề.", "Giữ điểm gốc và", "ghi riêng mức hiểu."], PALE)]:
+        path(f"M220 {g+60}H{side}v26")
+        box(x, g+88, 202, 152, color, 12)
+        label(x+14, g+118, title, 20, 700)
+        for i, line in enumerate(lines):
+            label(x+14, g+146+i*24, line, 18, 400)
+    y = g+258
+    box(12, y, 416, 204, INK, 14)
+    label(28, y+30, "Quy tắc chọn câu ở cả ba phần", 19, 700, LIME)
+    for i, line in enumerate([
+        "Chỉ đề riêng giữ mọi câu giảng viên chọn.",
+        "Giới hạn 3 chỉ áp dụng cho câu bổ sung.",
+        "Chỉ dùng tỷ lệ sai từ SQL khi có ít nhất",
+        "10 lượt làm đủ điều kiện trong phần đó.",
+        "Nếu không có câu cần hỏi, hệ thống",
+        "chuyển tiếp mà không mở vấn đáp."]):
+        label(28, y+59+i*25, line, 18, 400, PAPER)
+    y += 220
+    box(12, y, 416, 112, PAPER, 12)
+    label(28, y+30, "Ôn tập sau khi có điểm  ·  B05", 19, 700)
+    label(28, y+59, "Mastery tổng hợp mức thành thạo.", 18, 400)
+    label(28, y+85, "FSRS dùng mức nhớ để hẹn lần ôn sau.", 18, 400)
+    save("exam-flow", y+126, "Luồng thi Methus",
+         "Cuối kỳ vào P3. Giữa kỳ dừng sau P2. Chuyên đề làm đủ ba phần. Đề riêng chờ giảng viên chốt.",
+         width=440, scale=1.5)
 
 
 def survey():
@@ -172,7 +196,7 @@ if __name__ == "__main__":
     finance()
     figures = ["exam-flow","survey","finance"]
     html = '<!doctype html><html lang="vi"><meta charset="utf-8"><title>Methus · Sản phẩm và khảo sát</title>'
-    html += '<style>body{max-width:1100px;background:#161514;margin:2em auto}svg{display:block;width:100%;height:auto;margin:2em auto}</style><main>'
+    html += '<style>body{max-width:1100px;background:#161514;margin:2em auto}svg{display:block;width:100%;max-width:1100px;height:auto;margin:2em auto}svg:first-child{max-width:660px}</style><main>'
     for name in figures:
         html += (OUT / (name+".svg")).read_text(encoding="utf8").replace('id="tip"',f'id="tip-{name}"').replace('url(#tip)',f'url(#tip-{name})')
     (OUT/"overview.html").write_text(html+"</main></html>\n",encoding="utf8")

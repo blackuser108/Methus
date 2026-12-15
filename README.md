@@ -6,7 +6,7 @@
 
 [**Mở Methus**](https://methus-blue.vercel.app) · [Luồng thi](#exam) · [60 phản hồi](#feedback) · [Kiểm thử AI](#a06) · [Kiến trúc](#architecture) · [Chạy cục bộ](#setup)
 
-*Nhấn vào ảnh để xem kích thước gốc hoặc vào sơ đồ để mở bản chi tiết.*
+*Nhấn vào ảnh để xem kích thước gốc hoặc mở sơ đồ ở kích thước đầy đủ.*
 
 ![Trang tổng quan tài khoản sinh viên demo với tiến độ hai môn và lịch ôn](doc/readme/student.png)
 
@@ -40,9 +40,15 @@
 | Giữa kỳ | 10 | 5 | 0 | 30 |
 | Cuối kỳ | 0 | 0 | 7 hoặc 9 tùy đề | 10 |
 
+### Luồng thi và vấn đáp từng phần
+
+Đọc từ trên xuống. Nhánh bên phải đưa đề cuối kỳ thẳng đến tự luận. Nhánh bên trái đưa đề giữa kỳ đến bước tổng hợp sau phần đúng/sai. [Xem bản tóm tắt](doc/readme/compact/exam-flow.svg).
+
 <p align="center">
-  <a href="doc/readme/exam-flow.svg"><img src="doc/readme/compact/exam-flow.svg" alt="Chuyên đề đi qua P1, P2, P3. Giữa kỳ kết thúc sau P2. Cuối kỳ đi thẳng P3. Đề riêng chờ duyệt, đề chung tự chốt."></a>
+  <a href="doc/readme/exam-flow.svg"><img src="doc/readme/exam-flow.svg" alt="Chuyên đề đi qua P1, P2, P3. Giữa kỳ kết thúc sau P2. Cuối kỳ đi thẳng P3. Đề riêng chờ duyệt, đề chung tự chốt."></a>
 </p>
+
+Xem [cấu trúc câu ghép A–E](supabase/migrations/20261213084819_methus_sectioned_exam_schema.sql), [quy tắc khóa phần và chốt điểm](supabase/migrations/20261213085012_methus_sectioned_exam_runtime_rpcs.sql), [chấm tự luận](src/lib/services/exam-assessment.ts) và [lập lịch FSRS](src/app/api/learning/fsrs/route.ts).
 
 ### Methus chọn câu nào để hỏi lại?
 
