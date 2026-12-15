@@ -6,6 +6,8 @@
 
 [**Mở Methus**](https://methus-blue.vercel.app) · [Luồng thi](#exam) · [60 phản hồi](#feedback) · [Kiểm thử AI](#a06) · [Kiến trúc](#architecture) · [Chạy cục bộ](#setup)
 
+*Nhấn vào ảnh để xem kích thước gốc hoặc vào sơ đồ để mở bản chi tiết.*
+
 ![Trang tổng quan tài khoản sinh viên demo với tiến độ hai môn và lịch ôn](doc/readme/student.png)
 
 *Ảnh giao diện trong README lấy từ Chương 3 của báo cáo sản phẩm, dùng tài khoản demo. Con số trên màn hình minh họa lịch sử của một tài khoản.*
@@ -22,9 +24,13 @@
 | Sinh viên trong lớp | [Lớp của tôi](https://methus-blue.vercel.app/sv/lop) hoặc kíp riêng được cấp quyền | Nộp bài theo phân công và xem kết quả sau khi giảng viên duyệt. |
 | Giảng viên | [Quản lý kíp](https://methus-blue.vercel.app/gv/kip-thi) hoặc [quản lý lớp](https://methus-blue.vercel.app/gv/lop) | Chọn phạm vi đề, cấu hình điểm, rà ảnh và câu trả lời, chốt điểm đề riêng. |
 
-| Kho đề theo chuyên đề | Màn hình làm bài |
-|---|---|
-| ![Chọn đề từ danh sách hai môn](doc/readme/library.png) | ![Làm trắc nghiệm với các phần sau đang khóa](doc/readme/exam.png) |
+**Kho đề theo chuyên đề**
+
+![Chọn đề từ danh sách hai môn](doc/readme/library.png)
+
+**Màn hình làm bài**
+
+![Làm trắc nghiệm với các phần sau đang khóa](doc/readme/exam.png)
 
 ### Ba mẫu đề, ba đường đi
 
@@ -34,7 +40,9 @@
 | Giữa kỳ | 10 | 5 | 0 | 30 |
 | Cuối kỳ | 0 | 0 | 7 hoặc 9 tùy đề | 10 |
 
-![Chuyên đề đi qua P1, P2, P3. Giữa kỳ kết thúc sau P2. Cuối kỳ đi thẳng P3. Đề riêng chờ duyệt, đề chung tự chốt.](doc/readme/exam-flow.svg)
+<p align="center">
+  <a href="doc/readme/exam-flow.svg"><img src="doc/readme/compact/exam-flow.svg" alt="Chuyên đề đi qua P1, P2, P3. Giữa kỳ kết thúc sau P2. Cuối kỳ đi thẳng P3. Đề riêng chờ duyệt, đề chung tự chốt."></a>
+</p>
 
 ### Methus chọn câu nào để hỏi lại?
 
@@ -57,9 +65,13 @@ Sinh viên có thể mở [sổ câu sai](https://methus-blue.vercel.app/sv/cau-
 <details>
 <summary>Xem sổ câu sai, lịch ôn và màn hình giảng viên</summary>
 
-| Sổ câu sai | Lịch ôn |
-|---|---|
-| ![Câu cần xem lại theo lớp](doc/readme/mistakes.png) | ![Chuyên đề cần ôn và ngày thi](doc/readme/review.png) |
+**Sổ câu sai**
+
+![Câu cần xem lại theo lớp](doc/readme/mistakes.png)
+
+**Lịch ôn**
+
+![Chuyên đề cần ôn và ngày thi](doc/readme/review.png)
 
 Giảng viên quản lý lớp, thêm sinh viên theo mã số, giao bài và chọn câu trọng tâm. Khi chấm, có thể rà lại ảnh gốc và câu trả lời trước khi sửa điểm đề xuất.
 
@@ -73,7 +85,9 @@ Giảng viên quản lý lớp, thêm sinh viên theo mã số, giao bài và ch
 
 Trong [khảo sát Methus](https://docs.google.com/forms/d/17W_BLOSBO1bpQhvuIxEF607PJzgSqWcUdTvkWe_ZI0o/viewanalytics) tính đến 16/12/2026, 50 sinh viên và 10 giảng viên hoặc trợ giảng đã trả lời. **40/60** cho biết từng đạt điểm quá trình tốt sau khi ôn đề mẫu hoặc dùng AI nhưng vẫn gặp khó khi thi tự luận không có AI. Có **45/60** phản hồi cho biết sử dụng AI thường xuyên hoặc thỉnh thoảng. Hai câu hỏi được tổng hợp riêng, chưa biết có bao nhiêu người thuộc cả hai nhóm.
 
-![Năm tiêu chí được chấm từ 4,18 đến 4,53 trên 5. Có 10 người muốn đăng ký ngay, 30 muốn thử trước, 20 chỉ dùng miễn phí.](doc/readme/survey.svg)
+<p align="center">
+  <a href="doc/readme/survey.svg"><img src="doc/readme/compact/survey.svg" alt="Năm tiêu chí được chấm từ 4,18 đến 4,53 trên 5. Có 10 người muốn đăng ký ngay, 30 muốn thử trước, 20 chỉ dùng miễn phí."></a>
+</p>
 
 **56/60** chấm khả năng giúp nhận ra lỗi qua vấn đáp ở mức 4–5. Chỉ **47/60** đánh dấu đã thử tính năng này. Cả 60 người đều trả lời câu đánh giá, nên chưa thể tính riêng mức hài lòng của nhóm đã dùng. Có 28 người chắc chắn muốn dùng khi ôn thi và 20 người có thể thử.
 
@@ -93,9 +107,13 @@ Ngày 14/12/2026, Đào Trọng Sơn bàn giao kết quả đánh giá AI Servic
 | Sinh câu hỏi trên 16 đề gốc | **16/16** đầu ra hợp lệ | 12 câu do AI sinh, 2 câu thay thế sau tiền kiểm và 2 câu dùng ngân hàng theo thiết kế. |
 | Đọc bài viết tay | **7/7** ảnh rõ có đáp số đúng | 3/20 bước cần người dùng kiểm tra. Một ảnh mờ riêng bị từ chối và yêu cầu chụp lại hoặc nhập tay. |
 
-![So sánh tỷ lệ xác minh đúng với LaTeX thô và biểu thức chuẩn hóa](doc/readme/sympy.svg)
+<p align="center">
+  <a href="doc/readme/sympy.svg"><img src="doc/readme/compact/sympy.svg" alt="So sánh tỷ lệ xác minh đúng với LaTeX thô và biểu thức chuẩn hóa"></a>
+</p>
 
-![Ma trận bốn kịch bản vấn đáp với ba nhãn Hiểu, Chưa chắc và Chưa hiểu cho 48 phiên theo luật và 16 phiên gọi Gemini](doc/readme/viva.svg)
+<p align="center">
+  <a href="doc/readme/viva.svg"><img src="doc/readme/compact/viva.svg" alt="Ma trận bốn kịch bản vấn đáp với ba nhãn Hiểu, Chưa chắc và Chưa hiểu cho 48 phiên theo luật và 16 phiên gọi Gemini"></a>
+</p>
 
 **Điểm cần cải thiện là nhận diện học thuộc.** Trong 12 phiên học thuộc theo luật, hệ thống xếp 8 phiên “Chưa hiểu”, 2 “Chưa chắc” và 2 “Hiểu”. Nếu gộp hai nhóm cần xem lại cho cả kịch bản B và D, kết quả là 22/24. Riêng nhãn “Chưa hiểu” chiếm 20/24.
 
@@ -104,7 +122,9 @@ Tầng 3 được mở ở 14/48 phiên theo luật (29,2%) và 5/16 phiên gọ
 <details>
 <summary>Xem kết quả biến thể theo hai môn và các giới hạn của bộ đo</summary>
 
-![Giải tích đạt 21/24 mẫu và 63/72 lượt. Đại số đạt 19/21 mẫu và 49/51 lượt.](doc/readme/subjects.svg)
+<p align="center">
+  <a href="doc/readme/subjects.svg"><img src="doc/readme/compact/subjects.svg" alt="Giải tích đạt 21/24 mẫu và 63/72 lượt. Đại số đạt 19/21 mẫu và 49/51 lượt."></a>
+</p>
 
 Khi đưa trực tiếp chuỗi LaTeX của 16 đáp án gốc vào bộ xác minh, **11/16** được xác nhận và 5 chưa xác minh. Đây là phép thử khác với sinh câu hỏi Tầng 2 có ngân hàng dự phòng. Bảy ảnh rõ cũng chưa đủ để kết luận độ chính xác trên mọi kiểu chữ viết.
 
@@ -114,7 +134,9 @@ Khi đưa trực tiếp chuỗi LaTeX của 16 đáp án gốc vào bộ xác mi
 
 Báo cáo mô phỏng một học kỳ bốn tháng ở giá **59.000 đồng/Pro** và tỷ lệ trả phí **8%**. Với 3.000 người, 240 tài khoản Pro tạo khoảng 14,2 triệu đồng doanh thu. Trừ AI và hạ tầng còn khoảng 7,6 triệu đồng trước lương, marketing và các chi phí khác.
 
-![Ba kịch bản có 3.000, 10.000 và 30.000 người dùng. Phần còn lại sau AI và hạ tầng lần lượt là 7,6, 49,2 và 170,8 triệu đồng.](doc/readme/finance.svg)
+<p align="center">
+  <a href="doc/readme/finance.svg"><img src="doc/readme/compact/finance.svg" alt="Ba kịch bản có 3.000, 10.000 và 30.000 người dùng. Phần còn lại sau AI và hạ tầng lần lượt là 7,6, 49,2 và 170,8 triệu đồng."></a>
+</p>
 
 Trong khảo sát, **10/60** chọn đăng ký ngay ở khoảng giá 49.000–59.000 đồng. Con số này thể hiện ý định ở một khoảng giá. Chưa có bằng chứng cho tỷ lệ mua thực tế ở riêng mức 59.000 đồng. [Bảng dự toán và phạm vi thí điểm](doc/readme/evidence.md) tách các giả định khỏi kết quả quan sát.
 
@@ -122,7 +144,9 @@ Trong khảo sát, **10/60** chọn đăng ký ngay ở khoảng giá 49.000–5
 
 ## Kiến trúc và hướng đọc mã
 
-![Next.js điều phối kíp thi, gọi FastAPI xử lý toán và Supabase lưu bài, phiên và tệp](doc/readme/architecture.svg)
+<p align="center">
+  <a href="doc/readme/architecture.svg"><img src="doc/readme/compact/architecture.svg" alt="Next.js điều phối kíp thi, gọi FastAPI xử lý toán và Supabase lưu bài, phiên và tệp"></a>
+</p>
 
 Muốn lần theo một lượt thi, bắt đầu từ [ExamWorkspace](src/components/exam/ExamWorkspace.tsx), xem [API kíp thi](src/app/api/exams/route.ts), sau đó đối chiếu [các hàm chuyển trạng thái trong PostgreSQL](supabase/migrations/20261213085012_methus_sectioned_exam_runtime_rpcs.sql).
 

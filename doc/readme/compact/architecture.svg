@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="602" viewBox="0 0 400 430" font-family="Arial,sans-serif" fill="#181917">
+<rect width="400" height="430" fill="#f7f8f2" rx="12"/>
+<rect x="16" y="15" width="7" height="23" rx="3" fill="#cbf71f"/>
+<text x="32" y="33" text-anchor="start" font-size="20" font-weight="700">Kiến trúc Methus</text>
+<text x="16" y="61" text-anchor="start" font-size="16" font-weight="400">Trình duyệt gửi yêu cầu đến máy chủ web.</text>
+<rect x="14" y="82" width="372" height="62" rx="6" fill="white"/>
+<text x="26" y="106" text-anchor="start" font-size="16" font-weight="700">Trình duyệt · Sinh viên và giảng viên</text>
+<text x="26" y="130" text-anchor="start" font-size="16" font-weight="400">Làm bài, vấn đáp và duyệt điểm.</text>
+<text x="30" y="167" text-anchor="start" font-size="16" font-weight="700">↓   Gửi yêu cầu</text>
+<rect x="14" y="180" width="372" height="62" rx="6" fill="#cbf71f"/>
+<text x="26" y="204" text-anchor="start" font-size="16" font-weight="700">Next.js · Điều phối kíp thi</text>
+<text x="26" y="228" text-anchor="start" font-size="16" font-weight="400">Kiểm tra quyền và chuyển phần thi.</text>
+<text x="30" y="267" text-anchor="start" font-size="16" font-weight="700">↓   Gọi dịch vụ theo tác vụ</text>
+<rect x="14" y="280" width="372" height="62" rx="6" fill="#d8f3fd"/>
+<text x="26" y="304" text-anchor="start" font-size="16" font-weight="700">FastAPI · Xử lý toán</text>
+<text x="26" y="328" text-anchor="start" font-size="16" font-weight="400">Đọc ảnh, kiểm tra biểu thức và vấn đáp.</text>
+<rect x="14" y="352" width="372" height="62" rx="6" fill="#d8f3fd"/>
+<text x="26" y="376" text-anchor="start" font-size="16" font-weight="700">Supabase · Xác thực và lưu trữ</text>
+<text x="26" y="400" text-anchor="start" font-size="16" font-weight="400">Lưu bài làm, tệp và từng lượt trả lời.</text>
+</svg>

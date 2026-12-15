@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="820" viewBox="0 0 400 586" font-family="Arial,sans-serif" fill="#181917">
+<rect width="400" height="586" fill="#f7f8f2" rx="12"/>
+<rect x="16" y="15" width="7" height="23" rx="3" fill="#cbf71f"/>
+<text x="32" y="33" text-anchor="start" font-size="20" font-weight="700">Ba đường đi trong một kíp thi</text>
+<text x="16" y="61" text-anchor="start" font-size="16" font-weight="400">Sau mỗi phần, hệ thống chọn câu để hỏi lại.</text>
+<rect x="14" y="77" width="372" height="32" rx="6" fill="#cbf71f"/>
+<text x="26" y="99" text-anchor="start" font-size="16" font-weight="700">Chuyên đề</text>
+<text x="202" y="99" text-anchor="start" font-size="16" font-weight="700">P1 → P2 → P3</text>
+<rect x="14" y="113" width="372" height="32" rx="6" fill="#d8f3fd"/>
+<text x="26" y="135" text-anchor="start" font-size="16" font-weight="700">Giữa kỳ</text>
+<text x="202" y="135" text-anchor="start" font-size="16" font-weight="700">P1 → P2</text>
+<rect x="14" y="149" width="372" height="32" rx="6" fill="#d8f3fd"/>
+<text x="26" y="171" text-anchor="start" font-size="16" font-weight="700">Cuối kỳ</text>
+<text x="202" y="171" text-anchor="start" font-size="16" font-weight="700">P3</text>
+<rect x="14" y="196" width="372" height="62" rx="6" fill="white"/>
+<text x="26" y="220" text-anchor="start" font-size="16" font-weight="700">P1   Trắc nghiệm</text>
+<text x="26" y="244" text-anchor="start" font-size="16" font-weight="400">Giải thích bước chính hoặc sửa lỗi sai.</text>
+<rect x="14" y="266" width="372" height="62" rx="6" fill="white"/>
+<text x="26" y="290" text-anchor="start" font-size="16" font-weight="700">P2   Đúng / sai</text>
+<text x="26" y="314" text-anchor="start" font-size="16" font-weight="400">Đúng mọi ý mới được điểm của câu.</text>
+<rect x="14" y="336" width="372" height="62" rx="6" fill="white"/>
+<text x="26" y="360" text-anchor="start" font-size="16" font-weight="700">P3   Tự luận</text>
+<text x="26" y="384" text-anchor="start" font-size="16" font-weight="400">Xác nhận ảnh → kiểm tra từng bước.</text>
+<rect x="14" y="440" width="372" height="62" rx="6" fill="#cbf71f"/>
+<text x="26" y="464" text-anchor="start" font-size="16" font-weight="700">Đề chung · Hệ thống chốt</text>
+<text x="26" y="488" text-anchor="start" font-size="16" font-weight="400">Giữ điểm gốc, ghi riêng mức hiểu.</text>
+<rect x="14" y="510" width="372" height="62" rx="6" fill="#d8f3fd"/>
+<text x="26" y="534" text-anchor="start" font-size="16" font-weight="700">Đề riêng · Giảng viên chốt</text>
+<text x="26" y="558" text-anchor="start" font-size="16" font-weight="400">Rà bài, xem vấn đáp và điều chỉnh điểm.</text>
+<text x="16" y="425" text-anchor="start" font-size="16" font-weight="700">Sau phần cuối của từng mẫu đề</text>
+</svg>

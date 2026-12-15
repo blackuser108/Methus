@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="518" viewBox="0 0 400 370" font-family="Arial,sans-serif" fill="#181917">
+<rect width="400" height="370" fill="#f7f8f2" rx="12"/>
+<rect x="16" y="15" width="7" height="23" rx="3" fill="#cbf71f"/>
+<text x="32" y="33" text-anchor="start" font-size="20" font-weight="700">Dự toán một học kỳ · 4 tháng</text>
+<text x="16" y="61" text-anchor="start" font-size="16" font-weight="400">Đơn vị triệu đồng. Giả định 8% mua Pro.</text>
+<rect x="16" y="82" width="15" height="15" rx="2" fill="#181917"/>
+<text x="39" y="95" text-anchor="start" font-size="16" font-weight="400">AI và hạ tầng</text>
+<rect x="178" y="82" width="15" height="15" rx="2" fill="#cbf71f"/>
+<text x="201" y="95" text-anchor="start" font-size="16" font-weight="400">Còn lại sau hai khoản</text>
+<text x="16" y="136" text-anchor="start" font-size="16" font-weight="700">3.000 người</text>
+<text x="384" y="136" text-anchor="end" font-size="16" font-weight="400">Doanh thu 14,2</text>
+<rect x="16" y="147" width="25.920634920634917" height="16" rx="0" fill="#cbf71f"/>
+<rect x="16" y="147" width="12.047619047619047" height="16" rx="0" fill="#181917"/>
+<text x="16" y="185" text-anchor="start" font-size="16" font-weight="700">Còn lại 7,6</text>
+<text x="16" y="218" text-anchor="start" font-size="16" font-weight="700">10.000 người</text>
+<text x="384" y="218" text-anchor="end" font-size="16" font-weight="400">Doanh thu 62,2</text>
+<rect x="16" y="229" width="113.53968253968256" height="16" rx="0" fill="#cbf71f"/>
+<rect x="16" y="229" width="23.73015873015873" height="16" rx="0" fill="#181917"/>
+<text x="16" y="267" text-anchor="start" font-size="16" font-weight="700">Còn lại 49,2</text>
+<text x="16" y="300" text-anchor="start" font-size="16" font-weight="700">30.000 người</text>
+<text x="384" y="300" text-anchor="end" font-size="16" font-weight="400">Doanh thu 201,6</text>
+<rect x="16" y="311" width="368.0" height="16" rx="0" fill="#cbf71f"/>
+<rect x="16" y="311" width="56.22222222222219" height="16" rx="0" fill="#181917"/>
+<text x="16" y="349" text-anchor="start" font-size="16" font-weight="700">Còn lại 170,8</text>
+</svg>

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="717" viewBox="0 0 400 512" font-family="Arial,sans-serif" fill="#181917">
+<rect width="400" height="512" fill="#f7f8f2" rx="12"/>
+<rect x="16" y="15" width="7" height="23" rx="3" fill="#cbf71f"/>
+<text x="32" y="33" text-anchor="start" font-size="20" font-weight="700">Vấn đáp theo bốn kịch bản</text>
+<text x="16" y="61" text-anchor="start" font-size="16" font-weight="400">Mỗi ô đếm số phiên theo kết luận cuối.</text>
+<text x="16" y="98" text-anchor="start" font-size="16" font-weight="700">Theo luật · 48 phiên</text>
+<text x="211" y="126" text-anchor="end" font-size="15" font-weight="400">Hiểu</text>
+<text x="310" y="126" text-anchor="end" font-size="15" font-weight="400">Chưa chắc</text>
+<text x="387" y="126" text-anchor="end" font-size="15" font-weight="400">Chưa hiểu</text>
+<text x="16" y="156" text-anchor="start" font-size="16" font-weight="400">Tự làm</text>
+<rect x="162" y="135" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="205" y="156" text-anchor="end" font-size="16" font-weight="700">12</text>
+<rect x="239" y="135" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="282" y="156" text-anchor="end" font-size="16" font-weight="700">0</text>
+<rect x="316" y="135" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="359" y="156" text-anchor="end" font-size="16" font-weight="700">0</text>
+<text x="16" y="192" text-anchor="start" font-size="16" font-weight="400">Chép lời giải AI</text>
+<rect x="162" y="171" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="205" y="192" text-anchor="end" font-size="16" font-weight="700">0</text>
+<rect x="239" y="171" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="282" y="192" text-anchor="end" font-size="16" font-weight="700">0</text>
+<rect x="316" y="171" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="359" y="192" text-anchor="end" font-size="16" font-weight="700">12</text>
+<text x="16" y="228" text-anchor="start" font-size="16" font-weight="400">Dùng AI và hiểu</text>
+<rect x="162" y="207" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="205" y="228" text-anchor="end" font-size="16" font-weight="700">10</text>
+<rect x="239" y="207" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="282" y="228" text-anchor="end" font-size="16" font-weight="700">2</text>
+<rect x="316" y="207" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="359" y="228" text-anchor="end" font-size="16" font-weight="700">0</text>
+<text x="16" y="264" text-anchor="start" font-size="16" font-weight="400">Học thuộc dạng</text>
+<rect x="162" y="243" width="68" height="30" rx="6" fill="#ffd6f5"/>
+<text x="205" y="264" text-anchor="end" font-size="16" font-weight="700">2</text>
+<rect x="239" y="243" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="282" y="264" text-anchor="end" font-size="16" font-weight="700">2</text>
+<rect x="316" y="243" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="359" y="264" text-anchor="end" font-size="16" font-weight="700">8</text>
+<text x="16" y="322" text-anchor="start" font-size="16" font-weight="700">Gemini · 16 phiên</text>
+<text x="211" y="350" text-anchor="end" font-size="15" font-weight="400">Hiểu</text>
+<text x="310" y="350" text-anchor="end" font-size="15" font-weight="400">Chưa chắc</text>
+<text x="387" y="350" text-anchor="end" font-size="15" font-weight="400">Chưa hiểu</text>
+<text x="16" y="380" text-anchor="start" font-size="16" font-weight="400">Tự làm</text>
+<rect x="162" y="359" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="205" y="380" text-anchor="end" font-size="16" font-weight="700">4</text>
+<rect x="239" y="359" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="282" y="380" text-anchor="end" font-size="16" font-weight="700">0</text>
+<rect x="316" y="359" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="359" y="380" text-anchor="end" font-size="16" font-weight="700">0</text>
+<text x="16" y="416" text-anchor="start" font-size="16" font-weight="400">Chép lời giải AI</text>
+<rect x="162" y="395" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="205" y="416" text-anchor="end" font-size="16" font-weight="700">0</text>
+<rect x="239" y="395" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="282" y="416" text-anchor="end" font-size="16" font-weight="700">0</text>
+<rect x="316" y="395" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="359" y="416" text-anchor="end" font-size="16" font-weight="700">4</text>
+<text x="16" y="452" text-anchor="start" font-size="16" font-weight="400">Dùng AI và hiểu</text>
+<rect x="162" y="431" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="205" y="452" text-anchor="end" font-size="16" font-weight="700">4</text>
+<rect x="239" y="431" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="282" y="452" text-anchor="end" font-size="16" font-weight="700">0</text>
+<rect x="316" y="431" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="359" y="452" text-anchor="end" font-size="16" font-weight="700">0</text>
+<text x="16" y="488" text-anchor="start" font-size="16" font-weight="400">Học thuộc dạng</text>
+<rect x="162" y="467" width="68" height="30" rx="6" fill="#e7e9e0"/>
+<text x="205" y="488" text-anchor="end" font-size="16" font-weight="700">0</text>
+<rect x="239" y="467" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="282" y="488" text-anchor="end" font-size="16" font-weight="700">2</text>
+<rect x="316" y="467" width="68" height="30" rx="6" fill="#cbf71f"/>
+<text x="359" y="488" text-anchor="end" font-size="16" font-weight="700">2</text>
+</svg>

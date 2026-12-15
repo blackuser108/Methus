@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="727" viewBox="0 0 400 519" font-family="Arial,sans-serif" fill="#181917">
+<rect width="400" height="519" fill="#f7f8f2" rx="12"/>
+<rect x="16" y="15" width="7" height="23" rx="3" fill="#cbf71f"/>
+<text x="32" y="33" text-anchor="start" font-size="20" font-weight="700">Đánh giá của 60 người trả lời</text>
+<text x="16" y="61" text-anchor="start" font-size="16" font-weight="400">Thanh xanh biểu thị số lượt chấm 4 hoặc 5.</text>
+<text x="16" y="98" text-anchor="start" font-size="16" font-weight="700">Đáp ứng nhu cầu ôn tập</text>
+<text x="384" y="98" text-anchor="end" font-size="16" font-weight="700">4,53 / 5</text>
+<rect x="16" y="109" width="300" height="12" rx="6" fill="#dfe2d8"/>
+<rect x="16" y="109" width="280" height="12" rx="6" fill="#cbf71f"/>
+<text x="384" y="121" text-anchor="end" font-size="16" font-weight="400">56/60</text>
+<text x="16" y="156" text-anchor="start" font-size="16" font-weight="700">Dễ sử dụng</text>
+<text x="384" y="156" text-anchor="end" font-size="16" font-weight="700">4,45 / 5</text>
+<rect x="16" y="167" width="300" height="12" rx="6" fill="#dfe2d8"/>
+<rect x="16" y="167" width="275" height="12" rx="6" fill="#cbf71f"/>
+<text x="384" y="179" text-anchor="end" font-size="16" font-weight="400">55/60</text>
+<text x="16" y="214" text-anchor="start" font-size="16" font-weight="700">Đọc ảnh và kiểm tra toán</text>
+<text x="384" y="214" text-anchor="end" font-size="16" font-weight="700">4,18 / 5</text>
+<rect x="16" y="225" width="300" height="12" rx="6" fill="#dfe2d8"/>
+<rect x="16" y="225" width="255" height="12" rx="6" fill="#cbf71f"/>
+<text x="384" y="237" text-anchor="end" font-size="16" font-weight="400">51/60</text>
+<text x="16" y="272" text-anchor="start" font-size="16" font-weight="700">Vấn đáp giúp nhận ra lỗi</text>
+<text x="384" y="272" text-anchor="end" font-size="16" font-weight="700">4,47 / 5</text>
+<rect x="16" y="283" width="300" height="12" rx="6" fill="#dfe2d8"/>
+<rect x="16" y="283" width="280" height="12" rx="6" fill="#cbf71f"/>
+<text x="384" y="295" text-anchor="end" font-size="16" font-weight="400">56/60</text>
+<text x="16" y="330" text-anchor="start" font-size="16" font-weight="700">Mức hoàn thiện chung</text>
+<text x="384" y="330" text-anchor="end" font-size="16" font-weight="700">4,28 / 5</text>
+<rect x="16" y="341" width="300" height="12" rx="6" fill="#dfe2d8"/>
+<rect x="16" y="341" width="265" height="12" rx="6" fill="#cbf71f"/>
+<text x="384" y="353" text-anchor="end" font-size="16" font-weight="400">53/60</text>
+<text x="16" y="391" text-anchor="start" font-size="16" font-weight="700">Gói Pro · 49.000–59.000 đ/học kỳ</text>
+<rect x="16" y="405" width="46" height="30" rx="6" fill="#cbf71f"/>
+<text x="29" y="426" text-anchor="start" font-size="16" font-weight="700">10</text>
+<text x="74" y="426" text-anchor="start" font-size="16" font-weight="400">Đăng ký ngay</text>
+<rect x="16" y="439" width="46" height="30" rx="6" fill="#d8f3fd"/>
+<text x="29" y="460" text-anchor="start" font-size="16" font-weight="700">30</text>
+<text x="74" y="460" text-anchor="start" font-size="16" font-weight="400">Thử trước</text>
+<rect x="16" y="473" width="46" height="30" rx="6" fill="#e2e5da"/>
+<text x="29" y="494" text-anchor="start" font-size="16" font-weight="700">20</text>
+<text x="74" y="494" text-anchor="start" font-size="16" font-weight="400">Chỉ dùng miễn phí</text>
+</svg>

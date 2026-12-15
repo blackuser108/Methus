@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="440" viewBox="0 0 400 314" font-family="Arial,sans-serif" fill="#181917">
+<rect width="400" height="314" fill="#f7f8f2" rx="12"/>
+<rect x="16" y="15" width="7" height="23" rx="3" fill="#cbf71f"/>
+<text x="32" y="33" text-anchor="start" font-size="20" font-weight="700">Biến thể hợp lệ theo môn</text>
+<text x="16" y="61" text-anchor="start" font-size="16" font-weight="400">Một mẫu có thể tạo nhiều lượt thử.</text>
+<text x="16" y="98" text-anchor="start" font-size="16" font-weight="700">Mẫu · Giải tích 1</text>
+<text x="384" y="98" text-anchor="end" font-size="16" font-weight="700">21/24</text>
+<rect x="16" y="109" width="294" height="12" rx="6" fill="#dfe2d8"/>
+<rect x="16" y="109" width="257.25" height="12" rx="6" fill="#cbf71f"/>
+<text x="384" y="121" text-anchor="end" font-size="16" font-weight="400">87,5%</text>
+<text x="16" y="156" text-anchor="start" font-size="16" font-weight="700">Mẫu · Đại số tuyến tính</text>
+<text x="384" y="156" text-anchor="end" font-size="16" font-weight="700">19/21</text>
+<rect x="16" y="167" width="294" height="12" rx="6" fill="#dfe2d8"/>
+<rect x="16" y="167" width="266.0" height="12" rx="6" fill="#cbf71f"/>
+<text x="384" y="179" text-anchor="end" font-size="16" font-weight="400">90,5%</text>
+<text x="16" y="214" text-anchor="start" font-size="16" font-weight="700">Lượt · Giải tích 1</text>
+<text x="384" y="214" text-anchor="end" font-size="16" font-weight="700">63/72</text>
+<rect x="16" y="225" width="294" height="12" rx="6" fill="#dfe2d8"/>
+<rect x="16" y="225" width="257.25" height="12" rx="6" fill="#cbf71f"/>
+<text x="384" y="237" text-anchor="end" font-size="16" font-weight="400">87,5%</text>
+<text x="16" y="272" text-anchor="start" font-size="16" font-weight="700">Lượt · Đại số tuyến tính</text>
+<text x="384" y="272" text-anchor="end" font-size="16" font-weight="700">49/51</text>
+<rect x="16" y="283" width="294" height="12" rx="6" fill="#dfe2d8"/>
+<rect x="16" y="283" width="282.47058823529414" height="12" rx="6" fill="#cbf71f"/>
+<text x="384" y="295" text-anchor="end" font-size="16" font-weight="400">96,1%</text>
+</svg>
