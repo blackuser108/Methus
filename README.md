@@ -2,7 +2,7 @@
 
 **Giải đúng rồi, bạn có giải thích được vì sao?** Methus hỏi lại một bước quan trọng trong bài Giải tích 1 hoặc Đại số tuyến tính. Từ câu trả lời, sinh viên có thể xem lại lỗi và chọn bài ôn tiếp theo. Giảng viên có thể đối chiếu ảnh gốc, từng lượt vấn đáp và điểm đề xuất trước khi chốt bài của lớp.
 
-**GDG 6 KRYPTON · GDG-HUST Internal Hackathon 2026 · Công nghệ giáo dục**
+**GDG 6 KRYPTON · GDG-HUST Internal Hackathon 2026 · Công nghệ giáo dục** · [MIT License](LICENSE)
 
 [**Mở Methus**](https://methus-blue.vercel.app) · [Luồng thi](#exam) · [60 phản hồi](#feedback) · [Kiểm thử AI](#a06) · [Kiến trúc](#architecture) · [Chạy cục bộ](#setup)
 
@@ -235,3 +235,9 @@ npm run build
 Tại `c14919e`, bộ web đạt **47/47**, bộ pytest **572/572** và bộ A04 ngoại tuyến **40/40**. [Trình chạy hồi quy](ai-service/run_regression.py) kiểm tra thêm điểm vào Vercel cục bộ. Ca hợp đồng L03 tùy chọn sẽ bỏ qua nếu thiếu ZIP. Các bộ này có mục tiêu khác nhau, không cộng vào số mẫu A06.
 
 [Hướng dẫn FastAPI](ai-service/README.md) · [Hợp đồng API](ai-service/CONTRACT.md) · [Các ca kiểm thử web và SQL](tests/)
+
+## Giấy phép
+
+Nhóm phát triển cấp phép mã nguồn Methus theo [MIT License](LICENSE). Bạn có thể sử dụng, sửa đổi và phân phối mã nguồn, kể cả trong sản phẩm thương mại. Khi sao chép toàn bộ hoặc một phần đáng kể của phần mềm, hãy giữ thông báo bản quyền và nội dung giấy phép.
+
+Thư viện, phông chữ và tài nguyên của bên thứ ba vẫn tuân theo giấy phép riêng của từng bên.
