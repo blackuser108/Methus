@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1412"
+ viewBox="0 0 1100 1412" role="img" aria-labelledby="exam-flow-title exam-flow-desc"
+ font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="exam-flow-title">Luồng thi Methus</title>
+<desc id="exam-flow-desc">Chuyên đề làm P1, P2 và P3. Giữa kỳ bỏ P3. Cuối kỳ chỉ làm P3. Đề riêng chờ duyệt.</desc>
+<defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/></marker></defs>
+<rect width="1100" height="1412" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="24" width="62" height="34" rx="17" fill="#161514"/>
+<text x="63" y="48" font-size="18" font-weight="700" fill="#cbf71f" text-anchor="middle">01</text>
+<text x="112" y="50" font-size="29" font-weight="700" fill="#161514" text-anchor="start">Đi từ phần thi đến quyết định chốt điểm</text>
+<text x="34" y="91" font-size="19" font-weight="500" fill="#505456" text-anchor="start">Kíp thi chỉ mở phần có trong đề. Khi nộp một phần, sinh viên không thể sửa lại phần đó.</text>
+<rect x="358" y="119" width="384" height="52" rx="26" fill="#161514"/>
+<text x="550" y="153" font-size="23" font-weight="700" fill="#ffffff" text-anchor="middle">Bắt đầu kíp thi</text>
+<path d="M550 171V196" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#tip)"/>
+<path d="M550 196l138 54 -138 54 -138 -54Z" fill="#cbf71f"/>
+<text x="550" y="257" font-size="20" font-weight="700" fill="#161514" text-anchor="middle">Có P1?</text>
+<path d="M550 304V354" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#tip)"/>
+<text x="390" y="335" font-size="18" font-weight="700" fill="#161514" text-anchor="middle">Chuyên đề hoặc giữa kỳ</text>
+<path d="M688 250H1012V837H884" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#tip)"/>
+<text x="780" y="232" font-size="19" font-weight="700" fill="#161514" text-anchor="start">Cuối kỳ · đến P3</text>
+<rect x="216" y="354" width="668" height="122" rx="10" fill="#ffffff"/>
+<rect x="232" y="371" width="76" height="88" rx="10" fill="#f2ffc4"/>
+<text x="270" y="424" font-size="25" font-weight="700" fill="#161514" text-anchor="middle">P1</text>
+<text x="330" y="387" font-size="23" font-weight="700" fill="#161514" text-anchor="start">Trắc nghiệm</text>
+<text x="330" y="421" font-size="19" font-weight="500" fill="#161514" text-anchor="start">Chấm lựa chọn, ghi nhận câu sai hoặc bỏ trống.</text>
+<text x="330" y="451" font-size="19" font-weight="600" fill="#445900" text-anchor="start">Hỏi bước quyết định hoặc đổi dữ kiện.</text>
+<rect x="216" y="515" width="668" height="122" rx="10" fill="#ffffff"/>
+<rect x="232" y="532" width="76" height="88" rx="10" fill="#d8f3fd"/>
+<text x="270" y="585" font-size="25" font-weight="700" fill="#161514" text-anchor="middle">P2</text>
+<text x="330" y="548" font-size="23" font-weight="700" fill="#161514" text-anchor="start">Đúng / sai</text>
+<text x="330" y="582" font-size="19" font-weight="500" fill="#161514" text-anchor="start">Câu ghép chỉ có điểm khi đúng toàn bộ các ý.</text>
+<text x="330" y="612" font-size="19" font-weight="600" fill="#445900" text-anchor="start">Hỏi lại ý sai, điều kiện biên hoặc phản ví dụ.</text>
+<rect x="216" y="776" width="668" height="122" rx="10" fill="#ffffff"/>
+<rect x="232" y="793" width="76" height="88" rx="10" fill="#fff0c9"/>
+<text x="270" y="846" font-size="25" font-weight="700" fill="#161514" text-anchor="middle">P3</text>
+<text x="330" y="809" font-size="23" font-weight="700" fill="#161514" text-anchor="start">Tự luận</text>
+<text x="330" y="843" font-size="19" font-weight="500" fill="#161514" text-anchor="start">Đọc ảnh → xác nhận công thức → chấm từng bước.</text>
+<text x="330" y="873" font-size="19" font-weight="600" fill="#445900" text-anchor="start">Hỏi về bước nhảy hoặc phép biến đổi sai.</text>
+<path d="M550 476V515" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#tip)"/>
+<path d="M550 637V660" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#tip)"/>
+<path d="M550 660l138 54 -138 54 -138 -54Z" fill="#cbf71f"/>
+<text x="550" y="721" font-size="20" font-weight="700" fill="#161514" text-anchor="middle">Có P3?</text>
+<path d="M550 768V776" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#tip)"/>
+<text x="691" y="757" font-size="18" font-weight="700" fill="#161514" text-anchor="start">Chuyên đề</text>
+<path d="M412 714H90V933H550" fill="none" stroke="#161514" stroke-width="2.5"/>
+<text x="104" y="699" font-size="18" font-weight="700" fill="#161514" text-anchor="start">Giữa kỳ · bỏ qua P3</text>
+<path d="M550 898V933" fill="none" stroke="#161514" stroke-width="2.5"/>
+<circle cx="550" cy="933" r="5" fill="#161514"/>
+<path d="M550 933V962" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#tip)"/>
+<path d="M550 962l138 54 -138 54 -138 -54Z" fill="#cbf71f"/>
+<text x="550" y="1023" font-size="20" font-weight="700" fill="#161514" text-anchor="middle">Đề chung?</text>
+<path d="M412 1016H276V1078" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#tip)"/>
+<path d="M688 1016H824V1078" fill="none" stroke="#161514" stroke-width="2.5" marker-end="url(#tip)"/>
+<rect x="32" y="1078" width="488" height="130" rx="10" fill="#d8f3fd"/>
+<text x="56" y="1117" font-size="22" font-weight="700" fill="#161514" text-anchor="start">Đề riêng · Giảng viên duyệt</text>
+<text x="56" y="1151" font-size="19" font-weight="500" fill="#161514" text-anchor="start">Rà lại bài gốc, lượt hỏi và cảnh báo.</text>
+<text x="56" y="1180" font-size="19" font-weight="500" fill="#161514" text-anchor="start">Điều chỉnh khi cần rồi chốt điểm.</text>
+<rect x="580" y="1078" width="488" height="130" rx="10" fill="#f2ffc4"/>
+<text x="604" y="1117" font-size="22" font-weight="700" fill="#161514" text-anchor="start">Đề chung · Tự chốt</text>
+<text x="604" y="1151" font-size="19" font-weight="500" fill="#161514" text-anchor="start">Giữ điểm gốc trong giới hạn thang đề.</text>
+<text x="604" y="1180" font-size="19" font-weight="500" fill="#161514" text-anchor="start">Ghi mức hiểu riêng để theo dõi.</text>
+<rect x="32" y="1233" width="1036" height="148" rx="16" fill="#161514"/>
+<text x="58" y="1270" font-size="22" font-weight="700" fill="#cbf71f" text-anchor="start">Vấn đáp sau từng phần</text>
+<text x="58" y="1303" font-size="19" font-weight="500" fill="#ffffff" text-anchor="start">Giữ các câu sai, bỏ trống, thiếu bước và câu giảng viên đánh dấu trong đề giao.</text>
+<text x="58" y="1332" font-size="19" font-weight="500" fill="#ffffff" text-anchor="start">Chọn thêm tối đa 3 câu mỗi phần. Dùng tỷ lệ sai lịch sử khi đủ 10 lượt hợp lệ.</text>
+<text x="58" y="1361" font-size="19" font-weight="500" fill="#ffffff" text-anchor="start">Khi đã hỏi xong hoặc không có câu được chọn, hệ thống chuyển tiếp.</text>
+</svg>

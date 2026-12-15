@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="532"
+ viewBox="0 0 1100 532" role="img" aria-labelledby="finance-title finance-desc"
+ font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="finance-title">Dự phóng theo học kỳ</title>
+<desc id="finance-desc">Phần còn lại sau AI và hạ tầng lần lượt là 7,6, 49,2 và 170,8 triệu đồng.</desc>
+<defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/></marker></defs>
+<rect width="1100" height="532" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="24" width="62" height="34" rx="17" fill="#161514"/>
+<text x="63" y="48" font-size="18" font-weight="700" fill="#cbf71f" text-anchor="middle">03</text>
+<text x="112" y="50" font-size="29" font-weight="700" fill="#161514" text-anchor="start">Một học kỳ bốn tháng theo ba quy mô</text>
+<text x="34" y="91" font-size="19" font-weight="500" fill="#505456" text-anchor="start">Kịch bản của nhóm · 8% dùng Pro với giá 59.000 đồng/kỳ · Đơn vị triệu đồng</text>
+<rect x="34" y="130" width="20" height="20" rx="4" fill="#161514"/>
+<text x="66" y="147" font-size="18" font-weight="600" fill="#161514" text-anchor="start">AI và hạ tầng</text>
+<rect x="350" y="130" width="20" height="20" rx="4" fill="#cbf71f"/>
+<text x="382" y="147" font-size="18" font-weight="600" fill="#161514" text-anchor="start">Còn lại sau hai khoản này</text>
+<text x="34" y="218" font-size="21" font-weight="700" fill="#161514" text-anchor="start">3.000 SV</text>
+<rect x="220" y="189" width="39.44" height="36" rx="0" fill="#cbf71f"/>
+<rect x="220" y="189" width="18.33" height="36" rx="0" fill="#161514"/>
+<text x="803" y="215" font-size="22" font-weight="700" fill="#161514" text-anchor="start">7,6 / 14,2</text>
+<text x="803" y="241" font-size="16" font-weight="500" fill="#505456" text-anchor="start">Còn lại / doanh thu</text>
+<text x="34" y="315" font-size="21" font-weight="700" fill="#161514" text-anchor="start">10.000 SV</text>
+<rect x="220" y="286" width="172.78" height="36" rx="0" fill="#cbf71f"/>
+<rect x="220" y="286" width="36.11" height="36" rx="0" fill="#161514"/>
+<text x="803" y="312" font-size="22" font-weight="700" fill="#161514" text-anchor="start">49,2 / 62,2</text>
+<text x="803" y="338" font-size="16" font-weight="500" fill="#505456" text-anchor="start">Còn lại / doanh thu</text>
+<text x="34" y="412" font-size="21" font-weight="700" fill="#161514" text-anchor="start">30.000 SV</text>
+<rect x="220" y="383" width="560.0" height="36" rx="0" fill="#cbf71f"/>
+<rect x="220" y="383" width="85.56" height="36" rx="0" fill="#161514"/>
+<text x="803" y="409" font-size="22" font-weight="700" fill="#161514" text-anchor="start">170,8 / 201,6</text>
+<text x="803" y="435" font-size="16" font-weight="500" fill="#505456" text-anchor="start">Còn lại / doanh thu</text>
+<text x="34" y="500" font-size="18" font-weight="500" fill="#505456" text-anchor="start">Số liệu dự phóng theo Bảng 6. Chưa trừ lương, marketing, phí thanh toán và các chi phí khác.</text>
+</svg>

@@ -1,10 +1,18 @@
 # Methus · Ôn đúng chỗ hổng
 
-**Nền tảng luyện thi Giải tích 1 và Đại số tuyến tính của GDG 6 KRYPTON.** Methus kết hợp bài làm, vấn đáp AI và lịch ôn để người học biết mình cần giải thích lại bước nào. Giảng viên có thể xem bài gốc, từng lượt trả lời và điểm đề xuất trước khi chốt điểm cho lớp.
+**Giải đúng rồi, bạn có giải thích được vì sao?** Methus hỏi lại một bước quan trọng trong bài Giải tích 1 hoặc Đại số tuyến tính. Từ câu trả lời, sinh viên có thể xem lại lỗi và chọn bài ôn tiếp theo. Giảng viên có thể đối chiếu ảnh gốc, từng lượt vấn đáp và điểm đề xuất trước khi chốt bài của lớp.
 
-[**Mở Methus**](https://methus-blue.vercel.app) · [Kết quả A06/Q06](#a06) · [Chạy cục bộ](#setup) · [Tài liệu API](ai-service/CONTRACT.md)
+**GDG 6 KRYPTON · GDG-HUST Internal Hackathon 2026 · Công nghệ giáo dục**
+
+[**Mở Methus**](https://methus-blue.vercel.app) · [Luồng thi](#exam) · [60 phản hồi](#feedback) · [Kiểm thử AI](#a06) · [Kiến trúc](#architecture) · [Chạy cục bộ](#setup)
+
+![Trang tổng quan tài khoản sinh viên demo với tiến độ hai môn và lịch ôn](doc/readme/student.png)
+
+*Ảnh giao diện trong README lấy từ Chương 3 của báo cáo sản phẩm, dùng tài khoản demo. Con số trên màn hình minh họa lịch sử của một tài khoản.*
 
 > **Thử một tình huống.** Với `f(x) = 7x² + 7x`, sinh viên ghi đạo hàm là `7(2x − 1)`. Một câu hỏi gợi mở là “Đạo hàm của 7x bằng bao nhiêu? Dấu trừ xuất hiện ở bước nào?”. Nếu sinh viên trả lời đúng ngay từ đầu, có thể đổi đề thành `11x² − 11x` để kiểm tra cách xử lý dấu. Đây là ví dụ minh họa cách hỏi, không phải bản ghi của sinh viên.
+
+<a id="exam"></a>
 
 ## Từ khi chọn đề đến lần ôn tiếp theo
 
@@ -14,10 +22,11 @@
 | Sinh viên trong lớp | [Lớp của tôi](https://methus-blue.vercel.app/sv/lop) hoặc kíp riêng được cấp quyền | Nộp bài theo phân công và xem kết quả sau khi giảng viên duyệt. |
 | Giảng viên | [Quản lý kíp](https://methus-blue.vercel.app/gv/kip-thi) hoặc [quản lý lớp](https://methus-blue.vercel.app/gv/lop) | Chọn phạm vi đề, cấu hình điểm, rà ảnh và câu trả lời, chốt điểm đề riêng. |
 
-1. **Làm bài theo phần.** Khi nộp, phần đó được khóa. Mẫu đề quyết định phần nào xuất hiện.
-2. **Kiểm tra bản đọc ảnh.** Với bài viết tay, sinh viên xem và sửa công thức OCR trước khi gửi chấm. SymPy kiểm tra tính tương đương của biểu thức trong phạm vi hỗ trợ.
-3. **Giải thích cách làm.** Hệ thống ưu tiên câu sai, câu bỏ trống và bước giải còn thiếu. Mỗi phần chọn thêm tối đa ba câu đúng. Tầng 1 hỏi cách làm, Tầng 2 thay đổi dữ kiện, Tầng 3 làm rõ bằng chứng mâu thuẫn. Khi phiên đạt 480 giây, hệ thống ngừng mở thêm Tầng 3.
-4. **Ôn lại.** Sinh viên xem [sổ câu sai](https://methus-blue.vercel.app/sv/cau-sai), [lịch ôn](https://methus-blue.vercel.app/sv/on-tap) và [bài kiểm tra tổng](https://methus-blue.vercel.app/sv/kiem-tra-tong). Kết quả lần sau giúp theo dõi thay đổi theo chuyên đề.
+| Kho đề theo chuyên đề | Màn hình làm bài |
+|---|---|
+| ![Chọn đề từ danh sách hai môn](doc/readme/library.png) | ![Làm trắc nghiệm với các phần sau đang khóa](doc/readme/exam.png) |
+
+### Ba mẫu đề, ba đường đi
 
 | Mẫu trong [bộ đề GDG](supabase/seed-de-gdg-exams.sql) | Trắc nghiệm | Đúng/sai | Tự luận | Thang điểm |
 |---|---:|---:|---:|---:|
@@ -25,22 +34,50 @@
 | Giữa kỳ | 10 | 5 | 0 | 30 |
 | Cuối kỳ | 0 | 0 | 7 hoặc 9 tùy đề | 10 |
 
-## Kiến trúc và hướng đọc mã
+![Chuyên đề đi qua P1, P2, P3. Giữa kỳ kết thúc sau P2. Cuối kỳ đi thẳng P3. Đề riêng chờ duyệt, đề chung tự chốt.](doc/readme/exam-flow.svg)
 
-![Next.js điều phối kíp thi, gọi FastAPI xử lý toán và Supabase lưu bài, phiên và tệp](doc/readme/architecture.svg)
+### Methus chọn câu nào để hỏi lại?
 
-Muốn lần theo một lượt thi, bắt đầu từ [ExamWorkspace](src/components/exam/ExamWorkspace.tsx), xem [API kíp thi](src/app/api/exams/route.ts), sau đó đối chiếu [các hàm chuyển trạng thái trong PostgreSQL](supabase/migrations/20261213085012_methus_sectioned_exam_runtime_rpcs.sql).
+- **Câu bắt buộc.** Giữ câu sai, bỏ trống, ý đúng/sai bị nhầm và bài tự luận có lỗi toán hoặc thiếu bước. Câu trọng tâm do giảng viên chọn áp dụng cho đề giao và đề lớp. Với câu đúng/sai ghép, sinh viên cần đúng mọi ý để nhận điểm câu đó. Hệ thống lưu các ý sai để hỏi lại.
+- **Câu bổ sung.** Chọn tối đa ba câu mỗi phần ngoài nhóm bắt buộc. Chỉ dùng tỷ lệ sai lịch sử khi có ít nhất 10 lượt đủ điều kiện. Xem [quy tắc chọn câu](src/lib/services/viva-selection.mjs) và [xử lý kíp thi](src/app/api/exams/route.ts).
+- **Ba tầng vấn đáp.** Tầng 1 hỏi cách làm. Tầng 2 đổi dữ kiện để thử khả năng vận dụng. Tầng 3 làm rõ mâu thuẫn hoặc kết quả chưa đủ căn cứ. [Quy tắc thời gian](ai-service/viva_logic.py) ngừng mở thêm Tầng 3 từ giây 480. Các lượt đã mở vẫn có thể kéo dài hơn.
 
-| Cần tìm | Mã nguồn | Trách nhiệm |
-|---|---|---|
-| Đăng nhập và phân vai | [AuthProvider](src/components/providers/AuthProvider.tsx) · [Supabase](src/lib/supabase/) | Phiên người dùng, hồ sơ và vai trò |
-| Kíp và lớp | [Sinh viên](src/app/sv/) · [Giảng viên](src/app/gv/) · [Dịch vụ lớp](src/lib/services/assignments.ts) | Hai luồng dùng chung quy tắc [chọn câu vấn đáp](src/lib/services/viva-selection.mjs) |
-| Ảnh và chấm toán | [OCR](src/app/api/ai/ocr/route.ts) · [Chấm bài](src/lib/services/exam-assessment.ts) · [SymPy](ai-service/sympy_verifier.py) | Đọc ảnh, đối chiếu biểu thức và xử lý trường hợp chưa xác minh |
-| Vấn đáp | [Kíp thi](src/lib/services/exam-viva.ts) · [Lớp học](src/lib/services/classroom-viva.ts) · [Quy tắc AI](ai-service/viva_logic.py) | Sinh câu, đánh giá câu trả lời và quyết định hỏi tiếp |
-| Ôn tập | [Thành thạo](src/lib/learning/mastery-engine.mjs) · [FSRS](src/lib/learning/fsrs-engine.mjs) · [Trước và sau](src/lib/learning/before-after-engine.mjs) | Tổng hợp kết quả, lên lịch ôn và so sánh các lần làm |
-| Dữ liệu | [Migration](supabase/migrations/) · [Hợp đồng lớp học](doc/OUTPUT_DAU_RA.md) | Kíp, đăng ký, lượt làm, đáp án riêng và quyền truy cập |
+Với tự luận, sinh viên kiểm tra và sửa công thức sau khi OCR đọc ảnh. Web gọi `/v1/ocr/parse` để đọc và `/v1/essay/grade-sympy` để chấm từng bước. Nếu còn bước chưa xác minh, xem lại ảnh và lời giải trước khi kết luận. Xem [hợp đồng API](ai-service/CONTRACT.md).
 
-Sơ đồ trên tóm tắt các kết nối chính từ Graphify và đối chiếu mã ở [c14919e](https://github.com/blackuser108/Methus/commit/c14919ebd44567f2e7ff87752969594ec0c6b7b0). Graphify quét 186 tệp mã. Các quan hệ SQL cần đọc cùng migration. Có thể tải [bộ sơ đồ và biểu đồ HTML](doc/readme/methus.html) và mở ngoại tuyến.
+### Điểm bài làm, mức hiểu và lịch ôn
+
+| Chỉ số | Cách đọc |
+|---|---|
+| Điểm bài | Kíp chung tự ghi điểm gốc trong giới hạn thang đề. Kíp riêng chuyển giảng viên xem và chốt. |
+| Mức hiểu | Trung bình mức hiểu các phần có kết quả số. Kíp chung hiển thị riêng chỉ số này, không dùng nó để trừ điểm gốc. |
+| Thành thạo chuyên đề | Tổng điểm đạt chia tổng điểm tối đa trên bằng chứng đã chấm. Ví dụ 6/10 là 60%, dưới ngưỡng ưu tiên ôn 70%. Chưa có điểm được ghi nhận khác với đạt 0 điểm. |
+
+Sinh viên có thể mở [sổ câu sai](https://methus-blue.vercel.app/sv/cau-sai), dùng [lịch ôn cách quãng FSRS](https://methus-blue.vercel.app/sv/on-tap) và làm [bài kiểm tra tổng](https://methus-blue.vercel.app/sv/kiem-tra-tong). So sánh trước và sau cần ít nhất hai mốc đo khác nhau của cùng môn.
+
+<details>
+<summary>Xem sổ câu sai, lịch ôn và màn hình giảng viên</summary>
+
+| Sổ câu sai | Lịch ôn |
+|---|---|
+| ![Câu cần xem lại theo lớp](doc/readme/mistakes.png) | ![Chuyên đề cần ôn và ngày thi](doc/readme/review.png) |
+
+Giảng viên quản lý lớp, thêm sinh viên theo mã số, giao bài và chọn câu trọng tâm. Khi chấm, có thể rà lại ảnh gốc và câu trả lời trước khi sửa điểm đề xuất.
+
+![Tổng quan giảng viên demo, các lớp phụ trách và số bài chờ chấm](doc/readme/teacher.png)
+
+</details>
+
+<a id="feedback"></a>
+
+## Khảo sát · 60 phản hồi
+
+Trong [khảo sát Methus](https://docs.google.com/forms/d/17W_BLOSBO1bpQhvuIxEF607PJzgSqWcUdTvkWe_ZI0o/viewanalytics) tính đến 16/12/2026, 50 sinh viên và 10 giảng viên hoặc trợ giảng đã trả lời. **40/60** cho biết từng đạt điểm quá trình tốt sau khi ôn đề mẫu hoặc dùng AI nhưng vẫn gặp khó khi thi tự luận không có AI. Có **45/60** phản hồi cho biết sử dụng AI thường xuyên hoặc thỉnh thoảng. Hai câu hỏi được tổng hợp riêng, chưa biết có bao nhiêu người thuộc cả hai nhóm.
+
+![Năm tiêu chí được chấm từ 4,18 đến 4,53 trên 5. Có 10 người muốn đăng ký ngay, 30 muốn thử trước, 20 chỉ dùng miễn phí.](doc/readme/survey.svg)
+
+**56/60** chấm khả năng giúp nhận ra lỗi qua vấn đáp ở mức 4–5. Chỉ **47/60** đánh dấu đã thử tính năng này. Cả 60 người đều trả lời câu đánh giá, nên chưa thể tính riêng mức hài lòng của nhóm đã dùng. Có 28 người chắc chắn muốn dùng khi ôn thi và 20 người có thể thử.
+
+Xem [phân bố đủ 12 câu, cách tính và 18 góp ý đã tổng hợp](doc/readme/evidence.md). Phần dưới đo kết quả trên ca kiểm thử để người đọc có thể đối chiếu với cảm nhận trong khảo sát.
 
 <a id="a06"></a>
 
@@ -63,6 +100,42 @@ Ngày 14/12/2026, Đào Trọng Sơn bàn giao kết quả đánh giá AI Servic
 **Điểm cần cải thiện là nhận diện học thuộc.** Trong 12 phiên học thuộc theo luật, hệ thống xếp 8 phiên “Chưa hiểu”, 2 “Chưa chắc” và 2 “Hiểu”. Nếu gộp hai nhóm cần xem lại cho cả kịch bản B và D, kết quả là 22/24. Riêng nhãn “Chưa hiểu” chiếm 20/24.
 
 Tầng 3 được mở ở 14/48 phiên theo luật (29,2%) và 5/16 phiên gọi Gemini (31,25%). **Nhóm gọi Gemini vượt mục tiêu tối đa 30%.** Trên cùng 16 mã phiên, hai cách cho kết luận cuối giống nhau ở cả 16 phiên. Bản theo luật mở Tầng 3 ở 8 phiên, Gemini ở 5 phiên. Xem [bảng đếm, giới hạn và cách kiểm tra lại số liệu](doc/readme/A06.md).
+
+<details>
+<summary>Xem kết quả biến thể theo hai môn và các giới hạn của bộ đo</summary>
+
+![Giải tích đạt 21/24 mẫu và 63/72 lượt. Đại số đạt 19/21 mẫu và 49/51 lượt.](doc/readme/subjects.svg)
+
+Khi đưa trực tiếp chuỗi LaTeX của 16 đáp án gốc vào bộ xác minh, **11/16** được xác nhận và 5 chưa xác minh. Đây là phép thử khác với sinh câu hỏi Tầng 2 có ngân hàng dự phòng. Bảy ảnh rõ cũng chưa đủ để kết luận độ chính xác trên mọi kiểu chữ viết.
+
+</details>
+
+## Kinh tế và kế hoạch thí điểm
+
+Báo cáo mô phỏng một học kỳ bốn tháng ở giá **59.000 đồng/Pro** và tỷ lệ trả phí **8%**. Với 3.000 người, 240 tài khoản Pro tạo khoảng 14,2 triệu đồng doanh thu. Trừ AI và hạ tầng còn khoảng 7,6 triệu đồng trước lương, marketing và các chi phí khác.
+
+![Ba kịch bản có 3.000, 10.000 và 30.000 người dùng. Phần còn lại sau AI và hạ tầng lần lượt là 7,6, 49,2 và 170,8 triệu đồng.](doc/readme/finance.svg)
+
+Trong khảo sát, **10/60** chọn đăng ký ngay ở khoảng giá 49.000–59.000 đồng. Con số này thể hiện ý định ở một khoảng giá. Chưa có bằng chứng cho tỷ lệ mua thực tế ở riêng mức 59.000 đồng. [Bảng dự toán và phạm vi thí điểm](doc/readme/evidence.md) tách các giả định khỏi kết quả quan sát.
+
+<a id="architecture"></a>
+
+## Kiến trúc và hướng đọc mã
+
+![Next.js điều phối kíp thi, gọi FastAPI xử lý toán và Supabase lưu bài, phiên và tệp](doc/readme/architecture.svg)
+
+Muốn lần theo một lượt thi, bắt đầu từ [ExamWorkspace](src/components/exam/ExamWorkspace.tsx), xem [API kíp thi](src/app/api/exams/route.ts), sau đó đối chiếu [các hàm chuyển trạng thái trong PostgreSQL](supabase/migrations/20261213085012_methus_sectioned_exam_runtime_rpcs.sql).
+
+| Cần tìm | Mã nguồn | Trách nhiệm |
+|---|---|---|
+| Đăng nhập và phân vai | [AuthProvider](src/components/providers/AuthProvider.tsx) · [Supabase](src/lib/supabase/) | Phiên người dùng, hồ sơ và vai trò |
+| Kíp và lớp | [Sinh viên](src/app/sv/) · [Giảng viên](src/app/gv/) · [Dịch vụ lớp](src/lib/services/assignments.ts) | Hai luồng dùng chung quy tắc [chọn câu vấn đáp](src/lib/services/viva-selection.mjs) |
+| Ảnh và chấm toán | [OCR](src/app/api/ai/ocr/route.ts) · [Chấm bài](src/lib/services/exam-assessment.ts) · [SymPy](ai-service/sympy_verifier.py) | Đọc ảnh, đối chiếu biểu thức và xử lý trường hợp chưa xác minh |
+| Vấn đáp | [Kíp thi](src/lib/services/exam-viva.ts) · [Lớp học](src/lib/services/classroom-viva.ts) · [Quy tắc AI](ai-service/viva_logic.py) | Sinh câu, đánh giá câu trả lời và quyết định hỏi tiếp |
+| Ôn tập | [Thành thạo](src/lib/learning/mastery-engine.mjs) · [FSRS](src/lib/learning/fsrs-engine.mjs) · [Trước và sau](src/lib/learning/before-after-engine.mjs) | Tổng hợp kết quả, lên lịch ôn và so sánh các lần làm |
+| Dữ liệu | [Migration](supabase/migrations/) · [Hợp đồng lớp học](doc/OUTPUT_DAU_RA.md) | Kíp, đăng ký, lượt làm, đáp án riêng và quyền truy cập |
+
+Sơ đồ trên tóm tắt các kết nối chính từ Graphify và đối chiếu mã ở [c14919e](https://github.com/blackuser108/Methus/commit/c14919ebd44567f2e7ff87752969594ec0c6b7b0). Graphify quét 186 tệp mã. Các quan hệ SQL cần đọc cùng migration. Tải bản HTML để mở ngoại tuyến theo nhóm [kiến trúc và A06](doc/readme/methus.html) hoặc [luồng thi, khảo sát và kinh tế](doc/readme/overview.html).
 
 <a id="setup"></a>
 
@@ -94,7 +167,7 @@ Không đưa khóa máy chủ vào biến `NEXT_PUBLIC_*` hoặc commit tệp m�
 
 - Dùng dự án thử đã có Auth, Storage và schema lớp học gồm `profiles`, `courses`, `classes`, `class_students`, `assignments`, `submissions`, `essay_submissions`, `interview_answers`. Các migration trong repo mở rộng schema này. Một dự án trắng cần bổ sung phần nền trước.
 - Đối chiếu lịch sử migration rồi áp dụng những tệp còn thiếu theo thứ tự thời gian trên bản thử. Tạo tài khoản có hồ sơ cho từng vai trò. Kiểm tra thành viên lớp và trạng thái phát hành nếu danh sách đề trống.
-- Chỉ chạy seed GDG khi đã có hai kíp `GT1-Q03-EXAM` và `DSTT-Q03-EXAM`. Script cập nhật kíp hiện có và thay đổi phạm vi chia sẻ.
+- Nếu tạo kíp Q03 từ [dữ liệu nháp](supabase/seed-q03-exam-drafts.sql), cần kíp `GT1-C3-LIM2-EXAM-DEMO` có sinh viên đăng ký và đủ 33 mục nguồn đã xác minh cùng khóa đáp án riêng cho mỗi môn. Chỉ chạy seed GDG khi đã có hai kíp `GT1-Q03-EXAM` và `DSTT-Q03-EXAM`. Script cập nhật kíp hiện có và thay đổi phạm vi chia sẻ.
 - **Dùng ảnh mẫu khi thử.** [Luồng lưu ảnh lớp](src/lib/services/essay-storage.ts) còn dùng URL công khai. Trước khi nhận bài thật, kiểm tra quyền kho ảnh, chuyển sang liên kết có hạn và thử quyền đọc của người ngoài lớp.
 
 ### 3. Mở hai terminal

@@ -16,6 +16,7 @@ def main(path):
         raise SystemExit("Different dataset. Check its version before comparing README counts.")
     data = json.loads(raw)
     edge = data["item1_sympy_edge_cases"]
+    print("Base answers", Counter((r["subject"], r["overall_status"]) for r in edge["base_results"]))
     for key in ("edge_results", "contract_sympy_results"):
         print(key, Counter((r["category"], r["actual_status"]) for r in edge[key]))
     variants = data["item2_variant_templates_and_generate"]
@@ -35,6 +36,11 @@ def main(path):
                                     if r["scenario"] == scenario))
     print("Fallback", Counter(r["tier2_fallback_reason"] for r in
                               variants["viva_generate_live_results"] if r["tier2_fallback_reason"]))
+    for key in ("guardrails_deterministic", "guardrails_live_gemini"):
+        print(key, Counter((r["group"], r["passed"]) for r in viva[key]))
+    generated = variants["viva_generate_live_results"]
+    print("Generation by subject", Counter((r["subject"], r["tier2_source"]) for r in generated))
+    print("Generation mean (s)", sum(r["wall_ms"] for r in generated) / len(generated) / 1000)
     rules = {r["session_id"]: r for r in viva["sessions_48_deterministic_rows"]}
     live = viva["sessions_16_live_gemini_rows"]
     matched = [rules[r["session_id"]] for r in live]
@@ -50,6 +56,9 @@ def main(path):
     images = data["item4_ocr_handwritten"]["results"]
     clear = [r for r in images if not r["expect_blurry"]]
     blurry = [r for r in images if r["expect_blurry"]]
+    times = [r["wall_sec"] for r in clear]
+    print("Clear OCR mean/max (s)", sum(times) / len(times), max(times))
+    print("Manual confirmation", sum(r["needs_manual_confirm"] for r in clear))
     print("Final answer", sum(r["final_answer_sympy_correct"] for r in clear), "/", len(clear))
     print("Steps flagged", sum(r["n_steps_need_check"] for r in clear), "/",
           sum(r["n_steps"] for r in clear))

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="790"
+ viewBox="0 0 1100 790" role="img" aria-labelledby="survey-title survey-desc"
+ font-family="Plus Jakarta Sans, Arial, sans-serif">
+<title id="survey-title">Trải nghiệm và ý định mua</title>
+<desc id="survey-desc">56 trên 60 chấm vấn đáp từ 4 điểm. Có 10 phản hồi sẵn sàng đăng ký ngay.</desc>
+<defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+<path d="M0 0L6 3L0 6Z" fill="#161514"/></marker></defs>
+<rect width="1100" height="790" rx="20" fill="#f8f9f4"/>
+<rect x="32" y="24" width="62" height="34" rx="17" fill="#161514"/>
+<text x="63" y="48" font-size="18" font-weight="700" fill="#cbf71f" text-anchor="middle">02</text>
+<text x="112" y="50" font-size="29" font-weight="700" fill="#161514" text-anchor="start">Người tham gia đánh giá Methus ra sao?</text>
+<text x="34" y="91" font-size="19" font-weight="500" fill="#505456" text-anchor="start">Google Forms · 16/12/2026 · 50 sinh viên và 10 giảng viên hoặc trợ giảng</text>
+<rect x="32" y="123" width="1036" height="416" rx="10" fill="#ffffff"/>
+<text x="56" y="164" font-size="18" font-weight="700" fill="#505456" text-anchor="start">Tiêu chí</text>
+<text x="398" y="164" font-size="18" font-weight="700" fill="#505456" text-anchor="start">Tỷ lệ chấm 4 hoặc 5 trên 5</text>
+<text x="929" y="164" font-size="18" font-weight="700" fill="#505456" text-anchor="start">Điểm TB</text>
+<text x="56" y="221" font-size="20" font-weight="600" fill="#161514" text-anchor="start">Đáp ứng nhu cầu ôn tập</text>
+<rect x="398" y="198" width="340" height="30" rx="5" fill="#e9eae5"/>
+<rect x="398" y="198" width="317" height="30" rx="5" fill="#cbf71f"/>
+<text x="762" y="221" font-size="20" font-weight="700" fill="#161514" text-anchor="start">56/60</text>
+<text x="940" y="221" font-size="21" font-weight="700" fill="#161514" text-anchor="start">4,53</text>
+<text x="56" y="286" font-size="20" font-weight="600" fill="#161514" text-anchor="start">Dễ sử dụng</text>
+<rect x="398" y="263" width="340" height="30" rx="5" fill="#e9eae5"/>
+<rect x="398" y="263" width="312" height="30" rx="5" fill="#cbf71f"/>
+<text x="762" y="286" font-size="20" font-weight="700" fill="#161514" text-anchor="start">55/60</text>
+<text x="940" y="286" font-size="21" font-weight="700" fill="#161514" text-anchor="start">4,45</text>
+<text x="56" y="351" font-size="20" font-weight="600" fill="#161514" text-anchor="start">Đọc ảnh và kiểm tra toán</text>
+<rect x="398" y="328" width="340" height="30" rx="5" fill="#e9eae5"/>
+<rect x="398" y="328" width="289" height="30" rx="5" fill="#cbf71f"/>
+<text x="762" y="351" font-size="20" font-weight="700" fill="#161514" text-anchor="start">51/60</text>
+<text x="940" y="351" font-size="21" font-weight="700" fill="#161514" text-anchor="start">4,18</text>
+<text x="56" y="416" font-size="20" font-weight="600" fill="#161514" text-anchor="start">Vấn đáp giúp nhận ra lỗi</text>
+<rect x="398" y="393" width="340" height="30" rx="5" fill="#e9eae5"/>
+<rect x="398" y="393" width="317" height="30" rx="5" fill="#cbf71f"/>
+<text x="762" y="416" font-size="20" font-weight="700" fill="#161514" text-anchor="start">56/60</text>
+<text x="940" y="416" font-size="21" font-weight="700" fill="#161514" text-anchor="start">4,47</text>
+<text x="56" y="481" font-size="20" font-weight="600" fill="#161514" text-anchor="start">Mức hoàn thiện chung</text>
+<rect x="398" y="458" width="340" height="30" rx="5" fill="#e9eae5"/>
+<rect x="398" y="458" width="300" height="30" rx="5" fill="#cbf71f"/>
+<text x="762" y="481" font-size="20" font-weight="700" fill="#161514" text-anchor="start">53/60</text>
+<text x="940" y="481" font-size="21" font-weight="700" fill="#161514" text-anchor="start">4,28</text>
+<text x="34" y="592" font-size="23" font-weight="700" fill="#161514" text-anchor="start">Ý định với gói Pro 49.000–59.000 đồng mỗi học kỳ</text>
+<rect x="34" y="618" width="172" height="96" rx="0" fill="#cbf71f"/>
+<text x="120.0" y="656" font-size="24" font-weight="700" fill="#161514" text-anchor="middle">10/60</text>
+<text x="120.0" y="689" font-size="18" font-weight="600" fill="#161514" text-anchor="middle">Đăng ký ngay</text>
+<rect x="206" y="618" width="516" height="96" rx="0" fill="#d8f3fd"/>
+<text x="464.0" y="656" font-size="24" font-weight="700" fill="#161514" text-anchor="middle">30/60</text>
+<text x="464.0" y="689" font-size="18" font-weight="600" fill="#161514" text-anchor="middle">Thử miễn phí rồi cân nhắc</text>
+<rect x="722" y="618" width="344" height="96" rx="0" fill="#e9eae5"/>
+<text x="894.0" y="656" font-size="24" font-weight="700" fill="#161514" text-anchor="middle">20/60</text>
+<text x="894.0" y="689" font-size="18" font-weight="600" fill="#161514" text-anchor="middle">Chỉ dùng miễn phí</text>
+<text x="34" y="759" font-size="18" font-weight="500" fill="#505456" text-anchor="start">Mỗi câu có 60 phản hồi. Đây là đánh giá tự báo cáo và ý định, chưa có giao dịch được xác nhận.</text>
+</svg>
